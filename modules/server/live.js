@@ -52,6 +52,7 @@ export class LiveHub {
       systems: this.loop.systems,
       effects: this.loop.effects,
       strobePatterns: this.loop.strobePatterns,
+      strobeShapes: this.loop.strobeShapes,
       phone: this.phone.info(client.local),
       isPhone: !client.local,
       log: this.eventLog?.lines ?? [],
@@ -113,6 +114,7 @@ export class LiveHub {
       case 'system': this.loop.system.choose(msg.id); break;
       case 'remember': this.loop.system.remember(msg.on); break;
       case 'genreLookup': if (client.local) this.loop.setGenreLookup(msg.on); break;
+      case 'delay': if (client.local) this.loop.setDelay(msg.on, msg.seconds); break;
       case 'output': this.loop.setOutput(msg.on); break;
       case 'watch':
         client.watching = msg.on;

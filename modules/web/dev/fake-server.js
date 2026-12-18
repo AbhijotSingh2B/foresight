@@ -14,6 +14,26 @@ const THEMES = [
   { id: 'ocean', name: 'Ocean', colors: ['#0077ff', '#00d4c8', '#0a2a66'] },
   { id: 'forest', name: 'Forest', colors: ['#2ecc71', '#b8e986', '#0b6e4f'] },
   { id: 'ice', name: 'Ice', colors: ['#e8f4ff', '#8fd3ff', '#5b8cff'] },
+  { id: 'fire', name: 'Fire', colors: ['#ff1a00', '#ff6a00', '#ffb300', '#b00020'] },
+  { id: 'candy', name: 'Candy', colors: ['#ff4fa3', '#ffd23f', '#3ee6ff', '#b967ff'] },
+  { id: 'aurora', name: 'Aurora', colors: ['#00ff99', '#00c3ff', '#8a2be2', '#ff2bd6'] },
+];
+const SYSTEMS = [
+  { id: 'concert', name: 'Concert', description: 'Slow flashes, big drops' },
+  { id: 'legacy', name: 'Legacy', description: 'Busy and colourful' },
+  { id: 'drums', name: 'Drums', description: 'Dhol and hip-hop' },
+  { id: 'club', name: 'Club', description: 'House and EDM' },
+  { id: 'flow', name: 'Flow', description: 'Slow and romantic' },
+];
+const PATTERNS = [
+  { id: 'auto', name: 'Auto' },
+  { id: 'fast', name: 'Fast' },
+  { id: 'beat', name: 'Every beat', steps: 'x...x...x...x...' },
+  { id: 'double', name: 'Double', steps: 'x.x.x.x.x.x.x.x.' },
+  { id: 'offbeat', name: 'Offbeat', steps: '..x...x...x...x.' },
+  { id: 'gallop', name: 'Gallop', steps: 'x.xxx.xxx.xxx.xx' },
+  { id: 'rise', name: 'Speed up', steps: 'x...x...x.x.xxxx' },
+  { id: 'custom', name: 'My pattern' },
 ];
 const LOOKS = [
   { id: 'party', name: 'Party', settings: { theme: 'neon', brightness: 0.9, energy: 0.9, strobeMode: 'full', autoStrobe: true } },
@@ -25,6 +45,7 @@ const SONGS = [
   { key: 'a', title: 'Midnight Run', artist: 'Kite & Lantern', known: true, mapped: true, drops: 2 },
   { key: 'b', title: 'Untitled <b>draft</b>', artist: 'Someone New', known: false, mapped: false, drops: 0 },
   { key: 'c', title: 'Slow Burn', artist: 'Harbour Lights', known: true, mapped: false, drops: 1 },
+  { key: 'd', title: 'A Very Long Song Title That Goes On and On Because Streaming Services Allow It (Extended Club Mix, Remastered 2026)', artist: 'The Artist Formerly Known As A Rather Long Name', known: false, mapped: false, drops: 0 },
 ];
 const FLASH_PERIOD = 0.25; // 4 flashes a second, never faster
 const BPM = 128;
@@ -33,9 +54,13 @@ const CYCLE_BEATS = CYCLE.reduce((sum, [, beats]) => sum + beats, 0);
 
 const hex = (value) => [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16));
 
-export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) || 60, forcePhone = process.env.PHONE === '1' } = {}) {
-  const settings = { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeSteps: 'x...x...x...x...' };
-  const world = { output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
+const DELAY_RANGE = { min: 0.5, max: 3 };
+
+// SONG=3 pins the long title. DELAY=off leaves `state.delay` out, as a server without Delayed mode does. DELAY=problem sets a problem text.
+export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) || 60, forcePhone = process.env.PHONE === '1', delayMode = process.env.DELAY ?? 'on' } = {}) {
+  const settings = { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobeShape: 'auto', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeSteps: 'x...x...x...x...' };
+  const delay = { on: false, seconds: 1.5 };
+  const world = { system: 'auto', remembered: false, genre: true, powerLimit: 0, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
   const started = Date.now();
   const phoneInfo = () => ({ on: world.phone, url: 'http://192.168.1.20:4100', pin: '4821' });
   const watchers = new Set();
@@ -148,10 +173,28 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
     for (const ws of watchers) if (ws.readyState === 1) ws.send(real);
   }
 
+  function delayState() {
+    if (delayMode === 'off') return undefined;
+    const problem = delayMode === 'problem' && delay.on ? 'CABLE Input was not found. Install VB-CABLE, then restart the show.' : '';
+    const working = delay.on && !problem;
+    return {
+      on: delay.on, seconds: delay.seconds, ready: !problem, active: working && now() > 1,
+      input: working ? 'CABLE Output (VB-Audio Virtual Cable)' : '', output: working ? 'Speakers (Realtek)' : '', problem,
+    };
+  }
+
+  function systemState() {
+    const by = world.system === 'auto' ? (world.remembered ? 'remembered' : 'auto') : world.remembered ? 'remembered' : 'you';
+    const active = world.system === 'auto' ? 'drums' : world.system;
+    return {
+      choice: by === 'auto' ? 'auto' : active, active, by, reason: 'bhangra with strong drums', remembered: world.remembered, canRemember: true,
+    };
+  }
+
   function state() {
     const t = now();
     const { beat, moment, build } = timeline(t);
-    const song = SONGS[Math.floor(t / 90) % SONGS.length];
+    const song = SONGS[process.env.SONG !== undefined ? Number(process.env.SONG) % SONGS.length : Math.floor(t / 90) % SONGS.length];
     const songAge = t % 90;
     const strobing = (moment === 'drop' && settings.autoStrobe && settings.strobeMode !== 'off') || world.strobe;
     return {
@@ -165,6 +208,9 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
       wled: { connected: true, host: '192.168.1.50', name: 'WLED-desk', version: '16.0.1', count, typeId: 'ws2812b', brightness: 128, maxMilliamps: 850, milliampsPerLed: 20, live: world.output, fps: 38, signal: 70, milliamps: lastLimited.milliamps, output: world.output },
       sim: { typeId: world.ledType ?? 'ws2812b', following: world.ledType === null, milliamps: lastLimited.milliamps, limited: lastLimited.limited, fps: 40, count },
       power: { limit: world.powerLimit ?? 0, device: 850 },
+      system: systemState(),
+      genre: { on: world.genre },
+      delay: delayState(),
       audio: { ok: true, device: 'Speakers (Realtek)', message: '' },
       rate: 48000,
       phone: phoneInfo(),
@@ -184,7 +230,7 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
   wss.on('connection', (ws, req) => {
     const isPhone = forcePhone || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
     clients.add(ws);
-    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: [{ id: 'concert', name: 'Concert', description: 'Slow flashes, big drops' }, { id: 'legacy', name: 'Legacy', description: 'Busy and colourful' }], effects: EFFECTS, strobePatterns: [{ id: 'auto', name: 'Auto' }, { id: 'beat', name: 'Every beat', steps: 'x...x...x...x...' }, { id: 'custom', name: 'My pattern' }], phone: isPhone ? { on: world.phone } : phoneInfo(), isPhone }));
+    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), isPhone }));
     ws.on('message', (data) => {
       let message;
       try { message = JSON.parse(data.toString()); } catch { return; }
@@ -205,6 +251,18 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
         case 'output': world.output = Boolean(message.on); break;
         case 'watch': if (message.on) watchers.add(ws); else watchers.delete(ws); break;
         case 'phone': world.phone = Boolean(message.on); break;
+        case 'system':
+          world.system = message.id;
+          if (message.id === 'auto' || world.remembered) world.remembered = false;
+          break;
+        case 'remember': world.remembered = Boolean(message.on); if (!message.on) world.system = 'auto'; break;
+        case 'genreLookup': world.genre = Boolean(message.on); break;
+        case 'powerLimit': world.powerLimit = Number(message.milliamps) || 0; break;
+        case 'delay':
+          if (delayMode === 'off') break;
+          delay.on = Boolean(message.on);
+          delay.seconds = Math.min(DELAY_RANGE.max, Math.max(DELAY_RANGE.min, Math.round((Number(message.seconds) || 1.5) * 10) / 10));
+          break;
       }
     });
     ws.on('close', () => { clients.delete(ws); watchers.delete(ws); });

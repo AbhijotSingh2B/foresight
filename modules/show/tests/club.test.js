@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FLASH_LIMITS, FlashLimiter, SYSTEMS } from '../index.js';
 import { ClubSystem } from '../systems/club/system.js';
-import { FPS, fakeMusic, flashTimes, rgbMean, worstWindow } from './helpers.js';
+import { FPS, fakeMusic, flashTimes, quarterMean, rgbMean, worstWindow } from './helpers.js';
 import { toLinear } from '../util.js';
 
 const make = (settings = {}, count = 101, limiter) =>
@@ -271,22 +271,6 @@ test('without strobes (auto strobe off, or strobe Off) there are slow swells, no
 
 // ---- Robustness
 
-test('1 LED and 500 LEDs, silence, missing tempo and hostile numbers all give finite output', () => {
-  for (const count of [1, 2, 7, 30, 500]) {
-    const show = make({}, count);
-    const inputs = [undefined, {}, music({ moment: 'silence', bpm: 128 }), unlocked(), { tempo: { bpm: NaN, period: 0, locked: true, beatAt: () => NaN } }, music({ bpm: 128, moment: 'drop', build: NaN, levels: { bass: NaN } })];
-    for (let f = 0; f < 600; f++) {
-      const t = f / FPS;
-      if (f % 150 === 20) show.event({ type: 'drop', time: t, strength: 1 });
-      if (f % 150 === 100) show.pad('burst', true);
-      if (f % 7 === 0) show.event({ type: 'kick', time: t, strength: NaN });
-      const frame = show.render(f % 50 === 49 ? NaN : t, inputs[Math.floor(f / 100) % inputs.length]);
-      assert.equal(frame.rgb.length, count * 3);
-      for (const v of frame.rgb) assert.ok(v >= 0 && v <= 1, `${count} LEDs: ${v}`);
-    }
-  }
-});
-
 test('silence is dark and calm, with no beam or hits', () => {
   const show = make();
   const frames = run(show, 0, 10, { musicAt: () => music({ moment: 'silence' }) });
@@ -326,8 +310,7 @@ function counted(bpm, mode, seed) {
     const frame = show.render(t, music({ bpm: bpm + seed, moment, build: moment === 'build' ? (t % 20) / 20 : 0 }));
     times.push(t);
     means[0].push(rgbMean(frame.rgb));
-    const leds = 32;
-    for (let z = 0; z < 4; z++) means[z + 1].push(rgbMean(frame.rgb.subarray(z * 8 * 3, (z + 1) * 8 * 3)));
+    for (let z = 0; z < 4; z++) means[z + 1].push(quarterMean(frame.rgb, z));
   }
   const worst = means.map((series) => worstWindow(flashTimes(times, series), () => limit));
   return { worst, acted, frameCount };

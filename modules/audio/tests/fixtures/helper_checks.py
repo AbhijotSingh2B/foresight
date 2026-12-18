@@ -1,0 +1,427 @@
+"""Checks for helper.py using fakes only: no sound device is opened. Prints one JSON line."""
+import json
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+import helper  # noqa: E402
+
+passed = 0
+failed = []
+
+
+def check(name, condition, detail=''):
+    global passed
+    if condition:
+        passed += 1
+    else:
+        failed.append(f'{name} {detail}'.strip())
+
+
+# ---------- fakes ----------
+class FakePyAudio:
+    paWASAPI = 13
+    paFloat32 = 1
+    paContinue = 0
+
+    def __init__(self, devices, default_output):
+        self.devices = devices
+        self.default_output = default_output
+
+    def get_host_api_info_by_type(self, kind):
+        return {'index': 2, 'defaultOutputDevice': self.default_output}
+
+    def get_device_count(self):
+        return len(self.devices)
+
+    def get_device_info_by_index(self, i):
+        return self.devices[i]
+
+
+def dev(index, name, ins, outs, host=2, loop=False, rate=48000.0):
+    return {'index': index, 'name': name, 'maxInputChannels': ins, 'maxOutputChannels': outs,
+            'hostApi': host, 'isLoopbackDevice': loop, 'defaultSampleRate': rate}
+
+
+REAL = [
+    dev(0, 'Speakers (Realtek(R) Audio)', 0, 2),
+    dev(1, 'CABLE Input (VB-Audio Virtual Cable)', 0, 2),
+    dev(2, 'CABLE In 16ch (VB-Audio Virtual Cable)', 0, 2),
+    dev(3, 'CABLE Output (VB-Audio Virtual Cable)', 2, 0),
+    dev(4, 'Microphone (Realtek(R) Audio)', 2, 0),
+    dev(5, 'Speakers (Realtek(R) Audio) [Loopback]', 2, 0, loop=True),
+    dev(6, 'Speakers (Realtek(R) Audio)', 0, 2, host=0),
+]
+
+
+def logic():
+    pa = FakePyAudio(REAL, 0)
+    host, devices = helper.wasapi_devices(pa, pa)
+    check('loopback and other host apis are not listed', all(not d['isLoopbackDevice'] and d['hostApi'] == 2 for d in devices))
+    check('finds CABLE Output', helper.find_cable_capture(devices)['index'] == 3)
+    check('no cable', helper.find_cable_capture([d for d in devices if 'CABLE' not in d['name']]) is None)
+    check('speakers are the default output', helper.find_speakers(host, devices)['index'] == 0)
+    host_cable_default = {'index': 2, 'defaultOutputDevice': 1}
+    check('default = cable still picks real speakers', helper.find_speakers(host_cable_default, devices)['index'] == 0)
+    check('never returns a cable', all(not helper.is_cable(helper.find_speakers(host_cable_default, devices)['name']) for _ in [0]))
+    only_cable = [d for d in devices if helper.is_cable(d['name'])]
+    check('only cables -> none', helper.find_speakers(host_cable_default, only_cable) is None)
+    headphones = devices + [dev(9, 'Headphones (USB Audio)', 0, 2)]
+    check('preferred name wins', helper.find_speakers(host, headphones, 'headphones')['index'] == 9)
+    host_hp = {'index': 2, 'defaultOutputDevice': 9}
+    check('follows a changed default', helper.find_speakers(host_hp, headphones)['index'] == 9)
+
+    # settings
+    s = helper.Settings()
+    seen = []
+    s.listeners.append(seen.append)
+    s.apply(True, 99)
+    s.apply(True, 0.01)
+    s.apply(False, 2)
+    s.apply(True, 'abc')
+    check('seconds clamp high', seen[0] == 3.0, seen)
+    check('seconds clamp low', seen[1] == 0.5, seen)
+    check('off means passthrough', seen[2] == helper.PASSTHROUGH_SECONDS, seen)
+    check('bad number keeps the old one', seen[3] == 2.0 and s.seconds == 2.0, seen)
+    helper.handle_command(b'{"type":"delay","on":true,"seconds":1.5}\n', s)
+    helper.handle_command(b'not json\n', s)
+    helper.handle_command(b'{"type":"other"}\n', s)
+    check('command applies', s.on and s.seconds == 1.5 and s.target() == 1.5)
+
+    # Session with fakes
+    import array
+    import queue
+    import time
+    sent = []
+    helper.send_json = lambda **f: sent.append(f)
+    helper.send = lambda kind, payload: sent.append({'type': 'samples', 'n': len(payload) // 4})
+
+    class Src:
+        def __init__(self, device, output='', fail=None, missing=False, rate=48000):
+            self.device, self.output, self.fail, self.missing = device, output, fail, missing
+            self.rate, self.channels, self.closed, self.active = rate, 2, False, True
+            self.chunks = queue.Queue()
+
+        def open(self):
+            if self.missing:
+                raise helper.CableMissing()
+            if self.fail:
+                raise RuntimeError(self.fail)
+
+        def close(self):
+            self.closed = True
+
+        def is_active(self):
+            return self.active
+
+        def sound(self, level=0.5):
+            self.chunks.put(array.array('f', [level] * 960).tobytes())
+
+        def quiet(self):
+            self.chunks.put(bytes(960 * 4))
+
+    def of(kind):
+        return [m for m in sent if m.get('type') == kind]
+
+    def delays():
+        return of('delay')
+
+    def make(cable_kw=None, loop_kw=None, ids=None, on=False, seconds=1.0):
+        st = helper.Settings()
+        st.apply(on, seconds)
+        cable = Src('CABLE Output', 'Speakers', **(cable_kw or {}))
+        loop = Src('Speakers [Loopback]', **(loop_kw or {}))
+        ident = ids if ids is not None else ['A']
+        sess = helper.Session(lambda _s: cable, lambda: loop, st, default_id=lambda: ident[0])
+        sent.clear()
+        sess.reopen(0.0)
+        return sess, cable, loop, st, ident
+
+    def samples_sent():
+        return sum(m['n'] for m in of('samples'))
+
+    # cable present, delay off: samples are the speakers' loopback; cable is passed through but not used
+    sess, cable, loop, st, ident = make()
+    d = delays()[-1]
+    check('cable ready', d['ready'] and d['input'] == 'CABLE Output' and d['output'] == 'Speakers' and d['problem'] == '', d)
+    check('delay off hears the speakers', sess.active == 'loop')
+    sent.clear()
+    cable.sound(); loop.sound(0.25)
+    sess.drain(time.monotonic())
+    check('only loopback samples go out when off (one 480-frame chunk)', samples_sent() == 480, samples_sent())
+
+    # a user who plays straight to the speakers is never deaf with the delay off
+    sent.clear()
+    loop.sound()
+    sess.drain(time.monotonic())
+    check('speakers-only sound reaches the show', samples_sent() == 480)
+
+    # delay on: the cable is heard
+    sess, cable, loop, st, ident = make(on=True)
+    check('delay on hears the cable', sess.active == 'cable')
+    sent.clear()
+    cable.sound(); loop.sound()
+    sess.drain(time.monotonic())
+    check('only cable samples go out when on', samples_sent() == 480 and sess.active == 'cable', samples_sent())
+
+    # delay on, cable silent 3 s, speakers have sound: use the speakers and say so
+    now = time.monotonic()
+    sess.audible['cable'] = now - 3.5
+    loop.sound()
+    sent.clear()
+    sess.drain(now)
+    check('falls back to the speakers', sess.active == 'loop' and sess.fallback)
+    sess.report()
+    d = delays()[-1]
+    check('says lights are not ahead', d['problem'] == "Nothing is playing into CABLE Input, so lights aren't ahead of the music", d)
+    check('still ready (the cable plays through)', d['ready'])
+    check('no format announcement for a switch at the same rate', not of('format'))
+    check('samples kept flowing during the switch', samples_sent() == 480, samples_sent())
+    # not before 3 s
+    sess2, cable2, loop2, *_ = make(on=True)
+    now = time.monotonic()
+    sess2.audible['cable'] = now - 2.0
+    loop2.sound()
+    sess2.drain(now)
+    check('2 s of cable silence is not enough', sess2.active == 'cable')
+    # silence everywhere is not a reason to switch
+    sess2.audible['cable'] = now - 10
+    sess2.audible['loop'] = now - 10
+    sess2.drain(now)
+    check('no sound anywhere: stay on the cable', sess2.active == 'cable')
+
+    # back to the cable as soon as it has sound
+    sent.clear()
+    cable.sound()
+    sess.drain(time.monotonic())
+    check('returns to the cable at once', sess.active == 'cable' and not sess.fallback)
+    sess.report()
+    check('and the problem clears', delays()[-1]['problem'] == '')
+    check('with no format event', not of('format'))
+
+    # turning delay off in fallback goes to the speakers with no problem
+    st.apply(False, 1.0)
+    sess.choose(time.monotonic())
+    sess.report()
+    check('off: speakers, no problem', sess.active == 'loop' and delays()[-1]['problem'] == '')
+
+    # a rate change between sources is announced
+    sess3, cable3, loop3, *_ = make(cable_kw={'rate': 44100}, on=True)
+    check('first format is the cable rate', of('format')[-1]['rate'] == 44100, of('format'))
+    sent.clear()
+    sess3.audible['cable'] = time.monotonic() - 5
+    loop3.sound()
+    sess3.drain(time.monotonic())
+    check('rate change on switch is announced', of('format') and of('format')[-1]['rate'] == 48000, of('format'))
+
+    # a default speaker change is noticed while sound plays
+    sess, cable, loop, st, ident = make()
+    old_cable, old_loop = cable, loop
+    sess.last_audible = time.monotonic()
+    ident[0] = 'B'
+    sess.next_default_check = 0.0
+    sent.clear()
+    sess.check_recovery(time.monotonic())
+    check('default change reopens both sources even while audible', cable.closed and loop.closed and sess.cable is not None)
+    check('and capture resumes', any(m.get('state') == 'capturing' for m in sent))
+    sess.next_default_check = 0.0
+    sent.clear()
+    sess.check_recovery(time.monotonic())
+    check('no further reopen when unchanged', not of('status'))
+    ident[0] = ''
+    sess.next_default_check = 0.0
+    sess.check_recovery(time.monotonic())
+    check('an unreadable default id is ignored', not of('status'))
+
+    # a dead stream is reopened
+    sess, cable, loop, st, ident = make()
+    cable.active = False
+    sess.check_recovery(time.monotonic())
+    check('dead stream marks failure', sess.failed)
+    cable.active = True
+    sent.clear()
+    sess.check_recovery(time.monotonic() + 5)
+    check('and recovers', not sess.failed)
+
+    sent.clear()
+    sess = helper.Session(lambda st_: Src('x', missing=True), lambda: Src('Loop'), helper.Settings(), default_id=lambda: '')
+    sess.reopen(0.0)
+    d = delays()[-1]
+    check('missing cable: loopback as before', not d['ready'] and d['problem'] == "VB-CABLE isn't installed" and d['input'] == 'Loop', d)
+    check('and still captures', any(m.get('state') == 'capturing' for m in sent))
+
+    sent.clear()
+    sess = helper.Session(lambda st_: Src('x', fail='stream died'), lambda: Src('Loop'), helper.Settings(), default_id=lambda: '')
+    sess.reopen(0.0)
+    d = delays()[-1]
+    check('playback failure falls back and says so', not d['ready'] and 'stream died' in d['problem'] and 'speakers' in d['problem'] and d['input'] == 'Loop', d)
+
+    sent.clear()
+    sess = helper.Session(lambda st_: Src('x', missing=True), lambda: Src('Loop', fail='no device'), helper.Settings(), default_id=lambda: '')
+    sess.reopen(0.0)
+    check('both failing is an error, not a crash', any(m.get('type') == 'error' for m in sent))
+    check('and not ready', not delays()[-1]['ready'])
+
+    # cable fine but loopback cannot open: the cable still feeds the show
+    sess, cable, loop, st, ident = make(loop_kw={'fail': 'no loopback'})
+    check('cable alone keeps the show live', sess.active == 'cable' and sess.cable is not None and sess.loop is None)
+
+    sent.clear()
+    sess, cable, loop, st, ident = make()
+    before = len(delays())
+    sess.report()
+    check('no repeat report when nothing changed', len(delays()) == before)
+    check('default_render_id returns text', isinstance(helper.default_render_id(), str))
+
+
+FB = 8  # stereo float32
+
+
+def frames(n, mark=0.0):
+    return bytes(n * FB) if not mark else (bytes([mark_byte(mark)]) * (n * FB))
+
+
+def mark_byte(v):
+    return int(v) & 255
+
+
+def line():
+    rate = 48000
+    # exact delay: a marked frame comes out target frames later
+    dl = helper.DelayLine(rate, FB, 1.0)
+    chunk = 480
+    out = []
+    marked_at = 200 * chunk  # frame index of the marker
+    total = 0
+    for k in range(400):
+        data = bytearray(chunk * FB)
+        if total <= marked_at < total + chunk:
+            data[(marked_at - total) * FB] = 7
+        dl.write(bytes(data))
+        total += chunk
+        out.append(dl.read(chunk))
+    flat = b''.join(out)
+    at = flat.find(bytes([7]))
+    check('marker comes out', at >= 0)
+    played_at = at // FB
+    # the marker was written during chunk 200, which is read in the same step as capture of chunk 200
+    check('delay is 1.0 s (+/- one chunk)', abs((played_at - marked_at) - 48000) <= chunk, played_at - marked_at)
+    check('no underruns once running', dl.underruns == 0, dl.underruns)
+
+    # nothing leaves before the line has filled
+    dl = helper.DelayLine(rate, FB, 2.0)
+    first = b''
+    for _ in range(150):
+        dl.write(b'\x01' * (chunk * FB))
+        first += dl.read(chunk)
+    check('silent until delay has passed (1.5 s of 2 s)', not any(first))
+    for _ in range(100):
+        dl.write(b'\x01' * (chunk * FB))
+        first += dl.read(chunk)
+    check('then plays', any(first))
+
+    # passthrough delay is small and never silent after priming
+    dl = helper.DelayLine(rate, FB, helper.PASSTHROUGH_SECONDS)
+    got = []
+    for _ in range(100):
+        dl.write(b'\x01' * (chunk * FB))
+        got.append(any(dl.read(chunk)))
+    check('passthrough starts within 100 ms', got.index(True) * 0.01 <= 0.1, got.index(True))
+    check('passthrough never drops out after', all(got[got.index(True):]))
+
+    # lowering the delay skips ahead at once, raising it re-fills
+    dl = helper.DelayLine(rate, FB, 3.0)
+    for _ in range(400):
+        dl.write(b'\x01' * (chunk * FB))
+        dl.read(chunk)
+    check('fill is about 3 s', abs(dl.fill() - 3 * rate) <= 2 * chunk, dl.fill())
+    dl.set_target(0.5)
+    dl.write(b'\x01' * (chunk * FB))
+    dl.read(chunk)
+    check('lowered delay lands on target', abs(dl.fill() - 0.5 * rate) <= 2 * chunk, dl.fill())
+    dl.set_target(2.0)
+    silent = 0
+    for _ in range(300):
+        dl.write(b'\x01' * (chunk * FB))
+        if not any(dl.read(chunk)):
+            silent += 1
+    check('raised delay waits then resumes', 100 <= silent <= 170 and dl.fill() >= 1.9 * rate, (silent, dl.fill()))
+
+    # capture stops (nothing playing): output is silence, not stale audio, then the delay is restored
+    dl = helper.DelayLine(rate, FB, 1.0)
+    for _ in range(300):
+        dl.write(b'\x01' * (chunk * FB))
+        dl.read(chunk)
+    stale = 0
+    for _ in range(300):
+        if any(dl.read(chunk)):
+            stale += 1
+    check('line drains to silence after its delay', 90 <= stale <= 110, stale)
+    # memory is bounded
+    dl = helper.DelayLine(rate, FB, 1.0)
+    for _ in range(2000):
+        dl.write(b'\x01' * (chunk * FB))
+    check('capacity is bounded', dl.fill() <= 4.0 * rate + chunk)
+
+
+def drift(seconds):
+    """Two clocks that disagree. Frame indexes are exact, so the delay can be measured at every callback."""
+    rate = 48000
+    chunk = 480
+    rng = random.Random(7)
+    worst = 0.0
+    results = {}
+    for name, cap_ppm, out_ppm, target in [('cable fast', 400, 0, 1.5), ('speakers fast', 0, 400, 1.5),
+                                          ('opposed', -250, 250, 3.0), ('short delay', 300, -100, 0.5),
+                                          ('passthrough', 200, -200, helper.PASSTHROUGH_SECONDS)]:
+        dl = helper.DelayLine(rate, 1, target)  # 1-byte frames: the timing logic is the same, the sim is faster
+        cap_rate = rate * (1 + cap_ppm * 1e-6)
+        out_rate = rate * (1 + out_ppm * 1e-6)
+        cap_dt, out_dt = chunk / cap_rate, chunk / out_rate
+        w_k = r_k = 0
+        next_w, next_r = 0.0, 0.003
+        t = 0.0
+        errors = []
+        jitter = 0.002  # each callback lands up to 2 ms early or late; the lateness does not accumulate
+        end = float(seconds)
+        warm = target + 3
+        while t < end:
+            if next_w <= next_r:
+                t = next_w
+                dl.write(bytes(chunk))
+                w_k += 1
+                next_w = w_k * cap_dt + rng.uniform(0, jitter)
+                continue
+            t = next_r
+            head = dl.head_index()
+            primed = dl.primed
+            dl.read(chunk)
+            if t > warm and primed and dl.primed:
+                errors.append((t - head / cap_rate) - target)
+            r_k += 1
+            next_r = 0.003 + r_k * out_dt + rng.uniform(0, jitter)
+        # the delay is "target + one chunk of capture buffering": measure error around its own median
+        errors.sort()
+        median = errors[len(errors) // 2]
+        spread = max(abs(e - median) for e in errors) * 1000
+        results[name] = (round(spread, 2), round(median * 1000, 1), dl.dropped, dl.repeated, dl.underruns)
+        worst = max(worst, spread)
+        check(f'{name}: delay holds within 20 ms', spread < 20, results[name])
+        check(f'{name}: no underruns', dl.underruns == 0, dl.underruns)
+        # The median sits near the target (the capture chunk adds a fixed half-chunk of queueing).
+        check(f'{name}: offset from target under 15 ms', abs(median) * 1000 < 15, results[name])
+    return worst, results
+
+
+if __name__ == '__main__':
+    mode = sys.argv[1]
+    extra = {}
+    if mode == 'logic':
+        logic()
+    elif mode == 'line':
+        line()
+    elif mode == 'drift':
+        worst, results = drift(float(sys.argv[2]))
+        extra = {'maxErrorMs': round(worst, 2), 'detail': results}
+    print(json.dumps({'passed': passed, 'failed': failed, **extra}))

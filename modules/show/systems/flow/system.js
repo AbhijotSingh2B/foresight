@@ -62,6 +62,15 @@ export class FlowSystem extends BaseSystem {
     this.tone = { first: 0, second: 0, accent: new Float32Array(3) };
   }
 
+  // Flow never flashes part of the strip, and its pads strobe the whole strip.
+  get mayPulse() {
+    return false;
+  }
+
+  autoShape() {
+    return 'full';
+  }
+
   get mayStrobe() {
     return false;
   }

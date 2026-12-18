@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { joinFrames, layoutStacked, toDisplay, decodeFrame, layoutLeds } from '../js/frames.js';
 import { BatchSender, SettingSync } from '../js/sync.js';
 import { keyAction } from '../js/keys.js';
-import { accentFor, contrastOnDark } from '../js/color.js';
+import { accentFor, contrastOnDark, onAccent } from '../js/color.js';
+import { editorHint, flashText, patternSteps } from '../js/format.js';
+import { connectionText, delayText } from '../js/status.js';
 import { beatPulse, bpmText, currentText, problems, songText } from '../js/status.js';
 import { effectOptions, lookActive, prettyName, reconnectDelay, wsUrl } from '../js/format.js';
 
@@ -216,4 +218,33 @@ test('comparison stacks strips in order and shows a missing one as dark', () => 
   const { xs, ys } = layoutStacked(counts, 300, 150);
   assert.equal(xs.length, 5);
   assert.ok(ys[1] < 50 && ys[2] > 50 && ys[3] < 100 && ys[4] > 100);
+});
+
+test('text on the accent flips from dark to white with luminance and stays readable', () => {
+  for (const light of ['#9ccbff', '#d4ff5c', '#6ef0c4', '#ff8a7a']) assert.equal(onAccent(light), '#0b0c0e', light);
+  for (const dark of ['#2a4bd7', '#5b1a8a', '#000000']) assert.equal(onAccent(dark), '#ffffff', dark);
+});
+
+test('flashText says how often the pattern flashes', () => {
+  assert.match(flashText('off', null, 120), /off/);
+  assert.equal(flashText('soft', 'x...x...x...x...', 120), 'About 2 flashes a second');
+  assert.equal(flashText('full', 'xxxxxxxxxxxxxxxx', 200), 'About 10 flashes a second, some left out');
+  assert.equal(flashText('soft', null, 120), 'Flashes follow the song, 4 a second at most');
+});
+
+test('patternSteps and editorHint cover fixed, fast, custom and auto patterns', () => {
+  const list = [{ id: 'beat', steps: 'x...x...x...x...' }, { id: 'auto' }];
+  assert.equal(patternSteps('beat', list, null), 'x...x...x...x...');
+  assert.equal(patternSteps('fast', list, null), 'xxxxxxxxxxxxxxxx');
+  assert.equal(patternSteps('custom', list, '..x.............'), '..x.............');
+  assert.equal(patternSteps('auto', list, null), null);
+  assert.match(editorHint('auto', null), /follows the song/);
+});
+
+test('connectionText and delayText', () => {
+  assert.equal(connectionText('lost', null).level, 'error');
+  assert.equal(connectionText('live', { wled: { connected: true, output: false } }).text, 'ESP32 paused, not sending');
+  assert.equal(delayText(undefined), '');
+  assert.equal(delayText({ on: true, ready: true, active: true, seconds: 1.5, input: 'CABLE Output' }), 'Sound delayed by 1.5 s, from CABLE Output.');
+  assert.equal(delayText({ on: true, problem: 'No cable', seconds: 1 }), '');
 });

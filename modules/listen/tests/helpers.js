@@ -1,11 +1,39 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Analyser, makeTrack } from '../index.js';
 
-// Generating music costs more than analysing it, so identical requests are made once per test file.
+// Generating music costs more than analysing it, so each distinct request is made once per process
+// and once per machine: finished tracks are kept on disk, keyed by the generator's own source so a
+// changed generator never serves stale audio. Files are written then renamed, so parallel test files can share the folder.
+const generator = readFileSync(new URL('../track.js', import.meta.url));
+const folder = join(tmpdir(), 'light-show-test-music-' + createHash('sha1').update(generator).digest('hex').slice(0, 12));
 const made = new Map();
 export function music(options) {
   const key = JSON.stringify(options);
-  if (!made.has(key)) made.set(key, makeTrack(options));
-  return made.get(key);
+  if (made.has(key)) return made.get(key);
+  const name = join(folder, createHash('sha1').update(key).digest('hex').slice(0, 16));
+  let track;
+  try {
+    const meta = JSON.parse(readFileSync(name + '.json', 'utf8'));
+    const bytes = readFileSync(name + '.f32');
+    const samples = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
+    track = { ...meta, samples: samples.slice() };
+  } catch {
+    track = makeTrack(options);
+    try {
+      mkdirSync(folder, { recursive: true });
+      const { samples, ...meta } = track;
+      const tag = process.pid + '.' + Math.random().toString(36).slice(2);
+      writeFileSync(name + '.f32.' + tag, new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength));
+      writeFileSync(name + '.json.' + tag, JSON.stringify(meta));
+      renameSync(name + '.f32.' + tag, name + '.f32');
+      renameSync(name + '.json.' + tag, name + '.json');
+    } catch { /* the cache is only a speed-up */ }
+  }
+  made.set(key, track);
+  return track;
 }
 
 export function run(samples, rate, { chunk = 480, setup, watch } = {}) {
@@ -58,3 +86,35 @@ export function autoGain(samples, rate, target = 0.2) {
 
 export const barSeconds = (bpm) => (4 * 60) / bpm;
 export const grooveBars = (bpm, seconds) => Math.ceil((seconds * bpm) / 240);
+
+// One recorded pass over a piece of music, shared by every test that only needs to look at it.
+// `steps` has one entry per pushed chunk: audio time, build, moment and the three levels the tests compare.
+const studied = new Map();
+export function study(label, samples, rate, { chunk = 480 } = {}) {
+  const key = `${label}|${rate}|${chunk}`;
+  if (!studied.has(key)) {
+    const steps = [];
+    const { analyser, events } = run(samples, rate, {
+      chunk,
+      watch: (a) => steps.push({ time: a.time, build: a.build, moment: a.moment, bass: a.levels.bass, mid: a.levels.mid, high: a.levels.high }),
+    });
+    studied.set(key, { analyser, events, steps });
+  }
+  return studied.get(key);
+}
+
+export const SECTIONS = [['groove', 5], ['breakdown', 3], ['build', 2], ['drop', 3]];
+export const RATE = 48000;
+
+// The 128 BPM song and the steady groove are looked at by many tests, so each is analysed once (and quiet copies once).
+export const song = () => {
+  const track = music({ bpm: 128, rate: RATE, sections: [...SECTIONS, ['silence', 2]] });
+  return { track, ...study('song', track.samples, RATE) };
+};
+// 10 bars of groove is 19 s: long enough for the tempo to settle and for 'steady' to mean something.
+export const groove = () => {
+  const track = music({ bpm: 128, rate: RATE, sections: [['groove', 10]] });
+  return { track, ...study('groove', track.samples, RATE) };
+};
+export const quietGroove = () => study('quiet groove', scaled(groove().track.samples, 0.01), RATE);
+

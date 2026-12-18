@@ -1,6 +1,6 @@
 import { EFFECT_LIST } from './effects.js';
 import { FLASH_LIMITS, FlashLimiter, UNLIMITED } from './limiter.js';
-import { STROBE_PATTERNS } from './patterns.js';
+import { STROBE_PATTERNS, STROBE_SHAPES } from './patterns.js';
 import { DEFAULT_SYSTEM, SYSTEMS } from './systems/index.js';
 import { PRESETS, THEMES } from './themes.js';
 import { clamp, finiteOr } from './util.js';
@@ -39,6 +39,7 @@ export class Show {
     this.presets = PRESETS;
     this.effects = EFFECT_LIST;
     this.strobePatterns = STROBE_PATTERNS;
+    this.strobeShapes = STROBE_SHAPES;
     // What the page needs to know about each system; the registry itself also holds create().
     this.systems = systems.map(({ id, name, description, patterns, ready }) => ({ id, name, description, patterns, ready }));
     this.limiter = new FlashLimiter();

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { slow } from './slow.js';
 import { FLASH_LIMITS, FlashLimiter, SYSTEM_IDS, Show } from '../index.js';
 import { FPS, fakeMusic, flashTimes, rgbMean, seededRandom, worstWindow } from './helpers.js';
 
@@ -80,8 +81,8 @@ test('a blocked rise is held just under the 0.1 threshold above the trough', () 
   assert.ok(means.filter((m) => m > 0.5).length >= 3, 'allowed flashes stay at full power');
 });
 
-test('the limit holds for the show under pad mashing, mode changes and brightness changes', () => {
-  for (const [seed, style] of [[11, 'legacy'], [12, 'legacy'], [13, 'concert'], [14, 'concert'], [15, 'drums'], [16, 'club'], [17, 'flow'], [18, 'mixed'], [19, 'mixed']]) {
+slow('the limit holds for the show under pad mashing, mode changes and brightness changes', () => {
+  for (const [seed, style] of [[11, 'legacy'], [12, 'legacy'], [13, 'concert'], [14, 'concert'], [15, 'drums'], [16, 'club'], [17, 'flow'], [18, 'mixed'], [19, 'mixed'], [20, 'mixed'], [21, 'mixed']]) {
     const random = seededRandom(seed);
     const show = new Show({ count: 30, settings: style === 'mixed' ? {} : { system: style } });
     const modes = Object.keys(FLASH_LIMITS);

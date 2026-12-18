@@ -25,11 +25,12 @@ test('only changes become lines, with the clock and the place in the song', () =
   ]);
 });
 
-test('a dragged slider makes one line', async () => {
+test('a dragged slider makes one line', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const log = new EventLog({ settings: { brightness: 0.8, theme: 'neon' } });
   const before = log.lines.length;
   for (let i = 1; i <= 5; i++) log.settings({ brightness: i / 10, theme: 'neon' });
-  await new Promise((resolve) => setTimeout(resolve, 900));
+  t.mock.timers.tick(900);
   assert.equal(log.lines.length, before + 1);
   assert.match(log.lines.at(-1), /Set brightness 0\.5$/);
 });

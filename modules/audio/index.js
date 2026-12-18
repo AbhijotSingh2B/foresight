@@ -11,6 +11,8 @@ export { MessageParser };
 const HELPER_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'helper.py');
 const EXIT_MISSING_PACKAGE = 3;
 const STDERR_TAIL_CHARS = 1500;
+const MIN_DELAY_SECONDS = 0.5;
+const MAX_DELAY_SECONDS = 3;
 const DEFAULT_BACKOFF = { baseMs: 500, maxMs: 10000, stableMs: 10000 };
 
 /** Where to look for Python, in order. Each one is tried only if the one before cannot run the helper. */
@@ -33,6 +35,8 @@ export class AudioCapture extends EventEmitter {
   #timer = null;
   #failures = 0;
   #running = false;
+  #delay = { on: false, seconds: 1, ready: false, input: '', output: '', problem: '' };
+  #lastDelay = '';
 
   constructor({ candidates, helperPath = HELPER_PATH, env = {}, backoff = {} } = {}) {
     super();
@@ -50,6 +54,33 @@ export class AudioCapture extends EventEmitter {
     this.#launch(this.#candidates ?? pythonCandidates());
   }
 
+  /** Turn delayed playback on or off and set how late the speakers play (0.5 to 3 s). Samples stay undelayed. */
+  setDelay(setting) {
+    const { on, seconds } = setting ?? {};
+    const next = { ...this.#delay };
+    if (typeof on === 'boolean') next.on = on;
+    if (Number.isFinite(seconds)) next.seconds = Math.min(MAX_DELAY_SECONDS, Math.max(MIN_DELAY_SECONDS, seconds));
+    this.#delay = next;
+    this.#sendDelay();
+    this.#emitDelay();
+  }
+
+  #sendDelay() {
+    const child = this.#child;
+    if (!child || child.stdin.destroyed) return;
+    const { on, seconds } = this.#delay;
+    child.stdin.write(`${JSON.stringify({ type: 'delay', on, seconds })}\n`);
+  }
+
+  // Say so on every change of the delay state, and only then.
+  #emitDelay(changes = {}) {
+    this.#delay = { ...this.#delay, ...changes };
+    const state = JSON.stringify(this.#delay);
+    if (state === this.#lastDelay) return;
+    this.#lastDelay = state;
+    this.emit('delay', { ...this.#delay });
+  }
+
   stop() {
     this.#running = false;
     clearTimeout(this.#timer);
@@ -61,6 +92,7 @@ export class AudioCapture extends EventEmitter {
       child.kill();
     }
     this.emit('status', { type: 'status', state: 'stopped' });
+    this.#emitDelay({ ready: false, input: '', output: '', problem: '' });
   }
 
   #launch(candidates) {
@@ -71,6 +103,7 @@ export class AudioCapture extends EventEmitter {
       env: { ...process.env, ...this.#env },
     });
     this.#child = child;
+    this.#sendDelay();
     const startedAt = Date.now();
     const parser = new MessageParser();
     let received = false;
@@ -129,6 +162,7 @@ export class AudioCapture extends EventEmitter {
     const delayMs = Math.min(this.#backoff.maxMs, this.#backoff.baseMs * 2 ** this.#failures);
     this.#failures += 1;
     this.emit('status', { type: 'status', state: 'restarting', delayMs });
+    this.#emitDelay({ ready: false, input: '', output: '', problem: 'The audio helper stopped; restarting it' });
     this.#timer = setTimeout(() => {
       this.#timer = null;
       this.#launch(candidates);
@@ -137,6 +171,7 @@ export class AudioCapture extends EventEmitter {
 
   #giveUp() {
     this.#running = false;
+    this.#emitDelay({ ready: false, input: '', output: '', problem: 'The audio helper is not running' });
     this.emit('status', { type: 'status', state: 'failed' });
   }
 
@@ -147,7 +182,9 @@ export class AudioCapture extends EventEmitter {
     }
     const { json } = message;
     if (json.type === 'format') this.emit('format', { rate: json.rate, device: json.device });
-    else if (json.type === 'status') this.emit('status', json);
+    else if (json.type === 'delay') {
+      this.#emitDelay({ ready: json.ready === true, input: json.input ?? '', output: json.output ?? '', problem: json.problem ?? '' });
+    } else if (json.type === 'status') this.emit('status', json);
     else if (json.type === 'error') this.#report(json.message);
   }
 

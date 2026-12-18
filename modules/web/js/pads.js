@@ -6,7 +6,7 @@ const TAP_PADS = ['burst', 'drop'];
 const TAP_FLASH_MS = 160;
 const NOT_DROP_MS = 10000;
 
-export function createPads({ send, isOnline }) {
+export function createPads({ send, isOnline, onHold = () => {} }) {
   const buttons = Object.fromEntries([...HOLD_PADS, ...TAP_PADS].map((name) => [name, $(`pad-${name}`)]));
   const notDrop = $('not-drop');
   const held = new Set();
@@ -21,6 +21,7 @@ export function createPads({ send, isOnline }) {
     buttons[pad].classList.toggle('active', on);
     buttons[pad].setAttribute('aria-pressed', String(on));
     send({ type: 'pad', pad, on });
+    onHold([...held]);
   }
 
   function tapPad(pad) {
@@ -50,6 +51,17 @@ export function createPads({ send, isOnline }) {
         // Capture is best effort; blur and visibility handlers still release.
       }
       setHeld(pad, true);
+    });
+    button.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.repeat) return;
+      event.preventDefault();
+      keysDown.set('enter', pad);
+      setHeld(pad, true);
+    });
+    button.addEventListener('keyup', (event) => {
+      if (event.key !== 'Enter' || keysDown.get('enter') !== pad) return;
+      keysDown.delete('enter');
+      setHeld(pad, false);
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       button.addEventListener(type, () => setHeld(pad, false));

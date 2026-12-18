@@ -153,7 +153,7 @@ export function makeTrack({ bpm = 128, rate = 48000, sections = [['groove', 8]],
     });
   }
 
-  function grooveBeats(section, power) {
+  function grooveBeats(section, power, withBass = true) {
     const { start, beats } = section;
     for (let k = 0; k < beats; k++) {
       const at = start + k * beat;
@@ -161,7 +161,7 @@ export function makeTrack({ bpm = 128, rate = 48000, sections = [['groove', 8]],
       kick(at, 0.8 * power);
       hat(at + 0.5 * beat, 0.12 * power, 0.018);
       if (k % 4 === 1 || k % 4 === 3) snare(at, 0.4 * power);
-      bassNote(at + 0.5 * beat, BASS_ROOTS[bar % 4], 0.6 * beat, 0.35 * power);
+      if (withBass) bassNote(at + 0.5 * beat, BASS_ROOTS[bar % 4], 0.6 * beat, 0.35 * power);
     }
   }
 
@@ -232,7 +232,14 @@ export function makeTrack({ bpm = 128, rate = 48000, sections = [['groove', 8]],
     } else if (section.kind === 'bassout') bassOut(section);
     else if (section.kind === 'roll') snareRoll(section);
     else if (section.kind === 'chorus') chorus(section);
-    else if (section.kind === 'verse') grooveBeats(section, 0.45);
+    else if (section.kind === 'drums') {
+      grooveBeats(section, 1, false);
+      for (let k = 0; k < section.beats; k++) {
+        hat(section.start + (k + 0.25) * beat, 0.08, 0.012);
+        hat(section.start + (k + 0.75) * beat, 0.08, 0.012);
+      }
+      for (let k = 3; k < section.beats; k += 16) crash(section.start + k * beat, 0.3);
+    } else if (section.kind === 'verse') grooveBeats(section, 0.45);
     else if (section.kind === 'breakdown') {
       for (let k = 0; k < section.beats; k += 8) {
         const seconds = Math.min(8, section.beats - k) * beat;

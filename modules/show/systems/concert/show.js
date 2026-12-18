@@ -1,7 +1,7 @@
 import { Director } from '../../director.js';
 import { createEffects } from '../../effects.js';
 import { ladderBeats, ladderWhite } from '../../ladder.js';
-import { TAU, clamp, lerp, smoothstep, toLinear } from '../../util.js';
+import { TAU, clamp, clamp01, finiteOr, lerp, smoothstep, toLinear } from '../../util.js';
 import { BaseSystem } from '../base.js';
 import { HIT_LENGTH, bloom, flame, nextHit } from './hits.js';
 
@@ -9,6 +9,8 @@ const MIN_ACCENT_ENERGY = 0.15;
 const ACCENT_EVERY = 1.35;
 const PICKED_EFFECT_GAIN = 0.35;
 const FLASH_ON = 0.05;
+const BIG_HIT = 0.75;
+const PULSE_TYPES = { hit: false, kick: false, snare: true, clap: true };
 
 /**
  * Concert system: one colour held low, with rare and varied big hits. Between hits the strip only
@@ -27,9 +29,10 @@ export class ConcertShow extends BaseSystem {
     this.ladderTurn = true;
   }
 
-  // Concert is limited as a whole strip only, as it always was.
+  // Concert is limited as a whole strip only, as it always was, until it flashes part of the strip:
+  // then the quarters are limited too.
   get zones() {
-    return false;
+    return this.partialUntil > this.ctx.t;
   }
 
   onResize(n) {
@@ -38,7 +41,9 @@ export class ConcertShow extends BaseSystem {
 
   onEvent(e, t) {
     this.director.event(e, this.ctx);
-    if (e.type === 'hit' && this.moment !== 'drop') this.accentHit(t, lerp(4, 1.5, this.settings.energy));
+    const strength = clamp01(finiteOr(e.strength, 0.5));
+    if (e.type === 'hit' && this.moment !== 'drop' && strength > BIG_HIT) this.accentHit(t, lerp(4, 1.5, this.settings.energy));
+    else if (e.type in PULSE_TYPES && !this.busy(t)) this.pulse(t, strength, { accent: PULSE_TYPES[e.type] });
   }
 
   onSmallDrop(t) {

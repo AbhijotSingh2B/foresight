@@ -71,6 +71,9 @@ Evidence, strongest first:
 
 Rules:
 - Genres and sound each add points to systems; the highest wins. Sound can overrule a genre that doesn't fit, such as a slow acoustic song by a dance artist.
+- Song tags outweigh artist tags (an artist tag counts 0.4 of a song tag, or 0.8 when the song has no tags). A tag with a small share of its list's votes, such as "hip hop 2" of 57, counts for little. R&B, soul, nu soul, jazz and ambient lean Flow; "electronic" alone is weak.
+- Sound pushes towards Drums or Club only when the hits are clearly strong (and, for Club, the tempo is not slow). A soft groove leans Flow, not Legacy or Drums.
+- The reason line is short and names what decided it: "R&B and a soft groove", "bhangra and strong drums".
 - Language or country tags ("punjabi", "indian") don't count. Bhangra, hip hop, house and similar do.
 - Starting map: bhangra, hip hop, trap, drum-led folk to Drums. House, techno, trance, EDM, dubstep, drum and bass to Club. Acoustic, ballad, ambient, classical, soul to Flow. Rock and big build-up songs to Concert. Pop, disco, funk to Legacy. Bollywood and film music go by sound.
 - A song starts on Concert until there is enough evidence. The first decision waits for at least 8 s of sound, and is applied at the next bar.

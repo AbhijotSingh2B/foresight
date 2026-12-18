@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FLASH_LIMITS, FlashLimiter, Show } from '../index.js';
 import { DrumsSystem } from '../systems/drums/system.js';
-import { FPS, fakeMusic, flashTimes, rgbMean, seededRandom, worstWindow } from './helpers.js';
+import { FPS, fakeMusic, flashTimes, quarterMean, rgbMean, seededRandom, worstWindow } from './helpers.js';
 
 const make = (settings = {}, count = 30, limiter) => new DrumsSystem({ count, limiter, settings: { theme: 'sunset', brightness: 1, energy: 0.7, ...settings } });
 const warm = (show, music = fakeMusic(), until = 3) => {
@@ -192,27 +192,7 @@ test('calm music and silence never flash', () => {
   }
 });
 
-test('1 LED and 500 LEDs work, with junk input', () => {
-  for (const count of [1, 2, 7, 500]) {
-    const show = make({}, count);
-    const rand = seededRandom(count);
-    for (let f = 0; f < 200; f++) {
-      const type = ['kick', 'snare', 'hat', 'clap', 'fill', 'drop', 'mystery'][Math.floor(rand() * 7)];
-      if (rand() < 0.3) show.event({ type, strength: rand() < 0.2 ? NaN : rand() });
-      if (f === 100) show.pad('burst');
-      const frame = show.render(f / FPS, rand() < 0.1 ? undefined : { ...fakeMusic(), sub: rand() < 0.5 ? undefined : rand() });
-      assert.equal(frame.rgb.length, count * 3);
-      assert.ok(frame.rgb.every((v) => v >= 0 && v <= 1));
-    }
-  }
-});
-
 // ---- Flash limit, on the output, whole strip and every quarter, with the independent counter.
-
-const quarterOf = (rgb, z) => {
-  const leds = rgb.length / 3;
-  return rgbMean(rgb.subarray(Math.floor((z * leds) / 4) * 3, Math.floor(((z + 1) * leds) / 4) * 3));
-};
 
 function playMusic(mode, bpm, kind, count = 32) {
   const show = new Show({ count, settings: { system: 'drums', brightness: 1, strobeMode: mode, energy: 1 } });
@@ -237,7 +217,7 @@ function playMusic(mode, bpm, kind, count = 32) {
     const { rgb } = show.render(t, fakeMusic({ bpm, moment, build: t > 15 && t < 20 ? (t - 15) / 5 : 0 }));
     times.push(t);
     means[0].push(rgbMean(rgb));
-    for (let z = 0; z < 4; z++) means[z + 1].push(quarterOf(rgb, z));
+    for (let z = 0; z < 4; z++) means[z + 1].push(quarterMean(rgb, z));
   }
   return means.map((m) => worstWindow(flashTimes(times, m), () => FLASH_LIMITS[mode]));
 }

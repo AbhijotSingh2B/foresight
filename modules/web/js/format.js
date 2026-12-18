@@ -52,3 +52,29 @@ export function powerView(power, fallbackMax = 5000) {
 export function formatAmps(milliamps) {
   return Number.isFinite(milliamps) ? `${(milliamps / 1000).toFixed(2)} A` : '--';
 }
+
+const STROBE_LIMITS = { off: 0, soft: 4, full: 10 };
+
+/** One line under the strobe controls: how often the pattern flashes at this tempo. `steps` is null when the pattern follows the song. */
+export function flashText(mode, steps, bpm) {
+  const limit = STROBE_LIMITS[mode];
+  if (limit === undefined) return '';
+  if (limit === 0) return 'Strobe is off, only soft white swells';
+  if (!steps || !(Number(bpm) > 0)) return `Flashes follow the song, ${limit} a second at most`;
+  const raw = (steps.split('').filter((ch) => ch === 'x').length * Number(bpm)) / 240;
+  const rate = Math.max(1, Math.min(Math.round(raw), limit));
+  return `About ${rate} ${rate === 1 ? 'flash' : 'flashes'} a second${raw > limit + 0.4 ? ', some left out' : ''}`;
+}
+
+/** The 16 steps a strobe pattern plays, or null when it follows the song. */
+export function patternSteps(id, patterns, custom) {
+  if (id === 'custom') return custom ?? null;
+  const pattern = (patterns ?? []).find((item) => item.id === id);
+  if (pattern?.steps) return pattern.steps;
+  return id === 'fast' ? 'x'.repeat(16) : null;
+}
+
+export function editorHint(id, steps) {
+  if (id === 'custom') return 'My pattern. Press a step to turn it on or off.';
+  return steps ? 'Press a step to copy this pattern into My pattern.' : 'This pattern follows the song. Press a step to start My pattern.';
+}

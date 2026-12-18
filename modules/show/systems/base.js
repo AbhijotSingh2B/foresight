@@ -1,7 +1,7 @@
 import { EFFECT_LIST } from '../effects.js';
 import { flashesPerBeat } from '../ladder.js';
 import { FLASH_LIMITS, FlashLimiter } from '../limiter.js';
-import { STROBE_PATTERNS, fastestFlash, isSteps, patternLit, playableSteps } from '../patterns.js';
+import { PulsePicker, STROBE_PATTERNS, ShapeWalker, fastestFlash, isShape, isSteps, patternIndex, playableSteps, pulseSize, zoneWeights } from '../patterns.js';
 import { Strobe } from '../strobe.js';
 import { DEFAULT_SETTINGS, Palette, THEMES } from '../themes.js';
 import { clamp, clamp01, finiteOr, lerp, smoothstep } from '../util.js';
@@ -19,6 +19,9 @@ const DUE_GRACE = 0.1;
 const FLASH_ON = 0.05;
 const LATE_BEAT = 0.09;
 const MIN_CONTRAST = 0.6;
+const MIN_PULSE = 0.12;
+const MAX_PULSES = 6;
+const PULSE_LIFE = { off: 0.5, soft: 0.11, full: 0.09 };
 
 const linear = (hex) => {
   const palette = new Palette();
@@ -50,7 +53,7 @@ const { system: _system, ...SHARED_SETTINGS } = DEFAULT_SETTINGS;
  */
 export class BaseSystem {
   constructor({ count = 30, settings, limiter = new FlashLimiter() } = {}) {
-    this.settings = { ...SHARED_SETTINGS };
+    this.settings = { ...SHARED_SETTINGS, strobeShape: 'auto' };
     this.limiter = limiter;
     this.limitOptions = { zones: false };
     this.palette = new Palette();
@@ -84,6 +87,19 @@ export class BaseSystem {
     this.locked = false; // The tempo is trusted, so the beat grid can be aligned to.
     this.strobeBeat = 0; // The beat the pattern strobe counts from.
     this.snapStrobe = false;
+    this.partialUntil = -Infinity; // Quarter limits matter until this time: a part of the strip flashed.
+    this.runShape = 'full'; // The shape of the strobe run now playing.
+    this.lastBiggest = undefined;
+    this.walker = new ShapeWalker(20261218);
+    this.picker = new PulsePicker(20261219);
+    this.pulses = []; // Short partial flashes: { start, bits, size, amp, accent, life, attack }.
+    this.lastPulse = -Infinity;
+    this.lastBigPulse = -Infinity;
+    this.flashIndex = -1;
+    this.runWeights = new Float32Array(0);
+    this.pulseWeights = new Float32Array(0);
+    this.accentWeights = new Float32Array(0);
+    this.zoneScratch = new Float32Array(0);
 
     this.due = null;
     this.dueAt = NaN;
@@ -141,6 +157,22 @@ export class BaseSystem {
     return this.settings.autoStrobe && this.settings.strobeMode !== 'off';
   }
 
+  // Whether this system may flash a part of the strip on a hit. Flow returns false.
+  get mayPulse() {
+    return this.settings.autoStrobe;
+  }
+
+  // The shape of an automatic strobe run: 'full', 'split', 'segments', 'centre' or 'random'. `source` is
+  // 'drop' or 'pad'. A system may override this to prefer its own.
+  autoShape({ source, biggest }) {
+    if (source === 'drop' && biggest === true) return 'full';
+    if (this.moment === 'build') return 'segments';
+    if (source === 'pad') return 'full'; // A held Strobe pad is the whole strip, except in a build-up.
+    if (this.moment === 'drop') return this.settings.energy >= 0.7 ? 'centre' : 'split';
+    if (this.moment === 'groove') return this.part % 2 ? 'random' : 'split';
+    return source === 'drop' ? 'centre' : 'random';
+  }
+
   // Whether the quarter limits apply. Concert returns false, to stay exactly as it was.
   get zones() {
     return true;
@@ -158,6 +190,7 @@ export class BaseSystem {
     if (partial.strobeMode in FLASH_LIMITS) s.strobeMode = partial.strobeMode;
     if (partial.effect === 'auto' || EFFECT_LIST.some(({ id }) => id === partial.effect)) s.effect = partial.effect;
     if (STROBE_PATTERNS.some(({ id }) => id === partial.strobePattern)) s.strobePattern = partial.strobePattern;
+    if (isShape(partial.strobeShape)) s.strobeShape = partial.strobeShape;
     if (isSteps(partial.strobeSteps)) s.strobeSteps = partial.strobeSteps;
     const theme = THEMES.find((candidate) => candidate.id === partial.theme) ?? (this.palette.size ? null : THEMES[0]);
     if (!theme) return;
@@ -173,6 +206,11 @@ export class BaseSystem {
     this.ctx.pos = Float32Array.from({ length: n }, (_, i) => (n > 1 ? i / (n - 1) : 0.5));
     this.ctx.dist = this.ctx.pos.map((p) => Math.abs(p - 0.5) * 2);
     this.base = new Float32Array(n * 3);
+    this.runWeights = new Float32Array(n);
+    this.pulseWeights = new Float32Array(n);
+    this.accentWeights = new Float32Array(n);
+    this.zoneScratch = new Float32Array(n);
+    this.pulses.length = 0;
     this.onResize(n);
   }
 
@@ -215,11 +253,12 @@ export class BaseSystem {
     this.strobe.step(t, this.settings.strobeMode, c.period);
 
     const strobeWhite = this.strobeWhite(t);
+    const run = this.shapedRun(t, strobeWhite);
     const flash = this.flashes(t, left);
     const { brightness, strobePower, strobeMode } = this.settings;
     const waiting = left !== null && left <= DARK_BEFORE_DROP;
     this.mixColour(t);
-    const drawn = this.draw(t, dt, left, flash !== null || waiting ? 0 : this.strobe.baseGain);
+    const drawn = this.draw(t, dt, left, flash !== null || waiting ? 0 : run ? 1 : this.strobe.baseGain);
 
     const n3 = this.count * 3;
     const rgb = new Float32Array(n3);
@@ -231,8 +270,26 @@ export class BaseSystem {
       this.limiter.limit(rgb, n3, t, limit, this.limitOptions);
       return { rgb, strobe: 0, effect, strobing };
     }
-    const white = clamp01(Math.max(strobeWhite, t < this.strobeNowUntil ? 1 : 0, flash ?? 0, drawn) * brightness * strobePower);
     const { base } = this;
+    const pulsing = this.stepPulses(t);
+    if (run || pulsing) {
+      const level = brightness * strobePower;
+      const whole = Math.max(run ? 0 : strobeWhite, run || t >= this.strobeNowUntil ? 0 : 1, flash ?? 0, drawn);
+      const { runWeights, pulseWeights, accentWeights, accent } = this;
+      let top = 0;
+      for (let i = 0; i < this.count; i++) {
+        const w = clamp01(Math.max(whole, run ? run.level * runWeights[i] : 0, pulseWeights[i]) * level);
+        const a = clamp01(accentWeights[i] * brightness);
+        top = Math.max(top, w);
+        for (let ch = 0; ch < 3; ch++) {
+          const k = i * 3 + ch;
+          rgb[k] = (base[k] * brightness * (1 - w) + w) * (1 - a) + accent[ch] * a;
+        }
+      }
+      const scale = this.limiter.limit(rgb, n3, t, limit, this.limitOptions);
+      return { rgb, strobe: top * scale, effect, strobing };
+    }
+    const white = clamp01(Math.max(strobeWhite, t < this.strobeNowUntil ? 1 : 0, flash ?? 0, drawn) * brightness * strobePower);
     for (let i = 0; i < n3; i++) rgb[i] = base[i] * brightness * (1 - white) + white;
     const scale = this.limiter.limit(rgb, n3, t, limit, this.limitOptions);
     return { rgb, strobe: white * scale, effect, strobing };
@@ -307,6 +364,7 @@ export class BaseSystem {
       this.onSmallDrop(t);
       return;
     }
+    this.lastBiggest = biggest;
     const strobeNow = biggest ?? (strength >= FIRST_PLAY_STROBE_STRENGTH && t - this.lastStrobe >= FIRST_PLAY_STROBE_GAP);
     this.land(t, strobeNow && this.mayStrobe);
   }
@@ -323,7 +381,7 @@ export class BaseSystem {
       const { period } = this.ctx;
       this.strobe.begin(t, { period, mode, energy, hold: false });
       this.strobe.end = t + period * (4 * period <= 2 ? 4 : 2);
-      this.alignStrobe(t, known);
+      this.alignStrobe(t, known, 'drop');
       this.lastStrobe = t;
       this.onStrobe(t);
       return;
@@ -364,9 +422,11 @@ export class BaseSystem {
   }
 
   // Puts the strobe's flashes on the beat grid. A remembered drop is itself the beat.
-  alignStrobe(t, dropIsBeat) {
+  alignStrobe(t, dropIsBeat, source = 'pad') {
     const { strobe } = this;
     this.strobeBeat = this.ctx.beat;
+    this.runShape = this.chooseShape(source);
+    this.walker.restart();
     if (strobe.mode === 'off') return;
     if (this.settings.strobePattern === 'fast') {
       strobe.flashPeriod = fastestFlash(strobe.mode);
@@ -398,7 +458,78 @@ export class BaseSystem {
       this.snapStrobe = false;
       this.strobeBeat = Math.round(this.strobeBeat);
     }
-    return patternLit(playableSteps(steps, period, this.strobe.mode), beat - this.strobeBeat, period) ? 1 : 0;
+    this.flashIndex = patternIndex(playableSteps(steps, period, this.strobe.mode), beat - this.strobeBeat, period);
+    return this.flashIndex >= 0 ? 1 : 0;
+  }
+
+  chooseShape(source) {
+    const wanted = this.settings.strobeShape;
+    if (wanted !== 'auto') return wanted;
+    const shape = this.autoShape({ source, biggest: this.lastBiggest });
+    return isShape(shape) && shape !== 'auto' ? shape : 'full';
+  }
+
+  // The part of a strobe run that is lit now, or null for a whole-strip run. Fills runWeights with the
+  // lit zones; `level` is the white of the flash, 0..1.
+  shapedRun(t, strobeWhite) {
+    if (!this.strobe.active) return null;
+    const wanted = this.settings.strobeShape;
+    const shape = wanted !== 'auto' ? wanted : this.runShape;
+    if (shape === 'full') return null;
+    this.partialUntil = t + 1.2;
+    const pattern = this.patternSteps() && this.strobe.mode !== 'off';
+    const level = this.strobe.strobing ? Math.max(strobeWhite, t < this.strobeNowUntil ? 1 : 0) : 0;
+    const index = pattern ? this.flashIndex : this.strobe.index;
+    zoneWeights(level > 0 ? this.walker.zones(shape, Math.max(0, index)) : 0, this.runWeights);
+    return { level };
+  }
+
+  // ---- Partial flashes: one segment for a small hit, half the strip for a medium one, the whole strip for a big one.
+
+  /**
+   * Flashes part of the strip on a hit of strength 0..1. `accent` flashes in the accent colour instead of
+   * white. `zones(size)` lets a system choose the zones (a bit mask of quarters). `gap` is a longer
+   * minimum time since the last partial flash. Returns whether it flashed.
+   */
+  pulse(t, strength, { accent = false, zones = null, gap = 0 } = {}) {
+    const s = clamp01(finiteOr(strength, 0));
+    if (!this.mayPulse || s < MIN_PULSE || this.moment === 'silence') return false;
+    if (this.strobe.active || this.lead || this.holdPad || this.blackoutPad) return false;
+    const mode = this.settings.strobeMode;
+    if (t - this.lastPulse < Math.max(fastestFlash(mode), gap)) return false;
+    let size = pulseSize(s);
+    if (size === 'big') {
+      if (t - this.lastBigPulse < Math.max(this.ctx.period, 0.5)) size = 'medium';
+      else this.lastBigPulse = t;
+    }
+    const bits = zones ? zones(size) : this.picker.pick(size);
+    this.lastPulse = t;
+    this.partialUntil = t + 1.2;
+    if (this.pulses.length >= MAX_PULSES) this.pulses.shift();
+    this.pulses.push({ start: t, bits, size, amp: 0.55 + 0.45 * s, accent, life: PULSE_LIFE[mode], attack: mode === 'off' ? 0.15 : 0 });
+    return true;
+  }
+
+  // Works out the per-LED weights of the running pulses. Returns whether any is lit.
+  stepPulses(t) {
+    const { pulseWeights, accentWeights, zoneScratch } = this;
+    pulseWeights.fill(0);
+    accentWeights.fill(0);
+    let any = false;
+    let kept = 0;
+    for (const p of this.pulses) {
+      const age = t - p.start;
+      if (age >= p.life) continue;
+      this.pulses[kept++] = p;
+      const shape = p.attack > 0 ? Math.sin(Math.PI * Math.min(1, age / p.life)) * smoothstep(0, p.attack, age) : age < 0.03 ? 1 : 1 - smoothstep(0.03, p.life, age);
+      const v = p.amp * shape;
+      zoneWeights(p.bits, zoneScratch);
+      const target = p.accent ? accentWeights : pulseWeights;
+      for (let i = 0; i < zoneScratch.length; i++) if (zoneScratch[i] > 0 && v > target[i]) target[i] = v;
+      any = true;
+    }
+    this.pulses.length = kept;
+    return any;
   }
 
   // ---- The run-up to a drop we know is coming. Returns the seconds left, or null.

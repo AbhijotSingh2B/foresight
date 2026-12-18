@@ -1,4 +1,4 @@
-import { $ } from './dom.js';
+import { $, setText } from './dom.js';
 import { LiveSocket } from './socket.js';
 import { createPreview } from './preview.js';
 import { createPads } from './pads.js';
@@ -8,11 +8,14 @@ import { createEventLog } from './eventlog.js';
 import { segmented } from './segmented.js';
 import { COMPARE, decodeFrame, VIEW } from './frames.js';
 import { wsUrl } from './format.js';
+import { createAccentPicker } from './accent.js';
+import { createLayout } from './layout.js';
 
 let connection = 'connecting';
 let everLive = false;
 let view = VIEW.simulated;
 let watching = false;
+const SOURCE_NAMES = { [VIEW.planned]: 'Planned', [VIEW.simulated]: 'On the strip', [VIEW.esp32]: 'Real ESP32', [VIEW.ledfx]: 'LedFx', [COMPARE]: 'Compare' };
 
 const socket = new LiveSocket({
   url: wsUrl(location),
@@ -24,7 +27,9 @@ const send = (message) => socket.send(message);
 const status = createStatusView();
 const eventLog = createEventLog();
 const controls = createControls({ send });
-const pads = createPads({ send, isOnline: () => connection === 'live' });
+const pads = createPads({ send, isOnline: () => connection === 'live', onHold: paintOverride });
+createAccentPicker($('accent-picker'));
+createLayout();
 const preview = createPreview({ canvas: $('preview'), note: $('preview-note'), frame: $('preview-frame') });
 
 const viewSwitch = segmented($('view-switch'), {
@@ -39,12 +44,25 @@ const viewSwitch = segmented($('view-switch'), {
   ],
   onChange: (value) => {
     view = Number(value);
+    setText($('preview-source'), `Preview: ${SOURCE_NAMES[view]}.`);
     preview.show(view);
     paintPreviewNote();
     syncWatch();
   },
 });
 viewSwitch.set(view);
+setText($('preview-source'), `Preview: ${SOURCE_NAMES[view]}.`);
+
+const HOLD_NAMES = { strobe: 'Strobe', blackout: 'Blackout' };
+// A held pad overrides the show; say so on screen and to screen readers.
+function paintOverride(held = []) {
+  const names = held.map((pad) => HOLD_NAMES[pad]).filter(Boolean);
+  const text = names.length ? `${names.join(' and ')} held. Overriding ${controls.systemLabel()}` : '';
+  setText($('override'), text);
+  $('override').hidden = !text;
+  setText($('override-live'), text);
+  $('preview-frame').classList.toggle('held', names.length > 0);
+}
 
 const showsEsp = () => view === VIEW.esp32 || view === COMPARE;
 

@@ -2,7 +2,9 @@
 export const WEIGHTS = {
   genre: 3.5,          // points for a genre score of 1
   sound: 2,            // points for a sound score of 1
-  artist: 0.7,         // an artist tag counts this much of a song tag
+  artist: 0.4,         // an artist tag counts this much of a song tag
+  artistAlone: 0.8,    // the same, when the song has no tags at all
+  prominence: 0.2,     // a tag holding this share of its list's votes counts in full; smaller shares count less
   concertPrior: 0.5,   // Concert wins ties and unclear songs
   margin: 0.7,         // a newcomer must beat the current system by this much
   minGenre: 0.5,       // genre points needed before a reason may name the genre
@@ -29,5 +31,8 @@ export const WEIGHTS = {
   buildPoints: 0.2,   // concert sound per recent build-up
   dropPoints: 0.1,    // concert sound per recent drop
   regularNeeded: 6,    // kick gaps needed to judge regularity
+  strongFrom: 0.35,    // average hit strength where drums start to count as strong
+  strongSpan: 0.4,     // ...and reach full strength this far above
+  clubTempo: [95, 120], // BPM where a club beat starts to fit, and fits fully (slow songs rarely are club)
   unlockedTrust: 0.6,  // rhythm evidence counts this much until the tempo locks
 };

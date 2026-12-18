@@ -1,10 +1,12 @@
 import { $, make, setText } from './dom.js';
 import { segmented } from './segmented.js';
 import { BatchSender, SettingSync } from './sync.js';
-import { accentFor, isHex } from './color.js';
-import { effectOptions, lookActive, powerView, systemView } from './format.js';
+import { isHex } from './color.js';
+import { editorHint, effectOptions, flashText, lookActive, patternSteps, powerView, systemView } from './format.js';
+import { delayText } from './status.js';
 
 const SLIDERS = ['brightness', 'energy', 'strobePower'];
+const DELAY_RANGE = { min: 0.5, max: 3, fallback: 1.5 };
 const LED_TYPES = [
   { value: 'follow', label: 'Follow ESP32' },
   { value: 'ws2812b', label: 'WS2812B' },
@@ -18,7 +20,12 @@ export function createControls({ send }) {
   const shown = {};
   const widgets = {};
   let looks = [];
-  let themes = [];
+  let systemChoice = 'auto';
+  let patterns = [];
+  let bpm = 0;
+  let delayOn = false;
+  let delaySeconds = DELAY_RANGE.fallback;
+  let isPhone = false;
 
   function edit(key, value) {
     shown[key] = value;
@@ -55,11 +62,34 @@ export function createControls({ send }) {
     onChange: (value) => {
       edit('strobeMode', value);
       paintWarning();
+      paintPattern();
     },
   });
-  widgets.theme = segmented($('themes'), { name: 'theme', label: 'Theme', options: [], onChange: (value) => { edit('theme', value); paintAccent(); }, render: renderSwatch });
+  widgets.theme = segmented($('themes'), { name: 'theme', label: 'Light theme', options: [], onChange: (value) => edit('theme', value), render: renderSwatch });
   widgets.effect = segmented($('effects'), { name: 'effect', label: 'Effect', options: [], onChange: (value) => edit('effect', value) });
 
+  const minis = new Map();
+  function renderPattern(face, option) {
+    const mini = make('span', 'mini');
+    mini.setAttribute('aria-hidden', 'true');
+    const cells = Array.from({ length: 16 }, () => make('i'));
+    mini.append(...cells);
+    minis.set(option.value, { cells, steps: option.steps });
+    face.append(make('span', 'pn2', option.label), mini);
+    paintMini(option.value);
+  }
+  function paintMini(id) {
+    const mini = minis.get(id);
+    if (!mini) return;
+    const steps = patternSteps(id, patterns, shown.strobeSteps) ?? '';
+    mini.cells.forEach((cell, i) => cell.classList.toggle('on', steps[i] === 'x'));
+  }
+  widgets.strobeShape = segmented($('strobe-shapes'), {
+    name: 'strobeShape',
+    label: 'Strobe shape',
+    options: [],
+    onChange: (value) => edit('strobeShape', value),
+  });
   widgets.strobePattern = segmented($('strobe-patterns'), {
     name: 'strobePattern',
     label: 'Strobe pattern',
@@ -68,22 +98,51 @@ export function createControls({ send }) {
       edit('strobePattern', value);
       paintPattern();
     },
+    render: renderPattern,
   });
-  const stepButtons = Array.from({ length: 16 }, (_, i) => {
-    const button = make('button', 'step', i % 4 === 0 ? String(i / 4 + 1) : '');
-    button.type = 'button';
-    button.setAttribute('aria-label', `Beat ${Math.floor(i / 4) + 1}, step ${(i % 4) + 1}`);
-    button.addEventListener('click', () => {
-      const steps = [...shown.strobeSteps];
-      steps[i] = steps[i] === 'x' ? '.' : 'x';
-      setAndEdit('strobeSteps', steps.join(''));
-    });
-    return button;
-  });
-  $('steps').append(...stepButtons);
-  widgets.strobeSteps = { set: (steps) => stepButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(steps[i] === 'x'))) };
+  const stepButtons = [];
+  for (let beat = 0; beat < 4; beat++) {
+    const group = make('div', 'beat');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', `Beat ${beat + 1}`);
+    group.append(make('span', 'beat-label', `Beat ${beat + 1}`));
+    for (let step = 0; step < 4; step++) {
+      const i = beat * 4 + step;
+      const button = make('button', 'step');
+      button.type = 'button';
+      button.setAttribute('aria-label', `Beat ${beat + 1}, step ${step + 1}`);
+      button.setAttribute('aria-pressed', 'false');
+      button.addEventListener('click', () => {
+        const base = patternSteps(shown.strobePattern, patterns, shown.strobeSteps) ?? shown.strobeSteps ?? '.'.repeat(16);
+        const steps = base.split('');
+        steps[i] = steps[i] === 'x' ? '.' : 'x';
+        if (shown.strobePattern !== 'custom') setAndEdit('strobePattern', 'custom');
+        setAndEdit('strobeSteps', steps.join(''));
+        paintPattern();
+      });
+      stepButtons.push(button);
+      group.append(button);
+    }
+    $('steps').append(group);
+  }
+  widgets.strobeSteps = { set: () => paintPattern() };
+  let lastStep = -1;
   function paintPattern() {
-    $('steps-box').hidden = shown.strobePattern !== 'custom';
+    const steps = patternSteps(shown.strobePattern, patterns, shown.strobeSteps);
+    const shownSteps = steps ?? shown.strobeSteps ?? '';
+    stepButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(shownSteps[i] === 'x')));
+    setText($('editor-hint'), editorHint(shown.strobePattern, steps));
+    paintMini('custom');
+    paintFlash();
+  }
+  function paintFlash() {
+    setText($('flash-text'), flashText(shown.strobeMode, patternSteps(shown.strobePattern, patterns, shown.strobeSteps), bpm));
+  }
+  function paintStep(beat) {
+    const at = typeof beat === 'number' && bpm ? Math.floor(beat * 4) % 16 : -1;
+    if (at === lastStep) return;
+    lastStep = at;
+    stepButtons.forEach((button, i) => button.setAttribute('data-cur', String(i === at)));
   }
 
   const autoStrobe = $('auto-strobe');
@@ -112,29 +171,26 @@ export function createControls({ send }) {
       button.setAttribute('aria-pressed', String(lookActive(looks[i], shown)));
     });
   }
-  function paintAccent() {
-    const theme = themes.find((item) => item.id === shown.theme);
-    const { hex, rgb } = accentFor(theme?.colors);
-    const style = document.documentElement.style;
-    style.setProperty('--accent', hex);
-    style.setProperty('--accent-soft', `rgba(${rgb.join(',')},0.16)`);
-  }
-
   const systems = segmented($('systems'), {
     name: 'system',
     label: 'System',
     options: [],
     onChange: (id) => {
+      systemChoice = id;
       sync.edit('system', id);
       send({ type: 'system', id });
     },
+    render: (face, option) => face.append(make('span', 'wn', option.label), make('span', 'wd', option.description ?? '')),
   });
   let systemNames = [];
   let rememberOn = true;
   $('remember').addEventListener('click', () => send({ type: 'remember', on: rememberOn }));
   function applySystem(system) {
     const { system: choice } = sync.merge({ system: system.choice });
-    if (choice !== undefined) systems.set(choice);
+    if (choice !== undefined) {
+      systemChoice = choice;
+      systems.set(choice);
+    }
     const { text, button } = systemView(system, systemNames);
     setText($('system-hint'), text);
     $('remember').hidden = !button;
@@ -186,13 +242,51 @@ export function createControls({ send }) {
     send({ type: 'phone', on: phoneSwitch.checked });
   });
 
+  const delaySwitch = $('delay-switch');
+  const delayInput = $('delay-seconds');
+  const delaySender = new BatchSender(() => send({ type: 'delay', on: delayOn, seconds: delaySeconds }));
+  function paintDelaySeconds(seconds) {
+    delayInput.value = seconds;
+    delayInput.style.setProperty('--fill', `${((seconds - DELAY_RANGE.min) / (DELAY_RANGE.max - DELAY_RANGE.min)) * 100}%`);
+    setText($('o-delay-seconds'), `${seconds.toFixed(1)} s`);
+  }
+  delaySwitch.addEventListener('change', () => {
+    delayOn = delaySwitch.checked;
+    sync.edit('delayOn', delayOn);
+    delaySender.push({ on: delayOn });
+  });
+  delayInput.addEventListener('input', () => {
+    delaySeconds = Math.round(Number(delayInput.value) * 10) / 10;
+    sync.edit('delaySeconds', delaySeconds);
+    paintDelaySeconds(delaySeconds);
+    delaySender.push({ seconds: delaySeconds });
+  });
+  // The controls show only when this server offers Delayed mode, and never on a phone.
+  function applyDelay(delay) {
+    const box = $('delay-box');
+    box.hidden = isPhone || !delay || typeof delay !== 'object';
+    if (box.hidden) return;
+    const merged = sync.merge({ delayOn: Boolean(delay.on), delaySeconds: Number(delay.seconds) || DELAY_RANGE.fallback });
+    if (merged.delayOn !== undefined) {
+      delayOn = merged.delayOn;
+      delaySwitch.checked = delayOn;
+    }
+    if (merged.delaySeconds !== undefined) {
+      delaySeconds = Math.min(DELAY_RANGE.max, Math.max(DELAY_RANGE.min, merged.delaySeconds));
+      paintDelaySeconds(delaySeconds);
+    }
+    const problem = delay.problem ? String(delay.problem) : '';
+    setText($('delay-problem'), problem);
+    $('delay-problem').hidden = !problem;
+    setText($('delay-state'), delayText(delay));
+  }
+
   function applySettings(settings) {
     const accepted = sync.merge(settings);
     Object.assign(shown, accepted);
     for (const [key, value] of Object.entries(accepted)) widgets[key]?.set(value);
     paintWarning();
     paintLooks();
-    paintAccent();
     paintPattern();
   }
 
@@ -207,34 +301,49 @@ export function createControls({ send }) {
   }
 
   return {
+    systemLabel() {
+      if (systemChoice === 'auto') return 'Auto';
+      return systemNames.find(({ id }) => id === systemChoice)?.name ?? systemChoice;
+    },
     applyHello(message) {
-      themes = (message.themes ?? []).filter((theme) => theme?.id);
+      const themes = (message.themes ?? []).filter((theme) => theme?.id);
       looks = (message.presets ?? []).filter((look) => look?.id);
       widgets.theme.setOptions(themes.map((theme) => ({ value: theme.id, label: theme.name ?? theme.id, colors: theme.colors ?? [] })));
       widgets.effect.setOptions(effectOptions(message.effects));
-      widgets.strobePattern.setOptions((message.strobePatterns ?? []).map(({ id, name }) => ({ value: id, label: name })));
+      patterns = (message.strobePatterns ?? []).filter((pattern) => pattern?.id);
+      widgets.strobeShape.setOptions((message.strobeShapes ?? []).filter((s) => s?.id).map(({ id, name }) => ({ value: id, label: name ?? id })));
+      minis.clear();
+      widgets.strobePattern.setOptions(patterns.map(({ id, name, steps }) => ({ value: id, label: name ?? id, steps })));
       lookBox.replaceChildren(
         ...looks.map((look) => {
-          const button = make('button', 'chip', look.name ?? look.id);
+          const button = make('button', 'b chip', look.name ?? look.id);
           button.type = 'button';
           button.addEventListener('click', () => {
             for (const [key, value] of Object.entries(look.settings ?? {})) setAndEdit(key, value);
             paintWarning();
-            paintAccent();
             paintPattern();
           });
           return button;
         }),
       );
       systemNames = message.systems ?? [];
-      systems.setOptions([{ value: 'auto', label: 'Auto' }, ...systemNames.map(({ id, name }) => ({ value: id, label: name }))]);
-      genreSwitch.disabled = Boolean(message.isPhone);
-      $('pc-only').hidden = Boolean(message.isPhone);
+      systems.setOptions([
+        { value: 'auto', label: 'Auto', description: 'Follows the song' },
+        ...systemNames.map(({ id, name, description }) => ({ value: id, label: name, description })),
+      ]);
+      isPhone = Boolean(message.isPhone);
+      genreSwitch.disabled = isPhone;
+      $('pc-only').hidden = isPhone;
+      if (isPhone) $('delay-box').hidden = true;
       applySettings(message.settings ?? {});
       applyPhone(message.phone);
     },
     applySettings,
     applyState(state) {
+      bpm = Number(state.bpm) || 0;
+      paintStep(state.beat);
+      paintFlash();
+      applyDelay(state.delay);
       if (state.wled) {
         const { output: on } = sync.merge({ output: Boolean(state.wled.output) });
         if (on !== undefined) output.checked = on;

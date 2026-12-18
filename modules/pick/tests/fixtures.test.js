@@ -40,8 +40,8 @@ test('Arijit Singh with an upbeat sound does not go to Flow', () => {
 });
 
 test('reasons say what was used', () => {
-  assert.equal(playSong(SONGS['Jazzy B']).last.reason, 'bhangra with strong drums');
-  assert.equal(playSong(SONGS['Swedish House Mafia']).last.reason, 'house with a steady club beat');
+  assert.equal(playSong(SONGS['Jazzy B']).last.reason, 'bhangra and strong drums');
+  assert.equal(playSong(SONGS['Swedish House Mafia']).last.reason, 'house and a steady club beat');
   assert.match(playSong(SONGS.Adele).last.reason, /calm sound/);
 });
 

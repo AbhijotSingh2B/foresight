@@ -2,6 +2,7 @@ import { FFT, hannWindow } from './fft.js';
 import { Tempo } from './tempo.js';
 import { MomentTracker } from './moments.js';
 import { SectionTracker } from './sections.js';
+import { NoteDetector } from './notes.js';
 
 const WINDOW_SIZE = 2048;
 const FRAME_RATE = 93.75;
@@ -43,9 +44,11 @@ export class Analyser {
     this.sensitivity = 0.5;
     this.expectDrop = false;
     this.onFrame = null;
+    this.noteDetection = true;
     this.levels = { bass: 0, low: 0, mid: 0, high: 0, air: 0 };
     this.sampleCount = 0;
     this.frames = 0;
+    this.noteWrite = 0;
 
     this.latency = (ONSET_LATENCY_WINDOWS * WINDOW_SIZE) / sampleRate;
     this.tempo = new Tempo(sampleRate, this.hop, this.latency);
@@ -60,6 +63,7 @@ export class Analyser {
     this.re = new Float64Array(WINDOW_SIZE);
     this.im = new Float64Array(WINDOW_SIZE);
     this.amplitudeScale = 2 / this.window.reduce((a, b) => a + b, 0);
+    this.notes = new NoteDetector(sampleRate, this.hop, WINDOW_SIZE, this.amplitudeScale);
 
     this.bins = BANDS.map((band) => {
       const binWidth = sampleRate / WINDOW_SIZE;
@@ -106,6 +110,7 @@ export class Analyser {
     const mask = WINDOW_SIZE - 1;
     for (let i = 0; i < samples.length; i++) {
       this.ring[this.ringPos] = samples[i];
+      this.notes.ring[this.noteWrite++ & this.notes.mask] = samples[i];
       this.ringPos = (this.ringPos + 1) & mask;
       if (++this.sinceFrame === this.hop) {
         this.sinceFrame = 0;
@@ -140,6 +145,7 @@ export class Analyser {
     this.frames++;
     const end = (this.frames * this.hop) / this.rate;
     const loudness = this.measureSpectrum();
+    if (this.noteDetection) this.notes.frame(this.re, this.im, this.frames, events);
     const sound = loudness > Math.max(ABSOLUTE_SILENCE, RELATIVE_SILENCE * this.loudnessPeak);
 
     if (sound) {

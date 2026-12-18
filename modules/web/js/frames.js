@@ -13,7 +13,7 @@ export function decodeFrame(buffer) {
 const DISPLAY = Uint8Array.from({ length: 256 }, (_, v) => Math.round(255 * (v / 255) ** (1 / 2.2)));
 export const toDisplay = (rgb) => rgb.map((value) => DISPLAY[value]);
 
-const MIN_PITCH = 6;
+const MIN_PITCH = 3;
 const MAX_PITCH = 28;
 const BAND_TOP = 0.12;
 const BAND_HEIGHT = 0.62;

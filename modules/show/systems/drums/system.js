@@ -20,6 +20,25 @@ const SPARK_ENERGY = 0.3;
 const SPARK_SHARE = 0.09;
 const CLOSE_IN = 0.2;
 const LIT_FROM = 0.0;
+const LONE_HIT = 0.6;
+const WALK = [0.12, 0.37, 0.63, 0.88];
+const CHANGE_BARS = 16; // A look change is due after this many bars with nothing else to trigger it.
+const MIN_BARS = 4; // Looks never change twice within this many bars.
+const REMEMBER = 3; // A look is not used again until three others have been.
+// The looks Drums moves between. Every one keeps the everyday kicks, snares and hat sparks; each adds one idea.
+// swap: kicks at the centre, snares at the ends. halves: the right half swapped. walk: snares walk across the
+// strip. drift: the colour slowly moves through the theme. pump: the dim base breathes on the bass. cluster: hat sparks gather.
+export const DRUM_LOOKS = [
+  { name: 'classic' },
+  { name: 'swapped', swap: 1 },
+  { name: 'halves', halves: 1 },
+  { name: 'walk', walk: 1, cluster: 1 },
+  { name: 'drift', drift: 1 },
+  { name: 'pump', pump: 1, cluster: 1 },
+];
+const MIX_KEYS = ['swap', 'halves', 'walk', 'drift', 'pump', 'cluster'];
+const looksMix = (look) => Object.fromEntries(MIX_KEYS.map((key) => [key, look[key] ?? 0]));
+const LONE_GAP = 1.2;
 
 // How strong a hit is drawn: nothing below MIN_HIT, then a gentle curve so weak hits stay small.
 const power = (strength) => Math.pow(clamp01((finiteOr(strength, 0.5) - MIN_HIT) / (1 - MIN_HIT)), 0.85);
@@ -48,12 +67,28 @@ export class DrumsSystem extends BaseSystem {
     this.sub = 0;
     this.close = 0;
     this.lastDrop = -Infinity;
+    this.lastDrum = -Infinity;
+    this.look = 0; // Index into DRUM_LOOKS.
+    this.mix = looksMix(DRUM_LOOKS[0]);
+    this.fromMix = looksMix(DRUM_LOOKS[0]);
+    this.fadeAt = -Infinity;
+    this.fadeLength = 2;
+    this.lastBar = NaN;
+    this.changeBar = NaN;
+    this.changeDue = false;
+    this.recent = [0];
+    this.walkIndex = 0;
+    this.lastMoment = null;
+    this.changes = [];
+    this.drifted = new Float32Array(3);
+    this.endSide = 0;
+    this.centreSide = 0;
     this.dropBoost = 0;
     this.rate = 0;
     this.busy = 0;
     this.mark = new Int32Array(0);
     this.kv = new Float64Array(2 * (MAX_HITS + 2));
-    this.sv = new Float64Array(2 * (MAX_HITS + 2));
+    this.sv = new Float64Array(3 * (MAX_HITS + 2));
     this.fv = new Float64Array(2 * 8);
   }
 
@@ -72,12 +107,31 @@ export class DrumsSystem extends BaseSystem {
   }
 
   onEvent(e, t) {
+    if (e.type === 'section') this.changeDue = true;
+    this.segmentFlash(e, t);
     const a = power(e.strength) * this.hitScale;
     if (a > 0.01 && (e.type === 'kick' || e.type === 'snare' || e.type === 'clap')) this.rate += 1;
     if (e.type === 'kick') this.addKick(t, a);
     else if (e.type === 'snare' || e.type === 'clap') this.addSnare(t, a);
     else if (e.type === 'hat') this.addSparks(t, finiteOr(e.strength, 0.5));
     else if (e.type === 'fill') this.fills.push({ start: t, a: clamp01(0.5 + 0.5 * finiteOr(e.strength, 0.5)), tau: 1, dur: clamp(finiteOr(e.duration, 2 * this.ctx.period), 0.3, 1.5) });
+  }
+
+  // The everyday kicks, snares and hat sparks are drawn as they always were. A segment flash comes only on top
+  // of a lone prominent hit: kicks at the ends, snares in the centre, one segment of each, then both.
+  segmentFlash(e, t) {
+    const drum = e.type === 'kick' || e.type === 'snare' || e.type === 'clap';
+    const since = t - this.lastDrum;
+    if (drum) this.lastDrum = t;
+    if (!drum || !Number.isFinite(since) || since < Math.max(LONE_GAP, 2 * this.ctx.period) || finiteOr(e.strength, 0) < LONE_HIT) return;
+    const kick = e.type === 'kick';
+    const side = kick ? 'endSide' : 'centreSide';
+    const zones = (size) => {
+      if (size !== 'small') return kick ? 0b1001 : 0b0110;
+      this[side] ^= 1;
+      return kick ? (this[side] ? 0b0001 : 0b1000) : this[side] ? 0b0010 : 0b0100;
+    };
+    this.pulse(t, e.strength, { accent: !kick, zones });
   }
 
   addKick(t, a) {
@@ -88,7 +142,7 @@ export class DrumsSystem extends BaseSystem {
 
   addSnare(t, a) {
     if (a <= 0.01) return;
-    this.snares.push({ start: t, a: Math.min(1, a), tau: SNARE_TAU, half: (0.06 + 0.11 * a) * this.reach * (1 + DROP_REACH * this.dropBoost) });
+    this.snares.push({ start: t, a: Math.min(1, a), tau: SNARE_TAU, at: WALK[this.walkIndex++ % WALK.length], half: (0.06 + 0.11 * a) * this.reach * (1 + DROP_REACH * this.dropBoost) });
     if (this.snares.length > MAX_HITS) this.snares.shift();
   }
 
@@ -98,8 +152,10 @@ export class DrumsSystem extends BaseSystem {
     if (this.settings.energy < SPARK_ENERGY || strength < 0.1 || this.hitScale === 0) return;
     this.sparks = this.sparks.filter((s) => t - s.start < SPARK_LIFE);
     const each = Math.max(1, Math.round(0.03 * n));
+    const gather = this.mix.cluster >= 0.5 ? Math.floor(this.random() * n) : -1;
     for (let k = 0; k < each && this.sparks.length < room; k++) {
-      this.sparks.push({ start: t, led: Math.floor(this.random() * n), a: clamp01(0.5 + 0.6 * strength) });
+      const led = gather < 0 ? Math.floor(this.random() * n) : clamp(gather + Math.floor((this.random() - 0.5) * 0.14 * n), 0, n - 1);
+      this.sparks.push({ start: t, led, a: clamp01(0.5 + 0.6 * strength) });
     }
   }
 
@@ -136,6 +192,7 @@ export class DrumsSystem extends BaseSystem {
 
   step(t, dt, left) {
     const c = this.ctx;
+    this.stepLook(t);
     live(this.kicks, t, 6);
     live(this.snares, t, 6);
     this.fills = this.fills.filter((f) => t - f.start < f.dur + 0.25);
@@ -158,13 +215,51 @@ export class DrumsSystem extends BaseSystem {
     this.holdLevel += (aim - this.holdLevel) * Math.min(1, dt / 0.3);
   }
 
+  // A new look starts on a bar line, when a section or mood change is waiting or 16 bars have passed, and fades in over one bar.
+  stepLook(t) {
+    const { beat, period } = this.ctx;
+    const bar = Math.floor((this.locked ? beat : t / period) / 4);
+    if (this.moment !== this.lastMoment) {
+      if (this.lastMoment !== null) this.changeDue = true;
+      this.lastMoment = this.moment;
+    }
+    if (Number.isNaN(this.lastBar) || bar < this.changeBar) {
+      this.lastBar = bar;
+      this.changeBar = bar;
+    }
+    if (bar !== this.lastBar) {
+      this.lastBar = bar;
+      const since = bar - this.changeBar;
+      if (since >= MIN_BARS && (this.changeDue || since >= CHANGE_BARS)) this.changeLook(t, bar);
+    }
+    const k = smoothstep(0, 1, (t - this.fadeAt) / this.fadeLength);
+    const to = looksMix(DRUM_LOOKS[this.look]);
+    for (const key of MIX_KEYS) this.mix[key] = this.fromMix[key] + (to[key] - this.fromMix[key]) * k;
+  }
+
+  changeLook(t, bar) {
+    const choices = DRUM_LOOKS.map((_, i) => i).filter((i) => !this.recent.includes(i));
+    const next = choices[Math.floor(this.random() * choices.length)];
+    Object.assign(this.fromMix, this.mix);
+    this.look = next;
+    this.recent.push(next);
+    if (this.recent.length > REMEMBER) this.recent.shift();
+    this.fadeAt = t;
+    this.fadeLength = 4 * this.ctx.period;
+    this.changeBar = bar;
+    this.changeDue = false;
+    this.changes.push({ t, bar, look: next });
+    if (this.changes.length > 64) this.changes.shift();
+  }
+
   draw(t, dt, left, gain) {
     const { base, count, ctx: c } = this;
     const { dist } = c;
     const breath = 1 + 0.05 * Math.cos(TAU * c.beatPhase) * (this.moment === 'silence' ? 0 : 1);
-    const hold = this.holdLevel * breath;
+    const pump = this.mix.pump * 0.1 * Math.max(this.kick, 0.8 * this.ctx.levels.bass, this.sub);
+    const hold = this.holdLevel * breath + pump;
     const shift = CLOSE_IN * this.close;
-    const main = this.main;
+    const main = this.mixedMain();
     const accent = this.accent;
 
     const { kv, sv, fv, mark } = this;
@@ -180,6 +275,7 @@ export class DrumsSystem extends BaseSystem {
       const age = t - s.start;
       sv[ns++] = s.half * (0.75 + 0.25 * (1 - Math.exp(-age / 0.03)));
       sv[ns++] = s.a * swing * Math.exp(-age / s.tau);
+      sv[ns++] = s.at;
     }
     let nf = 0;
     for (const f of this.fills) {
@@ -192,20 +288,37 @@ export class DrumsSystem extends BaseSystem {
     for (const k of this.kicks) newest = Math.min(newest, t - k.start);
     const heatNow = newest < HEAT_TIME ? HEAT * (1 - newest / HEAT_TIME) : 0;
 
-    for (let i = 0; i < count; i++) {
-      const e = 0.5 * (1 - dist[i]);
-      const x = e - shift;
-      let notK = 1;
+    const { pos } = c;
+    const mix = this.mix;
+    const notKick = (x) => {
+      let n = 1;
       for (let q = 0; q < nk; q += 2) {
         const front = kv[q];
         const lit = smoothstep(-0.04, 0, x) * (1 - smoothstep(front - 0.05, front, x));
         const edge = 0.85 + 0.15 * clamp01(x / Math.max(front, 0.01));
-        notK *= 1 - kv[q + 1] * lit * edge;
+        n *= 1 - kv[q + 1] * lit * edge;
       }
-      let notS = 1;
-      for (let q = 0; q < ns; q += 2) {
+      return n;
+    };
+    // Classic snares light around their own centre (the strip's middle unless they walk); swapped ones light the ends.
+    const notSnare = (i, swapped, e) => {
+      let n = 1;
+      for (let q = 0; q < ns; q += 3) {
         const half = sv[q] * (1 - 0.25 * this.close);
-        notS *= 1 - sv[q + 1] * (1 - smoothstep(half - 0.04, half, 0.5 - e));
+        const d = swapped ? e : Math.abs(pos[i] - (0.5 + mix.walk * (sv[q + 2] - 0.5)));
+        n *= 1 - sv[q + 1] * (1 - smoothstep(half - 0.04, half, d));
+      }
+      return n;
+    };
+    for (let i = 0; i < count; i++) {
+      const e = 0.5 * (1 - dist[i]);
+      const x = e - shift;
+      let notK = notKick(x);
+      let notS = notSnare(i, false, e);
+      const sw = clamp01(mix.swap + (pos[i] >= 0.5 ? mix.halves : 0));
+      if (sw > 0.001) {
+        notK = notK * (1 - sw) + notKick(0.5 - e - shift) * sw;
+        notS = notS * (1 - sw) + notSnare(i, true, e) * sw;
       }
       let notF = 1;
       for (let q = 0; q < nf; q += 2) {
@@ -237,6 +350,19 @@ export class DrumsSystem extends BaseSystem {
     }
     for (const s of this.sparks) mark[s.led] = -1;
     return 0;
+  }
+
+  // The song's colour, drifting slowly through the theme while the drift look is on.
+  mixedMain() {
+    const drift = this.mix.drift;
+    if (drift < 0.001 || !this.palette.size) return this.main;
+    const { palette, drifted, main } = this;
+    palette.sample(this.ctx.beat / 32);
+    const peak = Math.max(palette.r, palette.g, palette.b) || 1;
+    drifted[0] = main[0] + (palette.r / peak - main[0]) * drift;
+    drifted[1] = main[1] + (palette.g / peak - main[1]) * drift;
+    drifted[2] = main[2] + (palette.b / peak - main[2]) * drift;
+    return drifted;
   }
 
   effectName(t) {

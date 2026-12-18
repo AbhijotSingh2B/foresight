@@ -94,7 +94,7 @@ test('page against the fake server', async (t) => {
   const el = (id) => elements.get(id);
 
   await t.test('shows hello and state', () => {
-    assert.equal(el('themes').children.length, 5);
+    assert.equal(el('themes').children.length, 8);
     assert.equal(el('looks').children.length, 3);
     assert.equal(el('effects').children.length, 5);
     assert.equal(el('pc-only').hidden, false);
@@ -180,6 +180,34 @@ test('page against the fake server', async (t) => {
     assert.equal(el('phone-info').hidden, false);
     assert.equal(el('phone-pin').textContent, '4821');
     assert.equal(radio('led-type', 3).checked, true);
+  });
+
+  await t.test('delay controls show with state.delay and send the delay message', async () => {
+    assert.equal(el('delay-box').hidden, false);
+    sent.length = 0;
+    el('delay-switch').checked = true;
+    el('delay-switch').dispatch('change');
+    el('delay-seconds').value = '2.3';
+    el('delay-seconds').dispatch('input');
+    await sleep(200);
+    assert.deepEqual(sent.filter((m) => m.type === 'delay').at(-1), { type: 'delay', on: true, seconds: 2.3 });
+    await sleep(300);
+    assert.equal(el('o-delay-seconds').textContent, '2.3 s');
+  });
+
+  await t.test('accent is set from the picker and saved', () => {
+    const radio = el('accent-picker').children[3].children[0];
+    radio.checked = true;
+    radio.dispatch('change');
+    assert.equal(document.documentElement.style.props['--accent'], '#ff8a7a');
+    assert.equal(document.documentElement.style.props['--on-accent'], '#0b0c0e');
+  });
+
+  await t.test('system choice and tabs', () => {
+    assert.equal(el('systems').children.length, 6);
+    el('tab-strobe').dispatch('click');
+    assert.equal(el('panel-strobe').hidden, false);
+    assert.equal(el('panel-show').hidden, true);
   });
 
   await t.test('watch is sent only while the ESP32 view is selected and visible', async () => {

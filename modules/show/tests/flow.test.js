@@ -1,46 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FlashLimiter, THEMES } from '../index.js';
-import flow from '../systems/flow/index.js';
-import { FPS, fakeMusic, flashTimes, rgbMean, seededRandom } from './helpers.js';
-
-const make = (settings = {}, count = 32, limiter) => flow.create({ count, limiter, settings: { theme: 'sunset', brightness: 1, energy: 0.6, ...settings } });
-
-// A song with phrases: loudness swells over about 6 s, a bass pulse on every beat, and a drop every 20 s.
-function songMusic(t, { bpm = 100, locked = true, vocals, drops = true } = {}) {
-  const phrase = 0.5 + 0.35 * Math.sin((2 * Math.PI * t) / 6);
-  const pulse = Math.exp(-(((t * bpm) / 60) % 1) * 6);
-  const dropped = drops && t % 20 >= 0 && t % 20 < 6 && t > 15;
-  const music = fakeMusic({
-    bpm,
-    moment: dropped ? 'drop' : phrase < 0.3 ? 'calm' : 'groove',
-    levels: { bass: phrase * 0.6 + 0.3 * pulse, low: phrase * 0.7, mid: phrase * 0.6, high: 0.2, air: 0.1 },
-  });
-  if (!locked) music.tempo.locked = false;
-  if (vocals !== undefined) music.vocals = vocals;
-  return music;
-}
-
-function run(show, seconds, { music = songMusic, from = 0, dropEvery = 20, pads } = {}) {
-  const frames = [];
-  for (let f = Math.round(from * FPS); f <= seconds * FPS; f++) {
-    const t = f / FPS;
-    if (dropEvery && t > 15 && Math.abs((t % dropEvery) - 0) < 0.5 / FPS) show.event({ type: 'drop', time: t, strength: 0.9 });
-    pads?.(show, t);
-    const frame = show.render(t, music(t));
-    frames.push({ t, frame, mean: rgbMean(frame.rgb) });
-  }
-  return frames;
-}
-
-const quarterMeans = (rgb, z) => {
-  const leds = rgb.length / 3;
-  const from = Math.floor((z * leds) / 4) * 3;
-  const to = Math.floor(((z + 1) * leds) / 4) * 3;
-  return rgbMean(rgb.subarray(from, to));
-};
-
-const countFlashes = (frames, pick) => flashTimes(frames.map((f) => f.t), frames.map(pick)).length;
+import { THEMES } from '../index.js';
+import { FPS, fakeMusic, flashTimes, quarterMean, rgbMean, seededRandom } from './helpers.js';
+import { countFlashes, flow, make, run, songMusic } from './flow-helpers.js';
 
 test('Flow is a registered shape with no strobe of its own', () => {
   assert.equal(flow.id, 'flow');
@@ -49,59 +11,6 @@ test('Flow is a registered shape with no strobe of its own', () => {
   const show = make();
   assert.equal(show.mayStrobe, false);
   assert.equal(show.zones, true);
-});
-
-test('no flash is counted in 2 minutes of music with drops, on the whole strip and on each quarter', () => {
-  for (const energy of [0.6, 1]) {
-    for (const theme of THEMES) {
-      const frames = run(make({ theme: theme.id, energy }), 120);
-      assert.equal(countFlashes(frames, (f) => f.mean), 0, `${theme.id} whole strip, energy ${energy}`);
-      for (let z = 0; z < 4; z++) {
-        assert.equal(countFlashes(frames, (f) => quarterMeans(f.frame.rgb, z)), 0, `${theme.id} quarter ${z}, energy ${energy}`);
-      }
-      assert.ok(frames.every((f) => f.frame.strobe === 0 && !f.frame.strobing));
-    }
-  }
-});
-
-test('mean light never changes by more than 0.06 a frame without a pad', () => {
-  for (const theme of THEMES) {
-    const frames = run(make({ theme: theme.id, energy: 1 }), 60, { dropEvery: 12 });
-    let worst = 0;
-    for (let i = 1; i < frames.length; i++) worst = Math.max(worst, Math.abs(frames[i].mean - frames[i - 1].mean));
-    assert.ok(worst < 0.06, `${theme.id} ${worst}`);
-  }
-});
-
-test('the whole strip is never dark, and the limiter has nothing to do in normal playing', () => {
-  let acted = 0;
-  const limiter = new FlashLimiter();
-  const inner = limiter.limit.bind(limiter);
-  limiter.limit = (...args) => {
-    const scale = inner(...args);
-    if (scale < 1) acted++;
-    return scale;
-  };
-  const frames = run(make({}, 60, limiter), 120);
-  assert.equal(acted, 0);
-  assert.ok(Math.min(...frames.map((f) => f.mean)) > 0.05);
-});
-
-test('1 LED and 500 LEDs give valid frames, also in silence and with odd music', () => {
-  for (const count of [1, 2, 7, 500]) {
-    const show = make({}, count);
-    const odd = [undefined, null, {}, { levels: { bass: NaN, mid: Infinity } }, { vocals: NaN, moment: 'silence' }, songMusic(3)];
-    for (let f = 0; f < 200; f++) {
-      const frame = show.render(f / FPS, odd[f % odd.length]);
-      assert.equal(frame.rgb.length, count * 3);
-      assert.ok(frame.rgb.every((v) => v >= 0 && v <= 1), `${count} LEDs`);
-    }
-    show.event({ type: 'drop', strength: 1 });
-    show.pad('burst');
-    assert.ok(show.render(6, songMusic(6)).rgb.every((v) => Number.isFinite(v)));
-    show.resize(count === 1 ? 500 : 1);
-    assert.equal(show.render(6.1, songMusic(6.1)).rgb.length, (count === 1 ? 500 : 1) * 3);
-  }
 });
 
 test('silence stays dim but alive and colourful', () => {
@@ -293,73 +202,4 @@ test('the Strobe, Blackout and Drop now pads still work', () => {
   show.pad('blackout', false);
   show.pad('drop', true);
   assert.equal(show.render(5.1, fakeMusic()).effect, 'bloom');
-});
-
-test('a held low level keeps colours alive in 8 bits, from brightness 0.35 up', () => {
-  const quiet = () => fakeMusic({ levels: { bass: 0, low: 0, mid: 0, high: 0 } });
-  for (const theme of THEMES) {
-    for (const brightness of [0.35, 0.5, 0.75, 1]) {
-      const show = make({ theme: theme.id, brightness, energy: 0.1 }, 30);
-      const frames = run(show, 40, { music: quiet, dropEvery: 0 });
-      let smallest = 255;
-      let worstStep = 0;
-      let last = null;
-      for (const { frame } of frames.filter((f) => f.t > 2)) {
-        const bytes = Array.from(frame.rgb, (v) => Math.round(v * 255));
-        for (let i = 0; i < 30; i++) smallest = Math.min(smallest, Math.max(bytes[i * 3], bytes[i * 3 + 1], bytes[i * 3 + 2]));
-        if (last) for (let i = 0; i < bytes.length; i++) worstStep = Math.max(worstStep, Math.abs(bytes[i] - last[i]));
-        last = bytes;
-      }
-      assert.ok(smallest >= 12, `${theme.id} at ${brightness}: brightest channel of the dimmest LED is ${smallest}/255`);
-      assert.ok(worstStep <= 2, `${theme.id} at ${brightness}: a channel jumped ${worstStep} steps in one frame`);
-    }
-  }
-});
-
-test('random pad pressing and drops at any rate keep every limit', () => {
-  const random = seededRandom(7);
-  const show = make({ strobeMode: 'soft' }, 40);
-  const frames = [];
-  for (let f = 0; f <= 60 * FPS; f++) {
-    const t = f / FPS;
-    if (random() < 0.05) show.pad(['strobe', 'blackout', 'burst', 'drop'][Math.floor(random() * 4)], random() < 0.6);
-    if (random() < 0.03) show.event({ type: 'drop', strength: random() });
-    const frame = show.render(t, songMusic(t));
-    frames.push({ t, mean: rgbMean(frame.rgb), frame });
-  }
-  const flashes = flashTimes(frames.map((f) => f.t), frames.map((f) => f.mean));
-  for (let i = 0; i < flashes.length; i++) assert.ok(flashes.filter((x) => x > flashes[i] - 1 && x <= flashes[i]).length <= 4);
-});
-
-test('part changes and drops never jump an LED by more than 15 degrees of hue in a frame, in any theme', () => {
-  // Hue is read in linear light, which is how the LEDs mix. Greys have no hue, so only LEDs with some colour count.
-  const hueOf = (r, g, b) => {
-    const max = Math.max(r, g, b);
-    const range = max - Math.min(r, g, b);
-    const sextant = max === r ? (g - b) / range + 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
-    return (sextant % 6) * 60;
-  };
-  const music = (t) => fakeMusic({ moment: t % 12 < 6 ? 'calm' : 'groove', levels: { bass: 0.4, low: 0.4, mid: 0.4, high: 0.2 } });
-  for (const theme of THEMES) {
-    const show = make({ theme: theme.id }, 30);
-    let before = null;
-    let worst = 0;
-    for (let f = 0; f <= 70 * FPS; f++) {
-      const t = f / FPS;
-      if (t > 15 && Math.abs(t % 20) < 0.5 / FPS) show.event({ type: 'drop', strength: 0.9 });
-      const { rgb } = show.render(t, music(t));
-      const hues = Array.from({ length: 30 }, (_, i) => {
-        const [r, g, b] = [rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]];
-        const max = Math.max(r, g, b);
-        return max ** (1 / 2.2) > 0.1 && (max - Math.min(r, g, b)) / max > 0.15 ? hueOf(r, g, b) : null;
-      });
-      hues.forEach((h, i) => {
-        if (h === null || !before || before[i] === null) return;
-        const d = Math.abs(h - before[i]);
-        worst = Math.max(worst, Math.min(d, 360 - d));
-      });
-      before = hues;
-    }
-    assert.ok(worst < 15, `${theme.id}: hue jumped ${worst} degrees in one frame`);
-  }
 });

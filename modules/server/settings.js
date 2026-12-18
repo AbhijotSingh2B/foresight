@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { sanitiseSettings } from './messages.js';
+import { DELAY_DEFAULT, DELAY_RANGE } from './lookahead.js';
 import { POWER_LIMIT_RANGE } from './power.js';
 
 export const SHOW_DEFAULTS = {
@@ -12,6 +13,7 @@ export const SHOW_DEFAULTS = {
   autoStrobe: true,
   effect: 'auto',
   strobePattern: 'auto',
+  strobeShape: 'auto',
   strobeSteps: 'x...x...x...x...',
 };
 
@@ -42,6 +44,10 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
     typeId: typeof saved.typeId === 'string' ? saved.typeId : 'ws2812b',
     output: saved.output === true,
     genreLookup: saved.genreLookup !== false,
+    delay: {
+      on: saved.delay?.on === true,
+      seconds: Number.isFinite(saved.delay?.seconds) && saved.delay.seconds >= DELAY_RANGE.min && saved.delay.seconds <= DELAY_RANGE.max ? saved.delay.seconds : DELAY_DEFAULT,
+    },
     powerLimit: isInt(saved.powerLimit, POWER_LIMIT_RANGE.min, POWER_LIMIT_RANGE.max) ? saved.powerLimit : 0,
   };
 

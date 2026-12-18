@@ -1,9 +1,12 @@
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { makeTrack } from '../index.js';
 import { FFT } from '../fft.js';
 
+// Generating is the cost here, so the checks that only need a structure use a short one (5 bars) and only the loudness comparison needs the long one (13 bars).
 const SECTIONS = [['groove', 4], ['breakdown', 2], ['build', 2], ['drop', 4], ['silence', 1]];
+const SHORT = [['groove', 1], ['breakdown', 1], ['build', 1], ['drop', 1], ['silence', 1]];
 
 function rms(samples, from, to, rate) {
   let sum = 0;
@@ -14,19 +17,19 @@ function rms(samples, from, to, rate) {
 }
 
 test('makeTrack is deterministic and has the documented shape', () => {
-  const a = makeTrack({ bpm: 128, rate: 48000, sections: SECTIONS });
-  const b = makeTrack({ bpm: 128, rate: 48000, sections: SECTIONS });
+  const a = makeTrack({ bpm: 128, rate: 48000, sections: SHORT });
+  const b = makeTrack({ bpm: 128, rate: 48000, sections: SHORT });
   assert.deepEqual(a.samples, b.samples);
   assert.equal(a.rate, 48000);
   const bar = 4 * 60 / 128;
-  assert.ok(Math.abs(a.duration - 13 * bar) < 1e-9);
+  assert.ok(Math.abs(a.duration - 5 * bar) < 1e-9);
   assert.ok(Math.abs(a.samples.length - a.duration * 48000) <= 1);
-  assert.deepEqual(a.dropTimes, [8 * bar]);
+  assert.deepEqual(a.dropTimes, [3 * bar]);
 });
 
-test('makeTrack never clips and has no clicks', () => {
+slow('makeTrack never clips and has no clicks', () => {
   for (const rate of [44100, 48000]) {
-    const { samples } = makeTrack({ bpm: 140, rate, sections: SECTIONS });
+    const { samples } = makeTrack({ bpm: 140, rate, sections: SHORT });
     const energy = new Float64Array(samples.length + 1);
     for (let i = 0; i < samples.length; i++) energy[i + 1] = energy[i] + samples[i] * samples[i];
     const reach = Math.round(0.01 * rate);
@@ -46,7 +49,7 @@ test('makeTrack never clips and has no clicks', () => {
   }
 });
 
-test('the drop is the loudest section and the breakdown is quiet of bass', () => {
+slow('the drop is the loudest section and the breakdown is quiet of bass', () => {
   const rate = 48000;
   const bar = 4 * 60 / 128;
   const { samples } = makeTrack({ bpm: 128, rate, sections: SECTIONS });

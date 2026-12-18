@@ -1,5 +1,5 @@
 import { $, make, setText } from './dom.js';
-import { beatPulse, bpmText, currentText, espText, momentText, problems, songText, soundText } from './status.js';
+import { beatPulse, bpmText, connectionText, currentText, espText, momentText, problems, songText, soundText } from './status.js';
 
 export function createStatusView() {
   const banner = $('banner');
@@ -11,6 +11,8 @@ export function createStatusView() {
   let connection = 'connecting';
   let lastLevel = -1;
   let lastBannerKey = '';
+  const barDots = Array.from({ length: 4 }, () => make('span'));
+  $('bar-dots').append(...barDots);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   function paintBanner() {
@@ -25,7 +27,10 @@ export function createStatusView() {
 
   function paintState() {
     const song = songText(state);
-    setText($('song-title'), song.title);
+    const title = $('song-title');
+    setText(title, song.title);
+    title.title = song.title;
+    title.dataset.size = song.title.length > 34 ? 'long' : song.title.length > 18 ? 'mid' : '';
     setText($('song-artist'), song.artist);
     setText($('song-learning'), song.learning);
     const bpm = bpmText(state);
@@ -45,6 +50,12 @@ export function createStatusView() {
     $('current-note').hidden = !current.note;
   }
 
+  function paintConnection() {
+    const { text, level } = connectionText(connection, state);
+    setText($('conn-text'), text);
+    $('conn-dot').dataset.level = level;
+  }
+
   return {
     apply(next) {
       state = next;
@@ -52,19 +63,28 @@ export function createStatusView() {
       document.body.removeAttribute('data-waiting');
       paintState();
       paintBanner();
+      paintConnection();
     },
     setConnection(next) {
       connection = next;
       document.body.toggleAttribute('data-offline', next !== 'live');
       paintBanner();
+      paintConnection();
     },
     beat(now) {
-      const { level, accent } = beatPulse(connection === 'live' ? state : null, receivedAt, now);
-      const quantized = Math.round(level * 20) + (accent ? 100 : 0);
+      const { level, accent, bar } = beatPulse(connection === 'live' ? state : null, receivedAt, now);
+      const quantized = Math.round(level * 20) + (accent ? 100 : 0) + (bar + 1) * 1000;
       if (quantized === lastLevel) return;
       lastLevel = quantized;
-      beatLight.style.opacity = calm.matches ? (level > 0.5 ? '0.7' : '0.2') : String(0.12 + level * 0.88);
+      if (calm.matches) {
+        beatLight.style.opacity = level > 0.5 ? '1' : '0.55';
+        beatLight.style.transform = 'none';
+      } else {
+        beatLight.style.opacity = String(0.55 + level * 0.45);
+        beatLight.style.transform = `scale(${(0.7 + level * 0.6).toFixed(2)})`;
+      }
       beatLight.classList.toggle('accent', accent);
+      barDots.forEach((dot, i) => dot.classList.toggle('on', i === bar && !calm.matches));
     },
     get ledfxActive() {
       return Boolean(state?.ledfx?.active);

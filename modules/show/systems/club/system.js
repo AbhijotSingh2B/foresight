@@ -52,6 +52,20 @@ export class ClubSystem extends BaseSystem {
     if (moment === 'drop' && was !== 'drop') this.dropStart = this.ctx.beat;
   }
 
+  // Small hits flash a part of the strip, sized by strength. The big hits stay with drops and Burst.
+  onEvent(e, t) {
+    if (this.hit || !this.strobesOn) return;
+    if (e.type === 'hit' || e.type === 'snare' || e.type === 'clap') {
+      const strength = Math.min(0.75, Number.isFinite(e.strength) ? e.strength : 0.5);
+      this.pulse(t, strength, { accent: e.type !== 'hit', gap: 0.5 * this.ctx.period });
+    }
+  }
+
+  // Drops and Burst keep the whole strip: Club's own halves, colour strobe and blackout.
+  autoShape({ source }) {
+    return source === 'drop' ? 'split' : this.moment === 'build' ? 'segments' : 'centre';
+  }
+
   // ---- Hits: only on drops and Burst, never on plain hit events.
 
   onDrop(t) {

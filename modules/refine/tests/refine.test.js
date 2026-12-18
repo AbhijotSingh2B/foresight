@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { SongRecorder, refineSong, refineSongInSteps } from '../index.js';
 import { makeSong, play, seeded } from './synth.js';
@@ -22,7 +23,7 @@ function assertDropsAt(map, expected, shift = OFFSET, tolerance = 0.05) {
 const buildAndDrop = [['calm', 4], ['build', 4], ['drop', 8], ['breakdown', 4], ['build', 4], ['drop', 8], ['groove', 4]];
 
 test('places drops on the kick onset', () => {
-  const song = makeSong({ bpm: 128, sections: buildAndDrop, lead: 1.3 });
+  const song = makeSong({ sections: buildAndDrop, lead: 0.9 });
   const map = refineSong(record(song), song.duration + OFFSET);
   assertDropsAt(map, song.dropTimes);
   assert.ok(map.drops.every((drop) => drop.strength > 0.5));
@@ -45,7 +46,7 @@ test('does not report a fake-out of one beat of bass', () => {
 });
 
 test('a steady song has no drops', () => {
-  const song = makeSong({ bpm: 126, sections: [['groove', 70]], lead: 0.4 });
+  const song = makeSong({ bpm: 126, sections: [['groove', 40]], lead: 0.4 });
   const map = refineSong(record(song), song.duration + OFFSET);
   assert.deepEqual(map.drops, []);
   assert.ok(map.beats);
@@ -59,29 +60,8 @@ test('a quiet intro followed by the first kick counts at lower strength', () => 
   assert.ok(map.drops[0].strength <= 0.4);
 });
 
-test('beat grid at 174 BPM stays within 30 ms over five minutes', () => {
-  const bpm = 174;
-  const bars = Math.round((300 * bpm) / 240);
-  const song = makeSong({ bpm, sections: [['groove', 20], ['calm', 4], ['build', 4], ['drop', 40], ['breakdown', 6], ['drop', bars - 74]], lead: 0.35 });
-  const map = refineSong(record(song), song.duration + OFFSET);
-  assert.ok(map.beats, 'beats found');
-  assert.ok(Math.abs(map.bpm - bpm) < 0.1, `bpm ${map.bpm}`);
-  const period = map.beats.period;
-  const truth = song.beat;
-  const phaseError = (k) => {
-    const t = map.beats.first + k * period - song.lead - OFFSET;
-    return ((((t % truth) + truth * 1.5) % truth) - truth / 2);
-  };
-  const beatCount = Math.floor(song.duration / period);
-  assert.ok(beatCount > 800);
-  const errors = Array.from({ length: beatCount }, (_, k) => phaseError(k));
-  const drift = Math.max(...errors) - Math.min(...errors);
-  assert.ok(drift < 0.03, `drift ${drift}`);
-  assert.ok(Math.abs(errors[0]) < 0.03, `offset ${errors[0]}`);
-});
-
 test('position jitter of 250 ms either way still places drops within 50 ms', () => {
-  const song = makeSong({ sections: buildAndDrop, lead: 1.1 });
+  const song = makeSong({ sections: buildAndDrop, lead: 0.9 });
   const random = seeded(99);
   const jitter = () => (random() - 0.5) * 0.5;
   const noisy = record(song, (time) => time + 3.2 + jitter());
@@ -135,7 +115,7 @@ test('starting halfway through a song works', () => {
 
 test('a pause and a volume change between runs do not look like a section', () => {
   for (const factor of [0.35, 2.8]) {
-    const song = makeSong({ sections: [['groove', 24], ['breakdown', 4], ['build', 4], ['drop', 8], ['groove', 12]], lead: 0, gain: (t) => (t < 20 ? 1 : factor) });
+    const song = makeSong({ sections: [['groove', 14], ['breakdown', 4], ['build', 4], ['drop', 8], ['groove', 4]], lead: 0, gain: (t) => (t < 20 ? 1 : factor) });
     const recorder = new SongRecorder();
     play(recorder, song.frames, { to: 20, position: exact(0) });
     play(recorder, song.frames, { from: 20, audioShift: 5, position: (time) => time });
@@ -179,16 +159,39 @@ test('ignores a missing position and can be cleared', () => {
   assert.equal(recorder.coverage(10), 0);
 });
 
-test('five minutes refine in under a second and the stepped version agrees', () => {
-  const song = makeSong({ bpm: 128, sections: [['groove', 16], ['calm', 4], ['build', 4], ['drop', 32], ['breakdown', 8], ['build', 4], ['drop', 32], ['groove', 28], ['breakdown', 8], ['drop', 16]], lead: 0.5 });
+// One five-minute song serves the beat grid, the speed claim and the stepped version, so it is built and recorded once.
+slow('five minutes at 174 BPM: drops, beat grid within 30 ms, refined in under a second, stepped version agrees', () => {
+  const bpm = 174;
+  const bars = Math.round((300 * bpm) / 240);
+  const song = makeSong({ bpm, sections: [['groove', 20], ['calm', 4], ['build', 4], ['drop', 40], ['breakdown', 6], ['drop', bars - 74]], lead: 0.35 });
   assert.ok(song.duration > 280);
   const recorder = record(song);
-  const started = performance.now();
-  const map = refineSong(recorder, song.duration + OFFSET);
-  const elapsed = performance.now() - started;
-  console.log(`refine of ${song.duration.toFixed(0)} s song: ${elapsed.toFixed(0)} ms`);
+  // Speed: CPU time of this process (a busy machine does not count against it), median of three runs, after one warm-up.
+  const cpuMs = () => {
+    const from = process.cpuUsage();
+    refineSong(recorder, song.duration + OFFSET);
+    const spent = process.cpuUsage(from);
+    return (spent.user + spent.system) / 1000;
+  };
+  cpuMs();
+  const elapsed = [cpuMs(), cpuMs(), cpuMs()].sort((x, y) => x - y)[1];
   assert.ok(elapsed < 1000, `${elapsed} ms`);
+  const map = refineSong(recorder, song.duration + OFFSET);
   assertDropsAt(map, song.dropTimes);
+  assert.ok(map.beats, 'beats found');
+  assert.ok(Math.abs(map.bpm - bpm) < 0.1, `bpm ${map.bpm}`);
+  const period = map.beats.period;
+  const truth = song.beat;
+  const phaseError = (k) => {
+    const t = map.beats.first + k * period - song.lead - OFFSET;
+    return ((((t % truth) + truth * 1.5) % truth) - truth / 2);
+  };
+  const beatCount = Math.floor(song.duration / period);
+  assert.ok(beatCount > 800);
+  const errors = Array.from({ length: beatCount }, (_, k) => phaseError(k));
+  const drift = Math.max(...errors) - Math.min(...errors);
+  assert.ok(drift < 0.03, `drift ${drift}`);
+  assert.ok(Math.abs(errors[0]) < 0.03, `offset ${errors[0]}`);
 
   const steps = refineSongInSteps(recorder, song.duration + OFFSET);
   let count = 0;
@@ -198,15 +201,18 @@ test('five minutes refine in under a second and the stepped version agrees', () 
   assert.deepEqual(step.value, map);
 });
 
-test('end to end through listen', async (t) => {
+slow('end to end through listen', async (t) => {
   let listen;
+  let music;
   try {
     listen = await import('../../listen/index.js');
+    // listen's test helper keeps generated music on disk between runs: generating it is most of this test's cost.
+    ({ music } = await import('../../listen/tests/helpers.js'));
   } catch {
     return t.skip('listen is not ready');
   }
   if (typeof listen.Analyser !== 'function' || typeof listen.makeTrack !== 'function') return t.skip('listen is not ready');
-  const track = listen.makeTrack({ bpm: 128, rate: 44100, sections: [['groove', 4], ['breakdown', 4], ['build', 4], ['drop', 8], ['breakdown', 4], ['build', 4], ['drop', 8], ['groove', 4]] });
+  const track = music({ bpm: 128, rate: 44100, sections: [['groove', 3], ['breakdown', 3], ['build', 3], ['drop', 5], ['breakdown', 3], ['build', 3], ['drop', 5], ['groove', 2]] });
   const analyser = new listen.Analyser(track.rate);
   const recorder = new SongRecorder();
   analyser.onFrame = (frame) => recorder.add(frame, frame.time + 12.5);

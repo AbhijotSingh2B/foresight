@@ -128,19 +128,23 @@ export class SoundTracker {
     const pulse = this.kickPulse();
     const steady = pulse ? clamp((pulse.reg - 0.5) / 0.4) : 0;
     const avg = this.str.w > 0.5 ? this.str.s / this.str.w : 0.5;
-    const strong = clamp((avg - 0.3) / 0.5);
+    const strong = clamp((avg - W.strongFrom) / W.strongSpan);
     const density = kr + sr + 0.25 * hr;
     const seen = this.n.kick + this.n.snare + this.n.hat;
     const rhythmSeen = seen > 0.5;
 
-    const club = pulse ? steady * this.pulseFit(pulse.m) * clamp(kr / 0.4) * conf * (1 - 0.6 * calm) : 0;
+    const [t0, t1] = W.clubTempo;
+    const tempo = this.p ? 0.5 + 0.5 * clamp((60 / this.p - t0) / (t1 - t0)) : 0.8;
+    const club = pulse ? steady * this.pulseFit(pulse.m) * clamp(kr / 0.4) * conf * (1 - 0.6 * calm) * tempo * (0.3 + 0.7 * strong) : 0;
     const irregular = pulse ? 1 - steady : 0.5;
-    const drums = clamp(density / 2) * (0.3 + 0.7 * irregular) * (0.6 + 0.4 * strong) * conf + 0.1 * clamp(this.n.fill / 2);
-    let flow = 0.65 * calm + 0.35 * (rhythmSeen ? 1 - clamp(density) : 0.5);
+    const drums = clamp(density / 2) * (0.3 + 0.7 * irregular) * (0.15 + 0.85 * strong) * conf + 0.1 * clamp(this.n.fill / 2);
+    const softGroove = groove * (1 - strong) * clamp(seen / 4);
+    let flow = 0.65 * calm + 0.35 * (rhythmSeen ? 1 - clamp(density) : 0.5) + 0.8 * softGroove;
     if (this.vocal.w > 2) flow += 0.15 * (this.vocal.s / this.vocal.w) * calm;
     if (this.energy.w > 2) flow += 0.1 * (1 - this.energy.s / this.energy.w) * calm;
     const concert = 1 - Math.exp(-(W.buildPoints * this.buildA + W.dropPoints * this.dropA));
-    const legacy = groove * 0.9 * (1 - Math.max(club, flow, 0.8 * drums)) * clamp(seen / 4);
+    const legacy = groove * 0.9 * (0.3 + 0.7 * strong) * (1 - Math.max(club, flow, 0.8 * drums)) * clamp(seen / 4);
+    this.softFlow = calm < 0.5;
     return {
       concert, legacy: clamp(legacy), drums: clamp(drums), club: clamp(club), flow: clamp(flow),
     };

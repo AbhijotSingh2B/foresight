@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node main.js",
-    "test": "node --test \"modules/*/tests/*.test.js\""
+    "test": "node --test \"modules/*/tests/*.test.js\"",
+    "test:quick": "node --test --test-skip-pattern=\" - slow\" \"modules/*/tests/*.test.js\""
   },
   "engines": {
     "node": ">=22"

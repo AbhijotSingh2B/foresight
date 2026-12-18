@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict';
+import { Show } from '../index.js';
+
 export const FPS = 40;
 
 export function fakeMusic({ bpm = 128, moment = 'groove', build = 0, levels } = {}) {
@@ -72,4 +75,35 @@ export function worstWindow(flashes, limitAt) {
     worst = Math.max(worst, count - limitAt(flashes[i]));
   }
   return worst;
+}
+
+export function checkFrame(frame, count) {
+  assert.equal(frame.rgb.length, count * 3);
+  for (const v of frame.rgb) assert.ok(Number.isFinite(v) && v >= 0 && v <= 1, `bad value ${v}`);
+  assert.ok(Number.isFinite(frame.strobe) && frame.strobe >= 0 && frame.strobe <= 1);
+  assert.equal(typeof frame.effect, 'string');
+  assert.equal(typeof frame.strobing, 'boolean');
+}
+
+// Runs a show for each [system, effect] pair: drops, hits, a burst, a strobe, then a resize to 500 LEDs (or 3 from 500), checking every frame.
+export function runMatrix(count, combos) {
+  for (const [system, { id }] of combos) {
+    const show = new Show({ count, settings: { effect: id, system } });
+    for (let f = 0; f < 240; f++) {
+      const t = 10 + f / FPS;
+      if (f === 20) show.event({ type: 'drop', time: t, strength: 1 });
+      if (f % 9 === 0) show.event({ type: ['kick', 'snare', 'hat', 'hit'][f % 4], time: t, strength: 0.8 });
+      if (f === 150) show.pad('burst');
+      if (f === 160) show.pad('strobe', true);
+      if (f === 190) show.pad('strobe', false);
+      if (f === 200) show.resize(count === 500 ? 3 : 500);
+      checkFrame(show.render(t, fakeMusic({ moment: ['calm', 'groove', 'build', 'drop'][Math.floor(f / 60) % 4], build: f / 240 })), show.count);
+    }
+  }
+}
+
+// Mean light in one quarter (0 to 3) of a frame's rgb.
+export function quarterMean(rgb, z) {
+  const leds = rgb.length / 3;
+  return rgbMean(rgb.subarray(Math.floor((z * leds) / 4) * 3, Math.floor(((z + 1) * leds) / 4) * 3));
 }

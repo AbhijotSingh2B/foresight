@@ -41,7 +41,9 @@ test('fake server follows the contract and strobes at most 4 times a second', as
   await new Promise((resolve) => ws.once('open', resolve));
   ws.send(JSON.stringify({ type: 'set', settings: { strobeMode: 'full', brightness: 1, strobePower: 1 } }));
   ws.send(JSON.stringify({ type: 'pad', pad: 'drop', on: true }));
-  await new Promise((resolve) => setTimeout(resolve, 2300));
+  // Wait until the drop pad has produced enough strobes to judge their rate (and the page's first messages have all come), not a fixed time.
+  const flashStarts = () => planned.filter((frame, i) => frame.white && !planned[i - 1]?.white).length;
+  for (const start = performance.now(); (flashStarts() < 6 || !json.some((m) => m.type === 'state')) && performance.now() - start < 8000;) await new Promise((resolve) => setTimeout(resolve, 20));
   const hello = json.find((m) => m.type === 'hello');
   for (const key of ['settings', 'themes', 'presets', 'effects', 'phone', 'isPhone']) assert.ok(key in hello, key);
   const state = json.find((m) => m.type === 'state');

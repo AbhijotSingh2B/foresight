@@ -3,6 +3,7 @@ import { COMPARE, joinFrames, layoutStacked, toDisplay, VIEW } from './frames.js
 const MAX_PIXEL_RATIO = 2;
 const IDLE_COUNT = 30;
 const UNLIT = '#17181c';
+const WALL = '#0a0b0d';
 
 function makeCanvas() {
   return document.createElement('canvas');
@@ -45,16 +46,8 @@ export class StripView {
   paintWall() {
     const { width, height } = this.wall;
     const ctx = this.wall.getContext('2d');
-    const deskTop = this.desk ? height * 0.8 : height;
-    const wall = ctx.createLinearGradient(0, 0, 0, deskTop);
-    wall.addColorStop(0, '#070708');
-    wall.addColorStop(1, '#0d0d0f');
-    ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, width, deskTop);
-    ctx.fillStyle = '#050506';
-    ctx.fillRect(0, deskTop, width, height - deskTop);
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    ctx.fillRect(0, deskTop, width, Math.max(1, this.ratio));
+    ctx.fillStyle = WALL;
+    ctx.fillRect(0, 0, width, height);
   }
 
   // `rgb` is null for the idle strip shown before any frame arrives.

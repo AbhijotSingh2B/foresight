@@ -68,13 +68,37 @@ export function problems(connection, state) {
 }
 
 // Beat flash level 0..1, advanced from the last state message because state arrives only 10 times a second.
+// `bar` is the beat within the bar (0 to 3), or -1 when unknown.
 export function beatPulse(state, receivedAt, now) {
-  if (!state) return { level: 0, accent: false };
-  if (typeof state.beat !== 'number') return { level: state.beat ? 1 : 0, accent: false };
+  if (!state) return { level: 0, accent: false, bar: -1 };
+  if (typeof state.beat !== 'number') return { level: state.beat ? 1 : 0, accent: false, bar: -1 };
   const bpm = Number(state.bpm);
-  if (!bpm) return { level: 0, accent: false };
+  if (!bpm) return { level: 0, accent: false, bar: -1 };
   const elapsed = Math.min(0.5, Math.max(0, (now - receivedAt) / 1000));
   const beat = state.beat + (elapsed * bpm) / 60;
   const fraction = beat - Math.floor(beat);
-  return { level: (1 - fraction) ** 4, accent: Math.floor(beat) % 4 === 0 };
+  const bar = ((Math.floor(beat) % 4) + 4) % 4;
+  return { level: (1 - fraction) ** 4, accent: bar === 0, bar };
+}
+
+// The short line in the header: how the page and the ESP32 are doing.
+export function connectionText(connection, state) {
+  if (connection === 'connecting') return { text: 'Connecting', level: 'info' };
+  if (connection === 'lost') return { text: 'Connection lost', level: 'error' };
+  const wled = state?.wled;
+  if (!wled) return { text: 'Connected', level: 'info' };
+  if (!wled.connected) return { text: 'ESP32 not found', level: 'warn' };
+  return wled.output ? { text: 'ESP32 connected', level: 'ok' } : { text: 'ESP32 paused, not sending', level: 'warn' };
+}
+
+export function delayText(delay) {
+  if (!delay) return '';
+  const seconds = Number(delay.seconds);
+  const shown = Number.isFinite(seconds) ? `${seconds.toFixed(1)} s` : '';
+  if (delay.problem) return '';
+  if (!delay.on) return 'Off. The sound and the lights play together.';
+  if (!delay.ready) return 'Getting ready.';
+  if (!delay.active) return 'Waiting for sound.';
+  const route = [delay.input && `from ${delay.input}`, delay.output && `to ${delay.output}`].filter(Boolean).join(' ');
+  return `Sound delayed by ${shown}${route ? `, ${route}` : ''}.`;
 }

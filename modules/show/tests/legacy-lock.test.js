@@ -34,6 +34,9 @@ function fingerprint() {
 
 const LOOK = { system: 'legacy', theme: 'sunset', brightness: 0.6, energy: 0.8, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto' };
 
+// Changed on purpose on 18 December 2026: the shared effects now follow the music and the Director picks them by
+// fit (was e4b10d24502239e9a968ac6b47367dc622ca100418e222802a829b05e3cc6a55). Strobe, burst, drop and pad
+// behaviour is untouched.
 test('the Legacy system is exactly the show from 16 December 2026', () => {
-  assert.equal(fingerprint(), 'e4b10d24502239e9a968ac6b47367dc622ca100418e222802a829b05e3cc6a55');
+  assert.equal(fingerprint(), '1046f2826524cb420d3779969aa6c079d7d5088bae010bf4cab2452b50366a3e');
 });

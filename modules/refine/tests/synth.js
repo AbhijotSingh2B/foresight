@@ -20,7 +20,17 @@ const KICK_KINDS = { groove: 0.5, drop: 0.9 };
  * groove | drop | calm | breakdown | build | silence | hit (one kick, then quiet).
  * Frames carry the true time of a kick onset at start + beat * k, so tests know where drops are.
  */
-export function makeSong({ bpm = 128, sections, lead = 0, seed = 7, gain = () => 1 }) {
+// Building a song costs more than refining it, and many tests ask for the same one, so songs without a custom gain are made once per file.
+// Tests only read a song's frames (play() copies each one), so sharing is safe.
+const made = new Map();
+export function makeSong(options) {
+  if (options.gain) return buildSong(options);
+  const key = JSON.stringify(options);
+  if (!made.has(key)) made.set(key, buildSong(options));
+  return made.get(key);
+}
+
+function buildSong({ bpm = 128, sections, lead = 0, seed = 7, gain = () => 1 }) {
   const beat = 60 / bpm;
   const random = seeded(seed);
   const plan = [];

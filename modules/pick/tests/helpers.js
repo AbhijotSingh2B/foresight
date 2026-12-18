@@ -8,13 +8,16 @@ export const KITS = {
   dubstep: { kick: [0, 6, 10], snare: [8], hat: [] },
   pop: { kick: [0, 6, 10], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
   rock: { kick: [0, 8], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
+  slowtrap: { kick: [0, 7, 10], snare: [8], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
+  softgroove: { kick: [0, 10], snare: [4, 12], hat: [] },
   ballad: { kick: [0, 8], snare: [], hat: [] },
   none: { kick: [], snare: [], hat: [] },
 };
 
 // Fake music for a picker: call run() for stretches of time.
 export class Sim {
-  constructor(picker = new Picker(), { bpm = 120, kit = 'house', lockAfter = 4 } = {}) {
+  constructor(picker = new Picker(), { bpm = 120, kit = 'house', lockAfter = 4, soft = false } = {}) {
+    this.soft = soft;
     this.picker = picker;
     this.t = 100;
     this.start = this.t;
@@ -31,6 +34,11 @@ export class Sim {
     return this.rng / 2 ** 32;
   }
 
+  hit(type) {
+    const base = this.soft ? 0.12 + this.random() * 0.2 : 0.55 + this.random() * 0.4;
+    return type === 'hat' ? base * 0.7 : base;
+  }
+
   events(period) {
     const k = KITS[this.kit] ?? KITS.none;
     const n = Math.floor((this.t - this.start) / (period / 4));
@@ -38,7 +46,7 @@ export class Sim {
     this.step16 = n;
     const at = n % 16;
     for (const type of ['kick', 'snare', 'hat']) {
-      if (k[type].includes(at)) this.picker.hear({ type, time: this.t, strength: 0.55 + this.random() * 0.4 });
+      if (k[type].includes(at)) this.picker.hear({ type, time: this.t, strength: this.hit(type) });
     }
   }
 

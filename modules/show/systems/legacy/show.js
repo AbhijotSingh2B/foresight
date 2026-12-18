@@ -1,6 +1,7 @@
 import { Director } from '../../director.js';
 import { EFFECT_LIST, createEffects } from '../../effects.js';
 import { FLASH_LIMITS, FlashLimiter } from '../../limiter.js';
+import { ShapeWalker, STROBE_SHAPES, zoneWeights } from '../../patterns.js';
 import { AUTO_GAP, FADE_TIME, Strobe } from '../../strobe.js';
 import { DEFAULT_SETTINGS, Palette, THEMES } from '../../themes.js';
 import { clamp, clamp01, finiteOr, smoothstep, toLinear } from '../../util.js';
@@ -46,6 +47,10 @@ export class LegacyShow {
     this.recoverFrom = 0;
     this.recoverStart = 0;
     this.preGain = 1;
+    // Legacy strobes the whole strip unless the owner picks a shape; 'auto' means the whole strip.
+    this.shape = 'full';
+    this.walker = new ShapeWalker(20261218);
+    this.weights = new Float32Array(0);
     this.update(settings || {});
     this.resize(count);
   }
@@ -58,6 +63,7 @@ export class LegacyShow {
     }
     if (typeof partial.autoStrobe === 'boolean') s.autoStrobe = partial.autoStrobe;
     if (partial.strobeMode in FLASH_LIMITS) s.strobeMode = partial.strobeMode;
+    if (STROBE_SHAPES.some(({ id }) => id === partial.strobeShape)) this.shape = partial.strobeShape === 'auto' ? 'full' : partial.strobeShape;
     if (partial.effect === 'auto' || this.director.effects.has(partial.effect)) s.effect = partial.effect;
     const theme = THEMES.find((candidate) => candidate.id === partial.theme);
     if (theme) {
@@ -79,6 +85,7 @@ export class LegacyShow {
       this.ctx.dist[i] = Math.abs(this.ctx.pos[i] - 0.5) * 2;
     }
     this.base = new Float32Array(n * 3);
+    this.weights = new Float32Array(n);
     this.director.resize(n);
   }
 
@@ -121,7 +128,8 @@ export class LegacyShow {
 
     this.director.render(this.base, c, s.effect, moment);
     const n3 = this.count * 3;
-    const gain = this.strobe.baseGain * preGain * s.brightness;
+    const shaped = this.shape !== 'full' && this.strobe.active;
+    const gain = (shaped ? 1 : this.strobe.baseGain) * preGain * s.brightness;
     const base = this.base;
     for (let i = 0; i < n3; i++) base[i] *= gain;
     this.applyBurst(t, s.brightness);
@@ -133,8 +141,18 @@ export class LegacyShow {
       this.limiter.limit(rgb, n3, t, FLASH_LIMITS[s.strobeMode]);
       return { rgb, strobe: 0, effect: this.director.current, strobing: this.strobe.strobing };
     }
-    for (let i = 0; i < n3; i++) rgb[i] = base[i] * (1 - white) + white;
-    const scale = this.limiter.limit(rgb, n3, t, FLASH_LIMITS[s.strobeMode]);
+    if (shaped) {
+      const lit = this.strobe.strobing ? this.strobe.white * level : 0;
+      zoneWeights(lit > 0 ? this.walker.zones(this.shape, this.strobe.index) : 0, this.weights);
+      for (let i = 0; i < this.count; i++) {
+        const w = clamp01(Math.max(lit * this.weights[i], this.accentWhite(t)));
+        for (let ch = 0; ch < 3; ch++) rgb[i * 3 + ch] = base[i * 3 + ch] * (1 - w) + w;
+      }
+    } else {
+      for (let i = 0; i < n3; i++) rgb[i] = base[i] * (1 - white) + white;
+    }
+    // Once a shape is picked the quarters are limited all the time, not only during the strobe: the effects can flash a quarter too.
+    const scale = this.shape !== 'full' ? this.limiter.limit(rgb, n3, t, FLASH_LIMITS[s.strobeMode], { zones: true }) : this.limiter.limit(rgb, n3, t, FLASH_LIMITS[s.strobeMode]);
     return { rgb, strobe: white * scale, effect: this.director.current, strobing: this.strobe.strobing };
   }
 

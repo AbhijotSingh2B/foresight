@@ -107,19 +107,23 @@ function playConcert() {
   return { hash: hash.digest('hex'), effects, strobing };
 }
 
-const CONCERT_FINGERPRINT = '6d8856eb4079d15493787e926eb67ad4256b6db06c3842ffb7e8e6c129b92bb1';
+// Changed on 18 December 2026 when Concert gained partial flashes (small hits flash one segment, medium hits half the strip) and strobe shapes.
+const CONCERT_FINGERPRINT = '4a4ceff3360b3d897a14986c741fe1a8290be01a5915626e608bb3f69fa2ecd2';
+
+// The long run is made once and shared; the determinism test makes one more to compare against it.
+let firstRun;
+const concertRun = () => (firstRun ??= playConcert());
 
 test('Concert reaches its ladder, bloom, flame, strobe and fill-up', () => {
-  const { effects, strobing } = playConcert();
+  const { effects, strobing } = concertRun();
   for (const name of ['ladder', 'bloom', 'flame', 'strobe', 'fill-up', 'hold']) assert.ok(effects.has(name), `never showed ${name}: ${[...effects]}`);
   assert.ok(strobing > 40, `${strobing} strobing frames`);
 });
 
 test('Concert gives the same fingerprint every run', () => {
-  assert.equal(playConcert().hash, playConcert().hash);
+  assert.equal(playConcert().hash, concertRun().hash);
 });
 
 test('Concert looks exactly as it did before the light systems', () => {
-  const { hash } = playConcert();
-  assert.equal(hash, CONCERT_FINGERPRINT);
+  assert.equal(concertRun().hash, CONCERT_FINGERPRINT);
 });

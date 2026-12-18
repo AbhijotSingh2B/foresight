@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { existsSync } from 'node:fs';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const python = process.env.LIGHTSHOW_PYTHON || path.join(os.homedir(), '.venvs', 'wled-lightshow', 'Scripts', 'python.exe');
+const skip = !existsSync(python) && 'the audio Python is not installed';
+
+function runChecks(args = []) {
+  const run = spawnSync(python, ['-I', path.join(here, 'fixtures', 'helper_checks.py'), ...args], {
+    encoding: 'utf8',
+    timeout: 120000,
+  });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  return JSON.parse(run.stdout.trim().split('\n').at(-1));
+}
+
+test('helper logic: devices, fallbacks, reports', { skip }, () => {
+  const result = runChecks(['logic']);
+  assert.deepEqual(result.failed, []);
+  assert.ok(result.passed >= 15);
+});
+
+test('delay line: exact delay, priming, resizing, underrun, no feedback of old audio', { skip }, () => {
+  const result = runChecks(['line']);
+  assert.deepEqual(result.failed, []);
+});
+
+test('drift: delay stays within 20 ms with clocks 400 ppm apart over 5 simulated minutes (simulated, jittery callbacks)', { skip }, () => {
+  const result = runChecks(['drift', '300']);
+  assert.deepEqual(result.failed, []);
+  assert.ok(result.maxErrorMs < 20, `max error ${result.maxErrorMs} ms`);
+});

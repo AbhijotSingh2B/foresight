@@ -1,3 +1,4 @@
+import { DELAY_RANGE } from './lookahead.js';
 import { POWER_LIMIT_RANGE } from './power.js';
 
 export const MAX_MESSAGE_BYTES = 4096;
@@ -18,6 +19,7 @@ const SETTING_CHECKS = {
   strobePower: unit,
   sensitivity: unit,
   strobePattern: name,
+  strobeShape: name,
   strobeSteps: (v) => typeof v === 'string' && /^[x.]{16}$/.test(v),
   strobeMode: (v) => STROBE_MODES.includes(v),
   autoStrobe: (v) => typeof v === 'boolean',
@@ -72,6 +74,11 @@ export function parseMessage(data, ledTypes) {
       const { milliamps } = msg;
       const fits = Number.isInteger(milliamps) && milliamps >= POWER_LIMIT_RANGE.min && milliamps <= POWER_LIMIT_RANGE.max;
       return milliamps === 0 || fits ? { type: 'powerLimit', milliamps } : null;
+    }
+    case 'delay': {
+      const { on, seconds } = msg;
+      const fits = typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= DELAY_RANGE.min && seconds <= DELAY_RANGE.max;
+      return typeof on === 'boolean' && fits ? { type: 'delay', on, seconds } : null;
     }
     case 'system':
       return name(msg.id) ? { type: 'system', id: msg.id } : null;

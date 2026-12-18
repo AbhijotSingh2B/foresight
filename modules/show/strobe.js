@@ -32,6 +32,7 @@ export class Strobe {
     this.baseGain = 1;
     this.lastGain = 0;
     this.white = 0;
+    this.index = -1; // Which flash of the run is lit now (0 for the first), or -1 while dark.
     this.start = 0;
     this.end = 0;
     this.cooldownFrom = -Infinity;
@@ -78,6 +79,7 @@ export class Strobe {
 
   step(t, mode, period) {
     this.white = 0;
+    this.index = -1;
     this.strobing = false;
     this.baseGain = 1;
     if (!this.active) return;
@@ -95,10 +97,14 @@ export class Strobe {
       this.baseGain = 1 - 0.65 * swell;
       this.lastGain = this.baseGain;
       this.white = 0.75 * swell;
+      this.index = Math.max(0, Math.floor(sinceAnchor / this.flashPeriod));
       return;
     }
     this.baseGain = 0;
     this.lastGain = 0;
-    if (sinceAnchor >= -EPSILON && sinceAnchor % this.flashPeriod < this.onTime) this.white = 1;
+    if (sinceAnchor >= -EPSILON && sinceAnchor % this.flashPeriod < this.onTime) {
+      this.white = 1;
+      this.index = Math.max(0, Math.floor((sinceAnchor + EPSILON) / this.flashPeriod));
+    }
   }
 }

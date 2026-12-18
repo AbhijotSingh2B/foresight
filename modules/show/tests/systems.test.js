@@ -1,85 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BaseSystem, FLASH_LIMITS, FlashLimiter, PRESETS, SYSTEMS, SYSTEM_IDS, Show } from '../index.js';
-import { FPS, fakeMusic, flashTimes, rgbMean, seededRandom, worstWindow } from './helpers.js';
+import { BaseSystem, PRESETS, SYSTEMS, SYSTEM_IDS, Show } from '../index.js';
+import { FPS, fakeMusic, rgbMean } from './helpers.js';
 
-// ---- Test systems, injected into Show through its `systems` option.
-
-const entry = (id, Class, patterns = true) => ({ id, name: id, description: id, patterns, create: (options) => new Class(options) });
-
-// Draws one steady level in every LED, so a blend between two of them is easy to read.
-const steady = (level, id) => class extends BaseSystem {
-  draw(t, dt, left, gain) {
-    this.base.fill(level * gain);
-    return 0;
-  }
-
-  effectName() {
-    return id;
-  }
-};
-
-// Opposite halves flash in turn, 20 times a second. Every quarter flashes 10 times a second, the whole strip never.
-class Halves extends BaseSystem {
-  draw(t, dt, left, gain) {
-    const first = Math.floor(t * 20) % 2 === 0;
-    for (let i = 0; i < this.count; i++) {
-      const lit = (i < this.count / 2) === first ? 1 : 0;
-      for (let ch = 0; ch < 3; ch++) this.base[i * 3 + ch] = lit * gain;
-    }
-    return 0;
-  }
-}
-
-// Each quarter flashes at its own rate, so the whole strip and the quarters disagree all the time.
-class Quarters extends BaseSystem {
-  draw(t, dt, left, gain) {
-    for (let i = 0; i < this.count; i++) {
-      const z = Math.min(3, Math.floor((i * 4) / this.count));
-      const lit = z === 0 ? 0.5 : Math.floor(t * (8 + z * 3) + z) % 2;
-      for (let ch = 0; ch < 3; ch++) this.base[i * 3 + ch] = lit * gain;
-    }
-    return 0;
-  }
-}
-
-class Unzoned extends Quarters {
-  get zones() {
-    return false;
-  }
-}
-
-const TEST_SYSTEMS = [entry('lo', steady(0.2, 'lo')), entry('hi', steady(0.7, 'hi')), entry('mid', steady(0.45, 'mid')), entry('halves', Halves), entry('quarters', Quarters), entry('unzoned', Unzoned), entry('unzoned2', Unzoned)];
-
-const showOf = (settings = {}, systems = TEST_SYSTEMS) => new Show({ count: 32, systems, settings: { brightness: 1, ...settings } });
-const quarterMean = (rgb, z) => {
-  const leds = rgb.length / 3;
-  const from = Math.floor((z * leds) / 4) * 3;
-  const to = Math.floor(((z + 1) * leds) / 4) * 3;
-  return rgbMean(rgb.subarray(from, to));
-};
-
-// Counts flashes with the independent counter on the whole strip and on each quarter of the OUTPUT.
-class Observer {
-  constructor() {
-    this.times = [];
-    this.means = [[], [], [], [], []];
-  }
-
-  add(t, rgb) {
-    this.times.push(t);
-    this.means[0].push(rgbMean(rgb));
-    for (let z = 0; z < 4; z++) this.means[z + 1].push(quarterMean(rgb, z));
-  }
-
-  flashes(region) {
-    return flashTimes(this.times, this.means[region]);
-  }
-
-  worst(limit) {
-    return [0, 1, 2, 3, 4].map((region) => worstWindow(this.flashes(region), () => limit));
-  }
-}
+import { TEST_SYSTEMS, showOf } from './fake-systems.js';
 
 // ---- Registry
 
@@ -317,115 +241,6 @@ test('hooks: flashes() darkens the base, counts as strobing, and a system can re
   assert.equal(kinds(calm, 'drop').length, 1);
 });
 
-// ---- The limiter with zones
-
-test('opposite halves flashing in turn at 20 a second are held to the limit in every quarter', () => {
-  for (const mode of Object.keys(FLASH_LIMITS)) {
-    const limit = FLASH_LIMITS[mode];
-    for (const count of [8, 9, 30, 32, 501]) {
-      for (const zones of [false, true]) {
-        const limiter = new FlashLimiter();
-        const seen = new Observer();
-        for (let f = 0; f < 800; f++) {
-          const t = 5 + f * 0.0125;
-          const rgb = new Float32Array(count * 3);
-          const first = Math.floor(f / 2) % 2 === 0;
-          for (let i = 0; i < count; i++) if ((i < count / 2) === first) rgb.fill(1, i * 3, i * 3 + 3);
-          limiter.limit(rgb, rgb.length, t, limit, { zones });
-          seen.add(t, rgb);
-        }
-        const worst = seen.worst(limit);
-        if (zones) assert.deepEqual(worst, [0, 0, 0, 0, 0], `${mode} ${count} LEDs`);
-        else assert.ok(worst[1] > 0, `without zones the halves are not held (${mode}, ${count} LEDs)`);
-        assert.ok(seen.flashes(1).length > 0 || !zones, 'something still flashes');
-      }
-    }
-  }
-});
-
-test('the whole-strip step after the quarter step cannot break a quarter limit', () => {
-  for (const mode of Object.keys(FLASH_LIMITS)) {
-    const limit = FLASH_LIMITS[mode];
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const random = seededRandom(seed * 77);
-      const count = [8, 17, 32, 120][seed % 4];
-      const limiter = new FlashLimiter();
-      const seen = new Observer();
-      let t = 0;
-      for (let f = 0; f < 4000; f++) {
-        t += 0.01 + random() * 0.03;
-        const rgb = new Float32Array(count * 3);
-        for (let i = 0; i < count; i++) {
-          const z = Math.min(3, Math.floor((i * 4) / count));
-          const lit = z === 0 ? 0.5 : Math.floor(t * (5 + z * 3) + z) % 2 ? (random() < 0.9 ? 1 : 0.3) : 0;
-          rgb.fill(lit, i * 3, i * 3 + 3);
-        }
-        limiter.limit(rgb, rgb.length, t, limit, { zones: true });
-        for (const v of rgb) assert.ok(v >= 0 && v <= 1);
-        seen.add(t, rgb);
-      }
-      assert.deepEqual(seen.worst(limit), [0, 0, 0, 0, 0], `${mode} seed ${seed}`);
-    }
-  }
-});
-
-test('hostile values and short strips are safe with zones, and strips under 8 LEDs use the whole strip only', () => {
-  const random = seededRandom(3);
-  const limiter = new FlashLimiter();
-  for (let f = 0; f < 2000; f++) {
-    const leds = [1, 2, 7, 8, 9][f % 5];
-    const rgb = Float32Array.from({ length: leds * 3 }, () => [NaN, Infinity, -2, 3, random()][Math.floor(random() * 5)]);
-    const scale = limiter.limit(rgb, rgb.length, f * 0.02, 4, { zones: true });
-    assert.ok(Number.isFinite(scale) && scale > 0 && scale <= 1);
-    for (const v of rgb) assert.ok(v >= 0 && v <= 1);
-  }
-  const small = new FlashLimiter();
-  for (let f = 0; f < 200; f++) {
-    const rgb = new Float32Array(21).fill(f % 2);
-    small.limit(rgb, 21, f * 0.025, 3, { zones: true });
-  }
-  assert.equal(small.zoneLimiters.every((zone) => Number.isNaN(zone.reference)), true, 'short strips never touch quarters');
-});
-
-test('quarters are watched even while zones are off, so a switch cannot start them with a clean slate', () => {
-  for (const mode of ['off', 'soft']) {
-    const limit = FLASH_LIMITS[mode];
-    const limiter = new FlashLimiter();
-    const seen = new Observer();
-    let t = 10;
-    const frame = (lit, zones) => {
-      const rgb = new Float32Array(96);
-      if (lit) rgb.fill(1, 0, 24);
-      limiter.limit(rgb, 96, (t += 0.05), limit, { zones });
-      seen.add(t, rgb);
-    };
-    // The first quarter flashes limit - 1 times with zones off, then zones switch on and it keeps flashing.
-    for (let k = 0; k < limit - 1; k++) {
-      frame(false, false);
-      frame(false, false);
-      frame(true, false);
-      frame(true, false);
-    }
-    for (let k = 0; k < 6; k++) {
-      frame(false, true);
-      frame(false, true);
-      frame(true, true);
-      frame(true, true);
-    }
-    assert.ok(seen.flashes(1).length >= limit - 1);
-    assert.equal(seen.worst(limit)[1], 0, mode);
-  }
-});
-
-test('the unlimited gate only clamps and returns 1', () => {
-  const rgb = Float32Array.from([-1, 0.5, 2, NaN, Infinity]);
-  assert.equal(FlashLimiter.length, 0);
-  const probe = new Show({ count: 30 }).gates.concert;
-  probe.free = true;
-  assert.equal(probe.limit(rgb, 5, 1, 3, { zones: true }), 1);
-  assert.deepEqual([...rgb], [0, 0.5, 1, 0, 1]);
-});
-
 // ---- Blending
 
 test('a blend has no jump in mean light between two steady systems, and a second switch carries on', () => {
@@ -568,83 +383,21 @@ test('settings reach every system, including ones that are not on show', () => {
   assert.equal(show.settings.system, 'club');
 });
 
-// ---- Random switching
-
-const OTHER_ROUNDS = [
-  ['zoned systems', ['halves', 'quarters', 'lo', 'hi', 'mid']],
-  ['zoned and unzoned mixed', ['halves', 'quarters', 'unzoned', 'lo', 'hi']],
-];
-
-test('random switching keeps the whole strip and every quarter inside the limit for zoned systems', () => {
-  for (const mode of Object.keys(FLASH_LIMITS)) {
-    for (const [name, ids] of OTHER_ROUNDS) {
-      for (const seed of [21, 22, 23]) {
-        const random = seededRandom(seed);
-        const show = showOf({ strobeMode: mode, system: ids[0] });
-        const seen = new Observer();
-        let t = 100;
-        let nextSwitch = 0;
-        for (let f = 0; f < 3000; f++) {
-          t += 0.02 + random() * 0.012;
-          if (t > nextSwitch) {
-            show.update({ system: ids[Math.floor(random() * ids.length)] });
-            nextSwitch = t + (random() < 0.5 ? 0.04 : 0.1 + random() * 0.8);
-          }
-          const roll = random();
-          if (roll < 0.02) show.pad('strobe', random() < 0.5);
-          else if (roll < 0.03) show.pad('burst');
-          else if (roll < 0.04) show.event({ type: 'drop', time: t, strength: 1 });
-          seen.add(t, show.render(t, fakeMusic({ moment: ['calm', 'groove', 'build', 'drop'][Math.floor(random() * 4)] })).rgb);
-        }
-        const worst = seen.worst(FLASH_LIMITS[mode]);
-        assert.ok(seen.flashes(0).length + seen.flashes(1).length > 10, 'the run must really flash');
-        // Quarters are limited whenever a zoned system is on show. The unzoned one flashes its quarters
-        // out of step only when it is alone, as Concert and Legacy always have, so only the whole strip is held then.
-        const bound = name === 'zoned systems' ? [0, 0, 0, 0, 0] : [0];
-        assert.deepEqual(worst.slice(0, bound.length), bound, `${mode} ${name} seed ${seed}`);
-      }
-    }
-  }
-});
-
-test('random switching among the real systems keeps the whole strip inside the limit', () => {
-  for (const seed of [31, 32, 33, 34]) {
-    const random = seededRandom(seed);
-    const show = new Show({ count: 30 });
-    const modes = Object.keys(FLASH_LIMITS);
-    const seen = new Observer();
-    const modeAt = [];
-    let t = 100;
-    for (let f = 0; f < 5000; f++) {
-      t += 0.02 + random() * 0.012;
-      const roll = random();
-      if (roll < 0.04) show.update({ system: SYSTEM_IDS[Math.floor(random() * SYSTEM_IDS.length)] });
-      else if (roll < 0.05) show.update({ strobeMode: modes[Math.floor(random() * 3)] });
-      else if (roll < 0.07) show.pad('strobe', random() < 0.5);
-      else if (roll < 0.08) show.pad('blackout', random() < 0.5);
-      else if (roll < 0.09) show.pad('burst');
-      else if (roll < 0.11) show.event({ type: 'drop', time: t, strength: 1 });
-      else if (roll < 0.14) show.event({ type: 'hit', time: t, strength: random() });
-      seen.add(t, show.render(t, fakeMusic({ moment: ['calm', 'groove', 'build', 'drop'][Math.floor(random() * 4)], build: random() })).rgb);
-      modeAt.push(show.settings.strobeMode);
-    }
-    const flashes = seen.flashes(0);
-    assert.ok(flashes.length > 20);
-    const modeOf = new Map(seen.times.map((time, i) => [time, modeAt[i]]));
-    assert.equal(worstWindow(flashes, (time) => FLASH_LIMITS[modeOf.get(time)]), 0, `seed ${seed}`);
-  }
-});
-
+// Timing is noisy under load: CPU time of this process (not wall clock) over blocks of 200 frames after a warm-up block, and the
+// verdict is the median block. The real cost is about 0.3 ms a frame.
 test('blending 500 LEDs stays cheap', () => {
   const show = new Show({ count: 500 });
   const music = fakeMusic();
-  const costs = [];
-  for (let f = 0; f < 2000; f++) {
-    if (f % 20 === 0) show.update({ system: SYSTEM_IDS[(f / 20) % SYSTEM_IDS.length] });
-    const start = performance.now();
-    show.render(10 + f / FPS, music);
-    if (f >= 200) costs.push(performance.now() - start);
-  }
-  const average = costs.reduce((a, b) => a + b, 0) / costs.length;
-  assert.ok(average < 1.5, `average ${average.toFixed(3)} ms`);
+  const block = (from) => {
+    const start = process.cpuUsage();
+    for (let f = from; f < from + 200; f++) {
+      if (f % 20 === 0) show.update({ system: SYSTEM_IDS[(f / 20) % SYSTEM_IDS.length] });
+      show.render(10 + f / FPS, music);
+    }
+    const spent = process.cpuUsage(start);
+    return (spent.user + spent.system) / 1000 / 200;
+  };
+  block(0);
+  const averages = Array.from({ length: 9 }, (_, i) => block(200 + i * 200)).sort((a, b) => a - b);
+  assert.ok(averages[4] < 2, `median block average ${averages[4].toFixed(3)} ms`);
 });

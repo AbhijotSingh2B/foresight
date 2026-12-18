@@ -4,8 +4,10 @@ import { WEIGHTS as W } from './weights.js';
 
 export const SYSTEM_IDS = ['concert', 'legacy', 'drums', 'club', 'flow'];
 const MOODS = ['calm', 'groove', 'build', 'drop'];
+// What was heard, as it reads after "R&B and ..." (WITH) or on its own (ALONE).
 const WITH = { drums: 'strong drums', club: 'a steady club beat', flow: 'calm sound', concert: 'big build-ups', legacy: 'a lively groove' };
 const ALONE = { drums: 'strong drums', club: 'steady club beat', flow: 'calm sound', concert: 'big build-ups', legacy: 'lively groove' };
+const SOFT = { with: 'a soft groove', alone: 'soft groove' };
 const BACK = { groove: 'groove is back', build: 'build-up', drop: 'drop' };
 const NO_GENRES = scoreGenres({});
 const finite = Number.isFinite;
@@ -63,9 +65,10 @@ export class Picker {
     const name = this.genres.top[id];
     const genre = name && W.genre * this.genres.scores[id] >= W.minGenre;
     const heard = sound[id] >= W.minSound;
-    if (genre && heard) return `${name} with ${WITH[id]}`;
+    const soft = id === 'flow' && this.sound.softFlow;
+    if (genre && heard) return `${name} and ${soft ? SOFT.with : WITH[id]}`;
     if (genre) return name;
-    return heard ? ALONE[id] : 'not sure yet';
+    return heard ? (soft ? SOFT.alone : ALONE[id]) : 'not sure yet';
   }
 
   result(changed, kind = null) {

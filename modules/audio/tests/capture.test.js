@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,7 @@ function capture(mode, extra = {}) {
   return new AudioCapture({ candidates: node, helperPath: FAKE, env: { FAKE_MODE: mode }, backoff: FAST, ...extra });
 }
 
-function waitFor(emitter, event, count = 1, timeoutMs = 5000) {
+function waitFor(emitter, event, count = 1, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
     const seen = [];
     const timer = setTimeout(() => reject(new Error(`timed out waiting for ${event}`)), timeoutMs);
@@ -26,142 +26,127 @@ function waitFor(emitter, event, count = 1, timeoutMs = 5000) {
   });
 }
 
-test('emits format and samples from the helper', async () => {
-  const c = capture('steady');
-  const format = waitFor(c, 'format');
-  const samples = waitFor(c, 'samples');
-  c.start();
-  const [{ value: f }] = await format;
-  const [{ value: s }] = await samples;
-  c.stop();
-  assert.deepEqual(f, { rate: 48000, device: 'Fake' });
-  assert.ok(s instanceof Float32Array);
-  assert.deepEqual([...s], [0.5, 0.5]);
-});
+// Each test starts its own helper process, and process start-up is what these tests cost, so they run side by side.
+describe('audio capture', { concurrency: true }, () => {
+  test('emits format and samples from the helper, and stop kills it for good, even called twice', async () => {
+    const c = capture('steady');
+    const format = waitFor(c, 'format');
+    const samples = waitFor(c, 'samples');
+    c.start();
+    const [{ value: f }] = await format;
+    const [{ value: s }] = await samples;
+    c.stop();
+    assert.deepEqual(f, { rate: 48000, device: 'Fake' });
+    assert.ok(s instanceof Float32Array);
+    assert.deepEqual([...s], [0.5, 0.5]);
+    // stop kills a healthy helper and can be called twice: nothing arrives afterwards
+    c.stop();
+    let late = 0;
+    c.on('samples', () => late++);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(late, 0);
+  });
 
-test('reassembles messages the operating system splits into tiny pieces', async () => {
-  const c = capture('split');
-  const samples = waitFor(c, 'samples');
-  c.start();
-  const [{ value }] = await samples;
-  c.stop();
-  assert.deepEqual([...value], [0.25, -0.5, 1]);
-});
+  test('reassembles messages the operating system splits into tiny pieces', async () => {
+    const c = capture('split');
+    const samples = waitFor(c, 'samples');
+    c.start();
+    const [{ value }] = await samples;
+    c.stop();
+    assert.deepEqual([...value], [0.25, -0.5, 1]);
+  });
 
-test('restarts after a crash with growing backoff', async () => {
-  const c = capture('crash');
-  const statuses = [];
-  c.on('status', (s) => s.state === 'restarting' && statuses.push(s.delayMs));
-  const formats = waitFor(c, 'format', 4);
-  c.start();
-  await formats;
-  c.stop();
-  assert.deepEqual(statuses.slice(0, 3), [40, 80, 160]);
-});
-
-test('backoff stops at the maximum', async () => {
-  const c = capture('crash');
-  const delays = [];
-  c.on('status', (s) => s.state === 'restarting' && delays.push(s.delayMs));
-  await (async () => {
+  test('restarts after a crash with growing backoff that stops at the maximum', async () => {
+    const c = capture('crash');
+    const delays = [];
+    c.on('status', (s) => s.state === 'restarting' && delays.push(s.delayMs));
     const formats = waitFor(c, 'format', 6);
     c.start();
     await formats;
-  })();
-  c.stop();
-  assert.ok(delays.every((d) => d <= 160));
-  assert.equal(delays[delays.length - 1], 160);
-});
-
-test('backoff resets once the helper has run stably', async () => {
-  const c = capture('crash', { backoff: { baseMs: 40, maxMs: 160, stableMs: 10 } });
-  const delays = [];
-  c.on('status', (s) => s.state === 'restarting' && delays.push(s.delayMs));
-  const formats = waitFor(c, 'format', 4);
-  c.start();
-  await formats;
-  c.stop();
-  assert.ok(delays.every((d) => d === 40));
-});
-
-test('stop ends the helper for good', async () => {
-  const c = capture('crash');
-  let formats = 0;
-  c.on('format', () => { formats += 1; });
-  const first = waitFor(c, 'format');
-  c.start();
-  await first;
-  c.stop();
-  const seen = formats;
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  assert.equal(formats, seen);
-});
-
-test('stop kills a healthy helper and can be called twice', async () => {
-  const c = capture('steady');
-  const first = waitFor(c, 'format');
-  c.start();
-  await first;
-  c.stop();
-  c.stop();
-  const samples = [];
-  c.on('samples', (s) => samples.push(s));
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.equal(samples.length, 0);
-});
-
-test('reports a helpful error and does not retry when Python is missing', async () => {
-  const c = new AudioCapture({ candidates: [{ command: 'wled-lightshow-no-such-python', args: [] }], backoff: FAST });
-  const statuses = [];
-  c.on('status', (s) => statuses.push(s.state));
-  const error = waitFor(c, 'error');
-  c.start();
-  const [{ value }] = await error;
-  assert.match(value.message, /Python 3\.12/);
-  assert.match(value.message, /PyAudioWPatch/);
-  assert.match(value.message, /LIGHTSHOW_PYTHON/);
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  assert.ok(!statuses.includes('restarting'));
-  assert.ok(statuses.includes('failed'));
-});
-
-test('falls through to the next Python when the first cannot run', async () => {
-  const c = new AudioCapture({
-    candidates: [{ command: 'wled-lightshow-no-such-python', args: [] }, ...node],
-    helperPath: FAKE,
-    env: { FAKE_MODE: 'steady' },
+    c.stop();
+    assert.deepEqual(delays.slice(0, 3), [40, 80, 160]);
+    assert.ok(delays.every((d) => d <= 160));
+    assert.equal(delays[delays.length - 1], 160);
   });
-  const format = waitFor(c, 'format');
-  c.start();
-  await format;
-  c.stop();
-});
 
-test('a helper that exits with no output on the last Python is a start failure', async () => {
-  const c = capture('silent-exit');
-  const error = waitFor(c, 'error');
-  c.start();
-  const [{ value }] = await error;
-  assert.match(value.message, /could not start/);
-});
+  test('backoff resets once the helper has run stably', async () => {
+    const c = capture('crash', { backoff: { baseMs: 40, maxMs: 160, stableMs: 10 } });
+    const delays = [];
+    c.on('status', (s) => s.state === 'restarting' && delays.push(s.delayMs));
+    const formats = waitFor(c, 'format', 3);
+    c.start();
+    await formats;
+    c.stop();
+    assert.ok(delays.length >= 2 && delays.every((d) => d === 40), JSON.stringify(delays));
+  });
 
-test('a missing package is reported once and not retried', async () => {
-  const c = capture('missing-package');
-  const errors = [];
-  c.on('error', (e) => errors.push(e.message));
-  const failed = waitFor(c, 'status', 1);
-  c.start();
-  await failed;
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  c.stop();
-  assert.deepEqual(errors, ['PyAudioWPatch is not installed.']);
-});
+  test('stop ends the helper for good', async () => {
+    const c = capture('crash');
+    let formats = 0;
+    c.on('format', () => { formats += 1; });
+    const first = waitFor(c, 'format');
+    c.start();
+    await first;
+    c.stop();
+    const seen = formats;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(formats, seen);
+  });
 
-test('an error with no listener does not throw', async () => {
-  const c = new AudioCapture({ candidates: [{ command: 'wled-lightshow-no-such-python', args: [] }] });
-  const failed = waitFor(c, 'status');
-  c.start();
-  await failed;
+  test('reports a helpful error and does not retry when Python is missing', async () => {
+    const c = new AudioCapture({ candidates: [{ command: 'wled-lightshow-no-such-python', args: [] }], backoff: FAST });
+    const statuses = [];
+    c.on('status', (s) => statuses.push(s.state));
+    const error = waitFor(c, 'error');
+    c.start();
+    const [{ value }] = await error;
+    assert.match(value.message, /Python 3\.12/);
+    assert.match(value.message, /PyAudioWPatch/);
+    assert.match(value.message, /LIGHTSHOW_PYTHON/);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.ok(!statuses.includes('restarting'));
+    assert.ok(statuses.includes('failed'));
+  });
+
+  test('falls through to the next Python when the first cannot run', async () => {
+    const c = new AudioCapture({
+      candidates: [{ command: 'wled-lightshow-no-such-python', args: [] }, ...node],
+      helperPath: FAKE,
+      env: { FAKE_MODE: 'steady' },
+    });
+    const format = waitFor(c, 'format');
+    c.start();
+    await format;
+    c.stop();
+  });
+
+  test('a helper that exits with no output on the last Python is a start failure', async () => {
+    const c = capture('silent-exit');
+    const error = waitFor(c, 'error');
+    c.start();
+    const [{ value }] = await error;
+    assert.match(value.message, /could not start/);
+  });
+
+  test('a missing package is reported once and not retried', async () => {
+    const c = capture('missing-package');
+    const errors = [];
+    c.on('error', (e) => errors.push(e.message));
+    const failed = waitFor(c, 'status', 1);
+    c.start();
+    await failed;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    c.stop();
+    assert.deepEqual(errors, ['PyAudioWPatch is not installed.']);
+  });
+
+  test('an error with no listener does not throw', async () => {
+    const c = new AudioCapture({ candidates: [{ command: 'wled-lightshow-no-such-python', args: [] }] });
+    const failed = waitFor(c, 'status');
+    c.start();
+    await failed;
+  });
+
 });
 
 test('Python is looked up from LIGHTSHOW_PYTHON, then the venv, then py', () => {

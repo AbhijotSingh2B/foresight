@@ -48,3 +48,24 @@ export function contrastOnDark(rgb, background = [10, 10, 11]) {
   };
   return (lum(rgb) + 0.05) / (lum(background) + 0.05);
 }
+
+const DARK_TEXT = '#0b0c0e';
+const LIGHT_TEXT = '#ffffff';
+
+export const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+export function luminance([r, g, b]) {
+  const [lr, lg, lb] = [r, g, b].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+export const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+// Text that sits on the accent: dark or white, whichever reads better.
+export function onAccent(hex) {
+  const lum = luminance(hexToRgb(hex));
+  return contrast(lum, luminance(hexToRgb(DARK_TEXT))) >= contrast(lum, 1) ? DARK_TEXT : LIGHT_TEXT;
+}
