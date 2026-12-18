@@ -22,7 +22,9 @@ Read this file first, then only the module you're changing. `docs/modules.md` ha
 
 ## Commands
 - Run: `npm start` (the live show runs with `node --watch main.js` on port 4100; it restarts when files change).
-- Tests: `npm test` (whole suite, parallel), `npm run test:quick` (skips tests named "... - slow"). While working, run only your module: `node --test modules/<module>/tests/*.test.js`. Run the whole suite once at the end.
+- Tests: `npm test` (whole suite, parallel), `npm run test:quick` (skips tests named "... - slow"). While working, run only the test file you're changing (`node --test modules/<module>/tests/<file>.test.js`), then your module once. Run "- slow" tests only for the case you're tuning. Run `npm test` exactly once, at the end. Never re-run the whole suite after each change.
+- Work in a git worktree on a branch (`git worktree add ../WLED-<task> -b <branch>`, then link node_modules). Never merge into the live checkout by hand while the show runs: `--watch` restarts on every file write, so a merge with conflicts crashes the live show.
+- Don't explore with ls/find/cd loops; the map above and `docs/modules.md` say where things are.
 - Page preview without the real show: `.claude/launch.json` entry `page-demo` (port 4190).
 - Try a changed server without touching the live one: `SHOW_DATA=<a copy of data/ with output off> node main.js --port 4111 --no-open`.
 

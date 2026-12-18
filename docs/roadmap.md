@@ -54,3 +54,6 @@ Everything we've talked about adding, in one place. Details for some items are i
 - A full replay of Vibe, to confirm remembered drops play on time.
 - Auto's choices on real songs.
 - The page's own demo track is still being remembered as a song (to fix).
+
+## Compare anything, on demand (owner, 2026-12-18)
+LedFx comparison is off. Later: an option to compare whatever the owner picks, side by side, each one switched on separately: two of our systems, one of our systems against LedFx, or before/after a change. Only the picked comparison runs, so nothing extra costs CPU when it's off.
