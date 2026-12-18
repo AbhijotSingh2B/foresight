@@ -14,8 +14,8 @@ import { FakeAnalyser, FakeMemory, FakeNowPlaying, makeLoop, makeStore } from '.
 const real = (options = {}) => makeLoop({ Show, Picker, autoConfig: AUTO_CONFIG, ...options });
 
 test('slider messages parse; other shapes are ignored', () => {
-  assert.deepEqual(parseMessage('{"type":"slider","system":"flow","id":"drift","value":1.5}', {}), { type: 'slider', system: 'flow', id: 'drift', value: 1.5 });
-  for (const bad of ['{"type":"slider","system":"flow","id":"drift","value":"1"}', '{"type":"slider","system":"flow","value":1}', '{"type":"slider","system":"a/b","id":"x","value":1}', '{"type":"slider","system":"flow","id":"drift","value":null}']) {
+  assert.deepEqual(parseMessage('{"type":"slider","system":"flow","id":"sparkle","value":1.5}', {}), { type: 'slider', system: 'flow', id: 'sparkle', value: 1.5 });
+  for (const bad of ['{"type":"slider","system":"flow","id":"sparkle","value":"1"}', '{"type":"slider","system":"flow","value":1}', '{"type":"slider","system":"a/b","id":"x","value":1}', '{"type":"slider","system":"flow","id":"sparkle","value":null}']) {
     assert.equal(parseMessage(bad, {}), null, bad);
   }
   assert.deepEqual(parseMessage('{"type":"teachSongs","on":true}', {}), { type: 'teachSongs', on: true });
@@ -37,13 +37,13 @@ test('a slider is clamped, saved, reaches the system and is broadcast; unknown o
   const ctx = real();
   const seen = [];
   ctx.loop.on('sliders', (v) => seen.push(v));
-  ctx.loop.setSlider('flow', 'drift', 99);
-  assert.equal(ctx.loop.store.data.systemSliders.flow.drift, 2);
-  assert.equal(ctx.loop.show.engines.flow.sliderValues.drift, 2);
+  ctx.loop.setSlider('flow', 'sparkle', 99);
+  assert.equal(ctx.loop.store.data.systemSliders.flow.sparkle, 2);
+  assert.equal(ctx.loop.show.engines.flow.sliderValues.sparkle, 2);
   ctx.loop.setSlider('flow', 'nope', 1);
-  ctx.loop.setSlider('nope', 'drift', 1);
-  ctx.loop.setSlider('flow', 'swell', NaN);
-  assert.deepEqual(ctx.loop.systemSliders, { flow: { drift: 2 } });
+  ctx.loop.setSlider('nope', 'sparkle', 1);
+  ctx.loop.setSlider('flow', 'glow', NaN);
+  assert.deepEqual(ctx.loop.systemSliders, { flow: { sparkle: 2 } });
   assert.equal(seen.length, 1);
   ctx.loop.setSlider('auto', 'switchGap', 30);
   assert.equal(ctx.loop.system.picker.w.partGap, 30);
@@ -51,10 +51,10 @@ test('a slider is clamped, saved, reaches the system and is broadcast; unknown o
 });
 
 test('saved sliders are checked against the configs when the show starts', () => {
-  const store = makeStore({ systemSliders: { flow: { drift: 50, bogus: 1 }, ghost: { x: 1 }, auto: { margin: 1.2 } } });
+  const store = makeStore({ systemSliders: { flow: { sparkle: 50, bogus: 1 }, ghost: { x: 1 }, auto: { margin: 1.2 } } });
   const ctx = real({ store });
-  assert.deepEqual(ctx.loop.systemSliders, { flow: { drift: 2 }, auto: { margin: 1.2 } });
-  assert.equal(ctx.loop.show.engines.flow.sliderValues.drift, 2);
+  assert.deepEqual(ctx.loop.systemSliders, { flow: { sparkle: 2 }, auto: { margin: 1.2 } });
+  assert.equal(ctx.loop.show.engines.flow.sliderValues.sparkle, 2);
   assert.equal(ctx.loop.system.picker.w.margin, 1.2);
   ctx.loop.stop();
 });
@@ -63,10 +63,10 @@ test('the store defaults to teachSongs off and clean sliders', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
   try {
     assert.equal(loadStore(join(dir, 's.json')).data.teachSongs, false);
-    writeFileSync(join(dir, 'a.json'), JSON.stringify({ teachSongs: true, systemSliders: { flow: { drift: 1, x: 'y' }, '../bad': { a: 1 }, z: 5 } }));
+    writeFileSync(join(dir, 'a.json'), JSON.stringify({ teachSongs: true, systemSliders: { flow: { sparkle: 1, x: 'y' }, '../bad': { a: 1 }, z: 5 } }));
     const { data } = loadStore(join(dir, 'a.json'));
     assert.equal(data.teachSongs, true);
-    assert.deepEqual(data.systemSliders, { flow: { drift: 1 } });
+    assert.deepEqual(data.systemSliders, { flow: { sparkle: 1 } });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

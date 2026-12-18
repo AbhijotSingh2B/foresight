@@ -2,7 +2,9 @@ import flow from '../systems/flow/index.js';
 import { FPS, fakeMusic, flashTimes, rgbMean } from './helpers.js';
 
 export { flow };
-export const make = (settings = {}, count = 32, limiter) => flow.create({ count, limiter, settings: { theme: 'sunset', brightness: 1, energy: 0.6, ...settings } });
+export const make = (settings = {}, count = 32, limiter, sliders) => flow.create({ count, limiter, sliders, settings: { theme: 'sunset', brightness: 1, energy: 0.6, ...settings } });
+// Flow with no idle sparkles, for tests of the wash alone.
+export const still = (settings = {}, count = 32, limiter) => make(settings, count, limiter, { sparkle: 0 });
 
 // A song with phrases: loudness swells over about 6 s, a bass pulse on every beat, and a drop every 20 s.
 export function songMusic(t, { bpm = 100, locked = true, vocals, drops = true } = {}) {

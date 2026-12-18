@@ -4,12 +4,13 @@ import { FlowSystem } from './system.js';
 export default {
   id: 'flow',
   name: 'Flow',
-  description: 'Two theme colours drifting into each other, swelling with the music. Suits slow and romantic songs.',
+  description: 'Small sparkles on a dim, breathing wash of the theme colours. Notes (guitar, piano) sparkle at their pitch, low on the left and high on the right. Suits slow and romantic songs.',
   kind: 'dependent',
   patterns: true,
   sliders: [
-    { id: 'drift', label: 'Drift speed', min: 0.25, max: 2, step: 0.05, default: 1, hint: 'How fast the two colours drift. Lower is slower.' },
-    { id: 'swell', label: 'Swell depth', min: 0, max: 2, step: 0.05, default: 1, hint: 'How strongly the light rises and falls with the music. 0 holds steady.' },
+    { id: 'sparkle', label: 'Sparkle amount', min: 0, max: 2, step: 0.05, default: 1, hint: 'How many sparkles the treble and hats add when no notes are heard. 0 sparkles only on notes.' },
+    { id: 'fade', label: 'Sparkle length', min: 0.4, max: 2.5, step: 0.05, default: 1, hint: 'How long each sparkle takes to fade. Higher is longer.' },
+    { id: 'glow', label: 'Background glow', min: 0.3, max: 2, step: 0.05, default: 1, hint: 'How bright the dim wash behind the sparkles is.' },
   ],
   create: (options) => new FlowSystem(options),
 };
