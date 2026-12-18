@@ -67,6 +67,10 @@ export const SONGS = {
     song: tags(['hip hop', 3], ['rap', 2], ['r&b', 1]), artist: tags(['hip hop', 12], ['rap', 10], ['r&b', 6], ['pop rap', 3]),
     kit: 'slowtrap', bpm: 72, vocals: 0.5, energy: 0.5, expect: ['drums'], why: 'hip hop and strong drums outweigh a small R&B tag',
   },
+  'Adam Port: Be The One, soft steady house at 123 BPM, no tags (genre lookup failed)': {
+    song: [], artist: [],
+    kit: 'house', bpm: 123, soft: true, expect: ['club'], why: 'a steady kick at a club pace is house even when the kicks are soft',
+  },
   'Bollywood dance number': {
     song: tags(['bollywood', 3], ['filmi', 2]), artist: tags(['bollywood', 6], ['filmi', 4], ['indian pop', 3]),
     kit: 'pop', bpm: 118, vocals: 0.5, expect: ['legacy', 'drums', 'concert'], why: 'film music goes by sound: an upbeat groove, not Flow or Club',

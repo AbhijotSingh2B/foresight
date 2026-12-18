@@ -135,10 +135,13 @@ export class SoundTracker {
 
     const [t0, t1] = W.clubTempo;
     const tempo = this.p ? 0.5 + 0.5 * clamp((60 / this.p - t0) / (t1 - t0)) : 0.8;
-    const club = pulse ? steady * this.pulseFit(pulse.m) * clamp(kr / 0.4) * conf * (1 - 0.6 * calm) * tempo * (0.3 + 0.7 * strong) : 0;
+    // A very steady kick on the beat at a club pace is house even when the kicks are soft.
+    const lock = pulse ? steady * this.pulseFit(pulse.m) * tempo : 0;
+    const clubStrong = Math.max(strong, W.softClub * lock * lock);
+    const club = pulse ? steady * this.pulseFit(pulse.m) * clamp(kr / 0.4) * conf * (1 - 0.6 * calm) * tempo * (0.3 + 0.7 * clubStrong) : 0;
     const irregular = pulse ? 1 - steady : 0.5;
     const drums = clamp(density / 2) * (0.3 + 0.7 * irregular) * (0.15 + 0.85 * strong) * conf + 0.1 * clamp(this.n.fill / 2);
-    const softGroove = groove * (1 - strong) * clamp(seen / 4);
+    const softGroove = groove * (1 - Math.max(strong, lock * lock)) * clamp(seen / 4);
     let flow = 0.65 * calm + 0.35 * (rhythmSeen ? 1 - clamp(density) : 0.5) + 0.8 * softGroove;
     if (this.vocal.w > 2) flow += 0.15 * (this.vocal.s / this.vocal.w) * calm;
     if (this.energy.w > 2) flow += 0.1 * (1 - this.energy.s / this.energy.w) * calm;
