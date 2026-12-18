@@ -108,7 +108,8 @@ function playConcert() {
 }
 
 // Changed on 18 December 2026 when Concert gained partial flashes (small hits flash one segment, medium hits half the strip) and strobe shapes.
-const CONCERT_FINGERPRINT = '4a4ceff3360b3d897a14986c741fe1a8290be01a5915626e608bb3f69fa2ecd2';
+// Updated on purpose: silence frames now show the ambient looks (modules/show/ambient). With ambient off the old hash 4a4ceff3 still matched, so music is unchanged.
+const CONCERT_FINGERPRINT = '5907a32e43c15ed7bcfc499f6b190bf4b4fe2d618a9339940a00a5c4e6af6875';
 
 // The long run is made once and shared; the determinism test makes one more to compare against it.
 let firstRun;

@@ -1,3 +1,4 @@
+import { AmbientLayer } from '../ambient/index.js';
 import { EFFECT_LIST } from '../effects.js';
 import { flashesPerBeat } from '../ladder.js';
 import { FLASH_LIMITS, FlashLimiter } from '../limiter.js';
@@ -68,6 +69,7 @@ export class BaseSystem {
     this.music = {}; // The latest listening data, or {} when there is none. Every field may be missing.
     this.lastTime = -Infinity;
     this.inbox = [];
+    this.ambient = new AmbientLayer(); // gentle looks for silence; mixed over the system's own picture
     this.holdPad = false;
     this.blackoutPad = false;
     this.pendingBurst = false;
@@ -207,10 +209,38 @@ export class BaseSystem {
     if (isShape(partial.strobeShape)) s.strobeShape = partial.strobeShape;
     if (isSteps(partial.strobeSteps)) s.strobeSteps = partial.strobeSteps;
     const theme = THEMES.find((candidate) => candidate.id === partial.theme) ?? (this.palette.size ? null : THEMES[0]);
-    if (!theme) return;
-    s.theme = theme.id;
-    this.palette.setColors(theme.colors);
-    this.aimColour(this.lastTime, false);
+    if (theme) {
+      const same = theme.id === 'auto' && this.autoOn; // Auto stays on the theme it picked
+      s.theme = theme.id;
+      this.autoOn = theme.id === 'auto';
+      if (!same) {
+        this.themeFade = null;
+        this.palette.setColors(theme.colors);
+        this.aimColour(this.lastTime, false);
+      }
+    }
+    if (partial.autoTheme && s.theme === 'auto') this.fadeTheme(partial.autoTheme);
+  }
+
+  // Cross-fades the palette to a theme picked by Auto over `fade` seconds (steps in stepTheme).
+  fadeTheme({ id, fade }) {
+    const next = THEMES.find((candidate) => candidate.id === id && id !== 'auto');
+    if (!next) return;
+    const to = new Palette();
+    to.setColors(next.colors);
+    const from = { linear: this.palette.linear.slice(), size: this.palette.size };
+    const start = this.lastTime;
+    this.themeFade = start === -Infinity || !(fade > 0) ? null : { from, to, start, fade };
+    if (!this.themeFade) this.palette.setColors(next.colors);
+    this.aimColour(this.lastTime, false, to.linear, to.size);
+  }
+
+  stepTheme(t) {
+    const f = this.themeFade;
+    if (!f) return;
+    const k = clamp01((t - f.start) / f.fade);
+    this.palette.blend(f.from, f.to, k * k * (3 - 2 * k));
+    if (k >= 1) this.themeFade = null;
   }
 
   resize(count) {
@@ -256,6 +286,7 @@ export class BaseSystem {
     c.t = t;
     c.dt = dt;
     this.readMusic(music);
+    this.stepTheme(t);
     this.enterMoment(typeof music?.moment === 'string' ? music.moment : 'groove', t);
 
     this.kick *= Math.exp(-dt / 0.16);
@@ -275,11 +306,18 @@ export class BaseSystem {
     const drawn = this.draw(t, dt, left, flash !== null || waiting ? 0 : run ? 1 : this.strobe.baseGain);
 
     const n3 = this.count * 3;
+    const wet = this.ambient.step(c, this.moment === 'silence');
+    const quiet = wet > 0 && !this.strobe.active && flash === null && !run && !waiting;
+    if (quiet) {
+      const { base: own } = this;
+      const amb = this.ambient.out;
+      for (let i = 0; i < n3; i++) own[i] += (amb[i] - own[i]) * wet;
+    }
     const rgb = new Float32Array(n3);
     const limit = FLASH_LIMITS[strobeMode];
     this.limitOptions.zones = this.zones;
     const strobing = this.strobe.strobing || flash !== null;
-    const effect = this.strobe.active ? 'strobe' : this.effectName(t, left, flash);
+    const effect = this.strobe.active ? 'strobe' : quiet && wet > 0.5 ? this.ambient.look.id : this.effectName(t, left, flash);
     if (this.blackoutPad) {
       this.limiter.limit(rgb, n3, t, limit, this.limitOptions);
       return { rgb, strobe: 0, effect, strobing };
@@ -342,13 +380,13 @@ export class BaseSystem {
     this.aimColour(t, instant);
   }
 
-  aimColour(t, instant) {
+  aimColour(t, instant, linear = this.palette.linear, size = this.palette.size) {
     this.mixColour(t);
     this.mainFrom.set(this.main);
     this.mainFadeAt = instant ? -Infinity : t;
-    const at = (this.part % this.palette.size) * 3;
+    const at = (this.part % size) * 3;
     // Every colour gets the same peak, so dark theme colours don't fall apart on 8-bit LEDs when held low.
-    const colour = this.palette.linear.slice(at, at + 3);
+    const colour = linear.slice(at, at + 3);
     const peak = Math.max(...colour) || 1;
     this.mainTo = colour.map((v) => v / peak);
     this.accent = accentFor(this.mainTo);

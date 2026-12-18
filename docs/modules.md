@@ -82,6 +82,10 @@ Settings and defaults:
 { style: 'concert', theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto' }
 ```
 
+Auto theme: `theme: 'auto'` is the last entry of `show.themes` (id `auto`; its colours are only what shows until it has picked). The server calls `show.autoTheme({ time, key, tags, system, moment })` every frame while the setting is `auto`; it returns null or a change `{ id, fade, reason, part }` (the show already applies it as a palette cross-fade; the server logs `reason`, e.g. `Theme sunset, Auto: R&B, soft`). All rules are tables in `show/auto-theme.js`: `GENRE_RULES` (genre tags to themes, first the song's tags, then `SYSTEM_THEMES` and `MOOD_THEMES`), `PART_THEMES` (per base theme: the theme for a calm part, a build and a drop) and `TIMING`. A song start picks the base theme (2 s fade; late genre tags may still choose it within 30 s). Later the part decides: calm before any drop = cooler, build = warmer, drop = more intense (0.5 s fade, at least 8 s after the last change), verse, chorus and breakdown (calm after a drop) = the base theme. A part must last 8 s and changes are at least 20 s apart. Silence changes nothing. Legacy ignores part changes (it shows the Auto swatch colours).
+
+Ambient looks (`show/ambient/`): in mood `silence` every BaseSystem mixes one of `AMBIENT_LOOKS` (breathe, starfield, aurora, ember, tide; each `{ id, name, render(out, c, state) }`, 3 to 12% light, theme colours, no flashes) over its own picture: fade in about 3 s, a new look every 2 to 4 minutes of silence with an 8 s cross-fade, fade out within 0.3 s when music returns. `frame.effect` is the look's id. `AmbientLayer` (`ambient/index.js`) holds the timing. Legacy keeps its own `glow` silence look and does not use it.
+
 `style`: `concert` (`show/concert`) or `legacy` (`show/legacy`, the show from 16 December 2026, locked by `legacy-lock.test.js`). `show/stage.js` picks one; both share one flash limiter.
 
 `strobePattern`: an id from `STROBE_PATTERNS`; `custom` uses `strobeSteps`, 16 characters for one bar, `x` flash and `.` dark. Concert only.

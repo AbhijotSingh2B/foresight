@@ -10,7 +10,7 @@ Read this file first, then only the module you're changing. `docs/modules.md` ha
 | `main.js` | Starts everything; loads each module, any may be missing |
 | `modules/audio` | Windows sound capture (Python helper `helper.py`, venv `C:/Users/user/.venvs/wled-lightshow`), VB-CABLE Delayed mode |
 | `modules/listen` | Analyser: bands, tempo, moods, kicks/hits/drops, song parts (`sections.js`), notes (`notes.js`). Browser-safe |
-| `modules/show` | Light systems (`systems/<id>/`: concert, legacy, drums, club, flow on `systems/base.js`), shared effects (`effects.js`, `director.js`), strobe, flash limiter (`limiter.js`), themes. Browser-safe |
+| `modules/show` | Light systems (`systems/<id>/`: concert, legacy, drums, club, flow on `systems/base.js`), shared effects (`effects.js`, `director.js`), strobe, flash limiter (`limiter.js`), themes (incl. Auto: rule tables in `auto-theme.js`), ambient looks for silence (`ambient/`, one file each). Browser-safe |
 | `modules/pick` | Auto: picks a system from genre tags and sound |
 | `modules/genre` | MusicBrainz genre lookup (title + artist only, with the owner's OK; switch in Setup) |
 | `modules/songs` | Now playing (Windows media session), song memory (`data/songs.json`) |
@@ -41,7 +41,7 @@ Read this file first, then only the module you're changing. `docs/modules.md` ha
 
 ## How to add things (modular)
 - A light system: a folder `modules/show/systems/<id>/` with ONE file, `config.js`, default-exporting `{ id, name, description, kind, patterns, sliders: [{ id, label, min, max, step, default, hint }], create(options) }`, plus an `index.js` that re-exports it, listed in `systems/index.js`. Two kinds: `dependent` (a class extending `BaseSystem`, using the shared effects, strobe, limiter and themes: concert, club, drums, flow) and `independent` (its own engine: legacy, and Auto in `modules/pick/config.js`). Copy `systems/_template/config.js`. Easiest of all: a dependent config with no `create` and `look: { effects: [effect ids], strobe: { hits } }` is played by `ConfigSystem`. Sliders arrive as `options.sliders` and `setSliders(values)`; read them with `this.slider(id, fallback)` and make the default give identical output.
-- An effect: today in `modules/show/effects.js`. Planned: one file per effect in `modules/show/effects/`, each exporting one entry `{ id, name, fit(music), render(out, ctx) }`, registered in one index. Same plan for strobe shapes.
+- An effect: today in `modules/show/effects.js`. Planned: one file per effect in `modules/show/effects/`, each exporting one entry `{ id, name, fit(music), render(out, ctx) }`, registered in one index. Same plan for strobe shapes. Ambient silence looks already follow it: `modules/show/ambient/<id>.js` exporting `{ id, name, render(out, ctx, state) }`, listed in `ambient/index.js` (dim, 3 to 12%, no flashes). Auto theme rules live only in `modules/show/auto-theme.js`.
 
 ## Where things are written down
 - `docs/roadmap.md`: every future idea. `docs/to-fix.md`: known problems and reference songs. `docs/pick-up-tomorrow.md`: where work stopped.

@@ -23,6 +23,7 @@ const DEFAULT_POWER = { brightness: 255, maxMilliamps: 850, milliampsPerLed: 55 
 const HELD_PADS = ['strobe', 'blackout'];
 const MAX_PENDING_EVENTS = 256;
 const FIRST_STEP_S = FRAME_MS / 1000;
+const THEME_TAGS_EVERY_S = 5;
 
 /** Joins listen, show, leds, the device and song memory into one 40 fps loop. */
 export class ShowLoop extends EventEmitter {
@@ -68,6 +69,7 @@ export class ShowLoop extends EventEmitter {
     const saved = store.data.delay;
     this.delayInfo = { on: saved?.on === true, seconds: validSeconds(saved?.seconds) ? saved.seconds : DELAY_DEFAULT, ready: false, input: '', output: '', problem: '' };
     this.delayKey = 'false|';
+    this.themeTags = { key: null, at: -Infinity, list: [] };
   }
 
   start() {
@@ -583,6 +585,24 @@ export class ShowLoop extends EventEmitter {
     this.emit('system', this.system.state());
   }
 
+  // Theme "Auto": the show's own rules (modules/show/auto-theme.js) pick a theme per song and per part; the reason goes to the log.
+  #applyAutoTheme(heard) {
+    if (this.store.data.show.theme !== 'auto' || typeof this.show.autoTheme !== 'function') return;
+    const song = this.nowPlaying?.current ?? null;
+    const key = song?.title ? song.key : null;
+    const time = heard ? heard.time : this.music.time;
+    const tags = this.themeTags;
+    if (tags.key !== key) Object.assign(tags, { key, at: -Infinity, list: [] });
+    if (key && this.genres && time - tags.at >= THEME_TAGS_EVERY_S) {
+      tags.at = time;
+      const found = this.#guard('genre', () => this.genres.get(song));
+      if (found) tags.list = [...(found.song ?? []), ...(found.artist ?? [])];
+    }
+    const view = heard ? heard.view : this.music;
+    const change = this.show.autoTheme({ time, key, tags: tags.list, system: this.shownSystem ?? null, moment: view.moment });
+    if (change) this.log(change.reason);
+  }
+
   #noteTempo() {
     const a = this.analyser;
     const at = this.#position();
@@ -604,6 +624,7 @@ export class ShowLoop extends EventEmitter {
     this.#guard('songs', () => this.#applySongHints(heard ? heard.time : this.music.time, this.ease.lag));
     this.#guard('songs', () => this.#noteTempo());
     this.#guard('system', () => this.#applySystem(heard));
+    this.#guard('show', () => this.#applyAutoTheme(heard));
     const frame = heard ? this.show.render(heard.time, heard.view) : this.show.render(this.music.time, this.music);
     this.lastFrame = frame;
     this.#guard('leds', () => this.#output(frame, target));

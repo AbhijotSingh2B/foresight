@@ -8,7 +8,11 @@ const THEME_DEFS = [
   ['forest', 'Forest', ['#00ff4c', '#9dff00', '#00b894', '#0b8a3a']],
   ['candy', 'Candy', ['#ff4fa3', '#ffd23f', '#3ee6ff', '#b967ff']],
   ['aurora', 'Aurora', ['#00ff99', '#00c3ff', '#8a2be2', '#ff2bd6']],
+  ['ice', 'Ice', ['#00d0ff', '#5a9bff', '#7fd8ff', '#8a7bff']],
   ['mono', 'Mono', ['#ffffff', '#b8c7ff', '#5f73ff']],
+  // Auto is not a palette of its own: the show picks one of the themes above per song and part (auto-theme.js).
+  // These colours are what shows until it has picked.
+  ['auto', 'Auto', ['#ff00d0', '#00e5ff', '#ffb300', '#00ff99']],
 ];
 
 export const THEMES = THEME_DEFS.map(([id, name, colors]) => ({ id, name, colors }));
@@ -56,6 +60,19 @@ export class Palette {
         this.linear[i * 3 + ch] = srgbToLinear(parseInt(hex.slice(1 + ch * 2, 3 + ch * 2), 16) / 255);
       }
     });
+  }
+
+  // Becomes `from` (k = 0) .. `to` (k = 1), both { linear, size }. The size ends as `to`'s.
+  blend(from, to, k) {
+    if (this.linear.length !== to.size * 3) this.linear = new Float32Array(to.size * 3);
+    this.size = to.size;
+    for (let i = 0; i < to.size; i++) {
+      for (let ch = 0; ch < 3; ch++) {
+        const a = from.linear[(i % from.size) * 3 + ch];
+        const b = to.linear[i * 3 + ch];
+        this.linear[i * 3 + ch] = a + (b - a) * k;
+      }
+    }
   }
 
   sample(x) {
