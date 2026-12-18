@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0b">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Light show">
+<title>Light show</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body data-waiting data-offline>
+<noscript><p class="banner-line error">This page needs JavaScript.</p></noscript>
+<div class="app">
+
+  <section class="preview" aria-label="LED preview">
+    <div class="preview-frame" id="preview-frame">
+      <canvas id="preview" role="img" aria-label="Live picture of the LED strip"></canvas>
+      <ol class="compare-labels" aria-hidden="true"><li>Planned</li><li>On the strip</li><li>Real ESP32, before its brightness setting</li><li class="ledfx-label">LedFx</li></ol>
+      <p class="preview-note" id="preview-note" hidden></p>
+    </div>
+    <div class="view-switch" id="view-switch"></div>
+  </section>
+
+  <section class="status" aria-label="Status" aria-live="off">
+    <div class="banner" id="banner" role="status" aria-live="polite"></div>
+    <div class="now">
+      <div class="song">
+        <p class="song-title skel" id="song-title">Waiting for the show</p>
+        <p class="song-artist" id="song-artist"></p>
+        <p class="song-learning" id="song-learning"></p>
+      </div>
+      <div class="tempo">
+        <div class="tempo-row">
+          <span class="beat-light" id="beat-light" aria-hidden="true"></span>
+          <span class="bpm skel" id="bpm">--</span>
+        </div>
+        <p class="tempo-unit"><span>BPM</span> <span id="bpm-note"></span></p>
+      </div>
+    </div>
+    <p class="moment-line"><span class="moment skel" id="moment">--</span> <span class="effect-name" id="effect-name"></span></p>
+    <div class="build idle" id="build" role="progressbar" aria-label="Build-up" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="build-fill" id="build-fill"></div></div>
+    <dl class="facts">
+      <div><dt>ESP32</dt><dd class="skel" id="esp-status">--</dd></div>
+      <div><dt>Sound</dt><dd class="skel" id="sound-status">--</dd></div>
+      <div><dt>Current</dt><dd><span class="skel" id="current-value">--</span><span class="fact-note" id="current-note" hidden></span></dd></div>
+    </dl>
+  </section>
+
+  <main class="controls" id="controls">
+    <section class="group" aria-labelledby="h-system">
+      <h2 id="h-system">System</h2>
+      <div class="effects" id="systems"></div>
+      <p class="hint" id="system-hint" aria-live="polite"></p>
+      <button class="chip" id="remember" type="button" hidden>Remember for this song</button>
+    </section>
+
+    <section class="group" aria-labelledby="h-looks">
+      <h2 id="h-looks">Presets</h2>
+      <div class="chips" id="looks"></div>
+    </section>
+
+    <section class="group" aria-labelledby="h-theme">
+      <h2 id="h-theme">Theme</h2>
+      <div class="themes" id="themes"></div>
+    </section>
+
+    <section class="group" aria-labelledby="h-effect">
+      <h2 id="h-effect">Effect</h2>
+      <div class="effects" id="effects"></div>
+    </section>
+
+    <section class="group" aria-labelledby="h-levels">
+      <h2 id="h-levels">Levels</h2>
+      <div class="slider">
+        <div class="slider-head"><label for="s-brightness">Brightness</label><output id="o-brightness" for="s-brightness">--</output></div>
+        <input id="s-brightness" type="range" min="0" max="1" step="0.01" value="0">
+      </div>
+      <div class="slider">
+        <div class="slider-head"><label for="s-energy">Energy</label><output id="o-energy" for="s-energy">--</output></div>
+        <input id="s-energy" type="range" min="0" max="1" step="0.01" value="0">
+      </div>
+    </section>
+
+    <section class="group" aria-labelledby="h-strobe">
+      <h2 id="h-strobe">Strobe</h2>
+      <div class="segmented" id="strobe-mode"></div>
+      <p class="warning" id="strobe-warning" hidden>Full strobe flashes up to 10 times a second. Warn guests first.</p>
+      <div class="slider">
+        <div class="slider-head"><label for="s-strobePower">Strobe power</label><output id="o-strobePower" for="s-strobePower">--</output></div>
+        <input id="s-strobePower" type="range" min="0" max="1" step="0.01" value="0">
+      </div>
+      <p class="field-label" id="pattern-label">Strobe pattern</p>
+      <div class="effects" id="strobe-patterns"></div>
+      <div id="steps-box" hidden>
+        <div class="steps" id="steps" role="group" aria-label="My pattern, one bar"></div>
+        <p class="hint">One bar, four steps per beat. Very close flashes are thinned to stay inside the flash limit.</p>
+      </div>
+      <p class="hint" id="pattern-legacy" hidden>The Legacy look keeps its own strobe.</p>
+      <label class="switch"><span class="switch-text">Auto strobe on drops</span><input type="checkbox" role="switch" id="auto-strobe"><span class="switch-track" aria-hidden="true"></span></label>
+    </section>
+
+    <section class="group" aria-labelledby="h-tempo">
+      <h2 id="h-tempo">Tempo</h2>
+      <button type="button" class="button" id="tap-tempo">Tap tempo <kbd>T</kbd></button>
+      <p class="hint">Tap on the beat when the BPM is wrong. It holds for a minute.</p>
+    </section>
+
+    <section class="group" aria-labelledby="h-strip">
+      <h2 id="h-strip">Strip</h2>
+      <p class="field-label" id="led-type-label">Simulated LED type</p>
+      <div class="segmented grid2" id="led-type"></div>
+      <div class="slider">
+        <div class="slider-head"><label for="power-limit">Power limit</label><output id="o-power-limit" for="power-limit">--</output></div>
+        <input id="power-limit" type="range" min="200" max="850" step="50" value="850" aria-describedby="power-hint">
+        <p class="hint" id="power-hint"></p>
+      </div>
+      <label class="switch"><span class="switch-text">Send to ESP32</span><input type="checkbox" role="switch" id="output-switch"><span class="switch-track" aria-hidden="true"></span></label>
+      <label class="switch"><span class="switch-text">Look up genres online</span><input type="checkbox" role="switch" id="genre-switch"><span class="switch-track" aria-hidden="true"></span></label>
+    </section>
+
+    <section class="group" aria-labelledby="h-log">
+      <h2 id="h-log">Event log</h2>
+      <textarea class="log-text" id="log-text" readonly spellcheck="false" aria-labelledby="h-log" wrap="off"></textarea>
+      <button type="button" class="button" id="log-copy" aria-live="polite">Copy log</button>
+    </section>
+
+    <section class="group" id="pc-only" aria-labelledby="h-pc" hidden>
+      <h2 id="h-pc">This PC</h2>
+      <button type="button" class="button" id="demo-button" aria-pressed="false">Play demo track</button>
+      <p class="hint" id="demo-note" role="status"></p>
+      <label class="switch"><span class="switch-text">Phone access</span><input type="checkbox" role="switch" id="phone-switch"><span class="switch-track" aria-hidden="true"></span></label>
+      <div class="phone-info" id="phone-info" hidden>
+        <p class="hint">On the same Wi-Fi, open</p>
+        <p class="big-url" id="phone-url"></p>
+        <p class="hint">PIN</p>
+        <p class="big-pin" id="phone-pin"></p>
+      </div>
+    </section>
+  </main>
+
+  <section class="pads" aria-label="Live pads">
+    <button type="button" class="button not-drop" id="not-drop" hidden>That wasn't a drop</button>
+    <div class="pad-row">
+      <button type="button" class="pad" id="pad-strobe" data-pad="strobe" aria-pressed="false"><span class="pad-name">Strobe</span><span class="pad-hint">Hold <kbd>Space</kbd></span></button>
+      <button type="button" class="pad" id="pad-blackout" data-pad="blackout" aria-pressed="false"><span class="pad-name">Blackout</span><span class="pad-hint">Hold <kbd>B</kbd></span></button>
+      <button type="button" class="pad" id="pad-burst" data-pad="burst"><span class="pad-name">Burst</span><span class="pad-hint">Tap <kbd>C</kbd></span></button>
+      <button type="button" class="pad" id="pad-drop" data-pad="drop"><span class="pad-name">Drop now</span><span class="pad-hint">Tap <kbd>D</kbd></span></button>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

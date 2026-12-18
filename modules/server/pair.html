@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b12">
+<title>Light show</title>
+<style nonce="{{nonce}}">
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0b12; color: #f2f2f7; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  body { display: flex; align-items: center; justify-content: center; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  main { width: min(22rem, 100%); padding: 1.5rem; text-align: center; }
+  .glow { width: 4rem; height: 4rem; margin: 0 auto 1.5rem; border-radius: 50%; background: conic-gradient(from 0deg, #ff2d95, #7c4dff, #19d3ff, #ff2d95); filter: blur(0.4rem); opacity: 0.9; }
+  h1 { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 650; letter-spacing: -0.01em; }
+  p { margin: 0 0 1.5rem; color: #9a9aa8; font-size: 1rem; line-height: 1.4; }
+  input { width: 100%; padding: 0.9rem 1rem; border: 1px solid #2a2a3a; border-radius: 0.9rem; background: #151522; color: inherit; font: inherit; font-size: 2rem; letter-spacing: 0.6rem; text-align: center; outline: none; }
+  input:focus { border-color: #7c4dff; box-shadow: 0 0 0 0.2rem rgba(124, 77, 255, 0.3); }
+  button { width: 100%; margin-top: 1rem; padding: 0.95rem; border: 0; border-radius: 0.9rem; background: #7c4dff; color: #fff; font: inherit; font-size: 1.05rem; font-weight: 600; }
+  button:disabled { opacity: 0.5; }
+  #message { min-height: 1.5rem; margin-top: 1rem; color: #ff6b81; font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<main>
+  <div class="glow" aria-hidden="true"></div>
+  <h1>Enter the PIN</h1>
+  <p>It is shown on the light show page on your PC.</p>
+  <form id="form" autocomplete="off">
+    <input id="pin" name="pin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="6-digit PIN" autofocus>
+    <button id="go" type="submit" disabled>Connect</button>
+  </form>
+  <div id="message" role="status" aria-live="polite"></div>
+</main>
+<script nonce="{{nonce}}">
+  const pin = document.getElementById('pin');
+  const go = document.getElementById('go');
+  const message = document.getElementById('message');
+  const form = document.getElementById('form');
+  let busy = false;
+
+  async function submit() {
+    if (busy || pin.value.length !== 6) return;
+    busy = true;
+    go.disabled = true;
+    message.textContent = '';
+    try {
+      const res = await fetch('/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin.value }) });
+      if (res.ok) return location.reload();
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 429) message.textContent = body.locked ? 'Too many tries. Turn phone access off and on again on the PC.' : 'Too many tries. Wait a minute and try again.';
+      else if (res.status === 403) message.textContent = 'Phone access is off. Turn it on in the PC page.';
+      else message.textContent = 'That PIN is not right.';
+      pin.value = '';
+    } catch {
+      message.textContent = 'Could not reach the PC. Check you are on the same Wi-Fi.';
+    }
+    busy = false;
+    go.disabled = true;
+    pin.focus();
+  }
+
+  pin.addEventListener('input', () => {
+    pin.value = pin.value.replace(/\D/g, '').slice(0, 6);
+    go.disabled = pin.value.length !== 6;
+    if (pin.value.length === 6) submit();
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    submit();
+  });
+</script>
+</body>
+</html>

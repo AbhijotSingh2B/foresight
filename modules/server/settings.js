@@ -1,0 +1,70 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { sanitiseSettings } from './messages.js';
+import { POWER_LIMIT_RANGE } from './power.js';
+
+export const SHOW_DEFAULTS = {
+  theme: 'neon',
+  brightness: 0.8,
+  energy: 0.6,
+  strobeMode: 'full',
+  strobePower: 1,
+  autoStrobe: true,
+  effect: 'auto',
+  strobePattern: 'auto',
+  strobeSteps: 'x...x...x...x...',
+};
+
+export const MAX_LEDS = 1500;
+const DEFAULT_PORT = 4100;
+
+const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+
+export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
+  let saved = {};
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    if (parsed && typeof parsed === 'object') saved = parsed;
+  } catch {
+    // first run or unreadable file: start from defaults
+  }
+  const { sensitivity = 0.5, ...showSaved } = sanitiseSettings({ ...saved.show, sensitivity: saved.sensitivity });
+  const device = saved.device ?? {};
+  const data = {
+    port: isInt(saved.port, 1024, 65535) ? saved.port : DEFAULT_PORT,
+    device: {
+      host: typeof device.host === 'string' && /^[\w.:-]{0,253}$/.test(device.host) ? device.host : '',
+      mac: typeof device.mac === 'string' && /^[0-9a-f:-]{0,17}$/i.test(device.mac) ? device.mac : '',
+    },
+    show: { ...SHOW_DEFAULTS, ...showSaved },
+    sensitivity,
+    count: isInt(saved.count, 1, MAX_LEDS) ? saved.count : 30,
+    typeId: typeof saved.typeId === 'string' ? saved.typeId : 'ws2812b',
+    output: saved.output === true,
+    genreLookup: saved.genreLookup !== false,
+    powerLimit: isInt(saved.powerLimit, POWER_LIMIT_RANGE.min, POWER_LIMIT_RANGE.max) ? saved.powerLimit : 0,
+  };
+
+  let timer = null;
+  const write = () => {
+    clearTimeout(timer);
+    timer = null;
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      const temp = `${file}.tmp`;
+      writeFileSync(temp, JSON.stringify(data, null, 2));
+      renameSync(temp, file);
+    } catch (err) {
+      log(`Could not save settings: ${err.message}`);
+    }
+  };
+  return {
+    data,
+    save() {
+      timer ??= setTimeout(write, delayMs);
+    },
+    flush() {
+      if (timer) write();
+    },
+  };
+}

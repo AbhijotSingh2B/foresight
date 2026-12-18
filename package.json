@@ -1,0 +1,16 @@
+{
+  "name": "wled-light-show",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node main.js",
+    "test": "node --test \"modules/*/tests/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "ws": "^8.23.3"
+  }
+}

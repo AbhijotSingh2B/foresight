@@ -1,0 +1,426 @@
+import { EFFECT_LIST } from '../effects.js';
+import { flashesPerBeat } from '../ladder.js';
+import { FLASH_LIMITS, FlashLimiter } from '../limiter.js';
+import { STROBE_PATTERNS, fastestFlash, isSteps, patternLit, playableSteps } from '../patterns.js';
+import { Strobe } from '../strobe.js';
+import { DEFAULT_SETTINGS, Palette, THEMES } from '../themes.js';
+import { clamp, clamp01, finiteOr, lerp, smoothstep } from '../util.js';
+
+const FIRST_DT = 1 / 40;
+const MAX_DT = 0.25;
+const INBOX_LIMIT = 64;
+const LANDING_GAP = 6;
+const PART_GAP = 8;
+const PART_FADE = 0.8;
+const FIRST_PLAY_STROBE_GAP = 60;
+const FIRST_PLAY_STROBE_STRENGTH = 0.9;
+const DARK_BEFORE_DROP = 0.08;
+const DUE_GRACE = 0.1;
+const FLASH_ON = 0.05;
+const LATE_BEAT = 0.09;
+const MIN_CONTRAST = 0.6;
+
+const linear = (hex) => {
+  const palette = new Palette();
+  palette.setColors([hex]);
+  return palette.linear;
+};
+const FLAME = linear('#ff5a00');
+const GOLD = linear('#ffc46b');
+
+// Flames are orange, unless the main colour is already close to orange.
+function accentFor(main) {
+  const peak = Math.max(main[0], main[1], main[2]) || 1;
+  const distance = Math.hypot(...FLAME.map((v, c) => v - main[c] / peak));
+  return distance >= MIN_CONTRAST ? FLAME : GOLD;
+}
+
+// The settings every system shares. `system` is chosen by Show, not by a system.
+const { system: _system, ...SHARED_SETTINGS } = DEFAULT_SETTINGS;
+
+/**
+ * What every light system shares: settings, beat, the main colour per song part, pads, drops, the
+ * automatic strobe and the pattern strobe, mixing and the flash limiter. A system extends this class
+ * and only draws, through the hooks below. All hooks are optional and called from render() in this order:
+ * onEvent / onDrop / onStrobe / onSmallDrop, pads (onBurst, onHold), onRunUp, step, flashes, draw, effectName.
+ *
+ * Subclasses: keep state in setup(), not in a constructor or class fields (the base constructor calls
+ * setup() before settings and size are known, and a subclass constructor would run after it). Do not use
+ * #private names for anything a sibling system may want to build on.
+ */
+export class BaseSystem {
+  constructor({ count = 30, settings, limiter = new FlashLimiter() } = {}) {
+    this.settings = { ...SHARED_SETTINGS };
+    this.limiter = limiter;
+    this.limitOptions = { zones: false };
+    this.palette = new Palette();
+    this.strobe = new Strobe();
+    // Everything a system needs to know about this frame. Filled by render() before any hook runs.
+    this.ctx = {
+      t: 0, dt: FIRST_DT, n: 0, pos: null, dist: null, energy: 0, beat: 0, beatPhase: 0, period: 0.5,
+      levels: { bass: 0, low: 0, mid: 0, high: 0, air: 0 }, build: 0, pal: this.palette,
+    };
+    this.music = {}; // The latest listening data, or {} when there is none. Every field may be missing.
+    this.lastTime = -Infinity;
+    this.inbox = [];
+    this.holdPad = false;
+    this.blackoutPad = false;
+    this.pendingBurst = false;
+    this.pendingPadDrop = false;
+
+    this.part = 0; // Counts song parts. A part starts at a drop or when the song turns calm.
+    this.partAt = -Infinity;
+    this.moment = null; // 'silence' | 'calm' | 'groove' | 'build' | 'drop'
+    this.main = new Float32Array(3); // The part's colour, linear RGB with its peak at 1.
+    this.mainFrom = new Float32Array(3);
+    this.mainFadeAt = -Infinity;
+    this.mainTo = null;
+    this.accent = FLAME; // Linear RGB that stands out from `main`.
+
+    this.kick = 0; // 0..1, jumps on a kick event and decays with a 0.16 s time constant.
+    this.lastLanding = -Infinity; // When the last drop landed.
+    this.lastStrobe = -Infinity;
+    this.strobeNowUntil = -Infinity; // The strip is white until this time: an instant first flash.
+    this.locked = false; // The tempo is trusted, so the beat grid can be aligned to.
+    this.strobeBeat = 0; // The beat the pattern strobe counts from.
+    this.snapStrobe = false;
+
+    this.due = null;
+    this.dueAt = NaN;
+    this.dueBiggest = undefined;
+    // The run-up to a known drop: { run, biggest, period, flashes }. `flashes` is the system's own and
+    // optional: set it in onRunUp() to say the system is flashing into the drop.
+    this.lead = null;
+
+    this.setup();
+    this.update(settings || {});
+    this.resize(count);
+  }
+
+  // ---- Hooks. A system overrides the ones it needs. `t` is seconds; `left` is seconds to a known drop, or null.
+
+  setup() {} // Once, before settings are applied. Create the system's own state here.
+
+  onResize(n) {} // The strip now has n LEDs. this.base is already the new size.
+
+  onEvent(e, t) {} // Every event except 'drop', unknown types included. 'kick' has already set this.kick.
+
+  onDrop(t, { ledIn }) {} // A drop without an automatic strobe. ledIn: a run-up with flashes just led into it.
+
+  onStrobe(t) {} // The automatic strobe began on a drop. The base plays the strobe itself.
+
+  onSmallDrop(t) {} // A drop within 6 s of the last one. Nothing landed: a small accent fits.
+
+  onBurst(t) {} // The Burst pad was pressed.
+
+  onHold(t) {} // Each frame the Strobe pad is held. The base strobes; stop competing effects here.
+
+  onRunUp(lead, t) {} // Once, when the run-up to a known drop begins (about 2 to 5 s before it).
+
+  step(t, dt, left) {} // Every frame, after events and pads and before drawing. Advance your own timers.
+
+  // Your own white flashes, 0..1. A number darkens the base to nothing and counts as strobing;
+  // null means no flash this frame. Flashes still pass the flash limiter.
+  flashes(t, left) {
+    return null;
+  }
+
+  // Fill this.base (linear RGB, three floats per LED) times `gain`. `gain` is 0 while a strobe or flash
+  // owns the strip and 1 otherwise. Return extra white for the whole strip, 0..1.
+  draw(t, dt, left, gain) {
+    return 0;
+  }
+
+  // The name shown for this moment. The base says 'strobe' itself while a strobe runs.
+  effectName(t, left, flash) {
+    return 'hold';
+  }
+
+  // Whether this system may start flashes of its own on drops. Flow returns false.
+  get mayStrobe() {
+    return this.settings.autoStrobe && this.settings.strobeMode !== 'off';
+  }
+
+  // Whether the quarter limits apply. Concert returns false, to stay exactly as it was.
+  get zones() {
+    return true;
+  }
+
+  // ---- Public API
+
+  update(partial) {
+    const s = this.settings;
+    if (!partial) return;
+    for (const key of ['brightness', 'energy', 'strobePower']) {
+      if (Number.isFinite(partial[key])) s[key] = clamp01(partial[key]);
+    }
+    if (typeof partial.autoStrobe === 'boolean') s.autoStrobe = partial.autoStrobe;
+    if (partial.strobeMode in FLASH_LIMITS) s.strobeMode = partial.strobeMode;
+    if (partial.effect === 'auto' || EFFECT_LIST.some(({ id }) => id === partial.effect)) s.effect = partial.effect;
+    if (STROBE_PATTERNS.some(({ id }) => id === partial.strobePattern)) s.strobePattern = partial.strobePattern;
+    if (isSteps(partial.strobeSteps)) s.strobeSteps = partial.strobeSteps;
+    const theme = THEMES.find((candidate) => candidate.id === partial.theme) ?? (this.palette.size ? null : THEMES[0]);
+    if (!theme) return;
+    s.theme = theme.id;
+    this.palette.setColors(theme.colors);
+    this.aimColour(this.lastTime, false);
+  }
+
+  resize(count) {
+    const n = Math.max(1, Math.floor(finiteOr(count, 1)));
+    this.count = n;
+    this.ctx.n = n;
+    this.ctx.pos = Float32Array.from({ length: n }, (_, i) => (n > 1 ? i / (n - 1) : 0.5));
+    this.ctx.dist = this.ctx.pos.map((p) => Math.abs(p - 0.5) * 2);
+    this.base = new Float32Array(n * 3);
+    this.onResize(n);
+  }
+
+  event(e) {
+    if (!e || typeof e.type !== 'string') return;
+    if (this.inbox.length >= INBOX_LIMIT) this.inbox.shift();
+    this.inbox.push(e);
+  }
+
+  pad(name, on) {
+    const pressed = on !== false;
+    if (name === 'strobe') this.holdPad = pressed;
+    else if (name === 'blackout') this.blackoutPad = pressed;
+    else if (name === 'burst' && pressed) this.pendingBurst = true;
+    else if (name === 'drop' && pressed) this.pendingPadDrop = true;
+  }
+
+  // `biggest` is true or false once the whole song is known, and undefined before that.
+  dropDueIn(seconds, { biggest } = {}) {
+    this.due = { seconds: Number.isFinite(seconds) ? seconds : null, biggest };
+  }
+
+  render(time, music) {
+    const first = this.lastTime === -Infinity;
+    const t = Number.isFinite(time) ? Math.max(time, this.lastTime) : first ? 0 : this.lastTime;
+    const dt = first ? FIRST_DT : Math.min(MAX_DT, t - this.lastTime);
+    this.lastTime = t;
+    const c = this.ctx;
+    c.t = t;
+    c.dt = dt;
+    this.readMusic(music);
+    this.enterMoment(typeof music?.moment === 'string' ? music.moment : 'groove', t);
+
+    this.kick *= Math.exp(-dt / 0.16);
+    for (const e of this.inbox) this.handleEvent(e, t);
+    this.inbox.length = 0;
+    this.handlePads(t);
+    const left = this.watchDrop(t);
+    this.step(t, dt, left);
+    this.strobe.step(t, this.settings.strobeMode, c.period);
+
+    const strobeWhite = this.strobeWhite(t);
+    const flash = this.flashes(t, left);
+    const { brightness, strobePower, strobeMode } = this.settings;
+    const waiting = left !== null && left <= DARK_BEFORE_DROP;
+    this.mixColour(t);
+    const drawn = this.draw(t, dt, left, flash !== null || waiting ? 0 : this.strobe.baseGain);
+
+    const n3 = this.count * 3;
+    const rgb = new Float32Array(n3);
+    const limit = FLASH_LIMITS[strobeMode];
+    this.limitOptions.zones = this.zones;
+    const strobing = this.strobe.strobing || flash !== null;
+    const effect = this.strobe.active ? 'strobe' : this.effectName(t, left, flash);
+    if (this.blackoutPad) {
+      this.limiter.limit(rgb, n3, t, limit, this.limitOptions);
+      return { rgb, strobe: 0, effect, strobing };
+    }
+    const white = clamp01(Math.max(strobeWhite, t < this.strobeNowUntil ? 1 : 0, flash ?? 0, drawn) * brightness * strobePower);
+    const { base } = this;
+    for (let i = 0; i < n3; i++) rgb[i] = base[i] * brightness * (1 - white) + white;
+    const scale = this.limiter.limit(rgb, n3, t, limit, this.limitOptions);
+    return { rgb, strobe: white * scale, effect, strobing };
+  }
+
+  readMusic(music) {
+    const c = this.ctx;
+    this.music = music && typeof music === 'object' ? music : {};
+    c.energy = this.settings.energy;
+    for (const key of Object.keys(c.levels)) c.levels[key] = clamp01(finiteOr(music?.levels?.[key], 0));
+    c.build = clamp01(finiteOr(music?.build, 0));
+    const tempo = music?.tempo;
+    const bpm = finiteOr(tempo?.bpm, 0);
+    const period = finiteOr(tempo?.period, 0);
+    c.period = clamp(period > 0 ? period : bpm > 0 ? 60 / bpm : 0.5, 0.25, 1.5);
+    const beat = typeof tempo?.beatAt === 'function' ? tempo.beatAt(c.t) : NaN;
+    c.beat = Number.isFinite(beat) ? beat : c.t / c.period;
+    c.beatPhase = c.beat - Math.floor(c.beat);
+    this.locked = Boolean(tempo?.locked) && Number.isFinite(beat);
+  }
+
+  // ---- Colour: one per song part. A part starts at a drop or when the song turns calm.
+
+  enterMoment(moment, t) {
+    if (moment === this.moment) return;
+    const turnedCalm = moment === 'calm' && this.moment !== null && this.moment !== 'silence';
+    this.moment = moment;
+    if (turnedCalm) this.nextPart(t, false);
+  }
+
+  // Moves to the next theme colour, unless a part began less than 8 s ago. `instant` skips the fade.
+  nextPart(t, instant) {
+    if (t - this.partAt < PART_GAP) return;
+    this.partAt = t;
+    this.part++;
+    this.aimColour(t, instant);
+  }
+
+  aimColour(t, instant) {
+    this.mixColour(t);
+    this.mainFrom.set(this.main);
+    this.mainFadeAt = instant ? -Infinity : t;
+    const at = (this.part % this.palette.size) * 3;
+    // Every colour gets the same peak, so dark theme colours don't fall apart on 8-bit LEDs when held low.
+    const colour = this.palette.linear.slice(at, at + 3);
+    const peak = Math.max(...colour) || 1;
+    this.mainTo = colour.map((v) => v / peak);
+    this.accent = accentFor(this.mainTo);
+  }
+
+  mixColour(t) {
+    if (!this.mainTo) return;
+    const k = smoothstep(0, PART_FADE, t - this.mainFadeAt);
+    const mix = this.mainFadeAt === -Infinity ? 1 : k;
+    for (let c = 0; c < 3; c++) this.main[c] = lerp(this.mainFrom[c], this.mainTo[c], mix);
+  }
+
+  // ---- Events, drops and pads
+
+  handleEvent(e, t) {
+    if (e.type === 'drop') {
+      this.drop(t, clamp01(finiteOr(e.strength, 0.5)), 'biggest' in e ? e.biggest : this.lead?.biggest);
+      return;
+    }
+    if (e.type === 'kick') this.kick = Math.max(this.kick, 0.5 + 0.5 * clamp01(finiteOr(e.strength, 0.5)));
+    this.onEvent(e, t);
+  }
+
+  drop(t, strength, biggest) {
+    if (this.strobe.active) return;
+    if (t - this.lastLanding < LANDING_GAP) {
+      this.onSmallDrop(t);
+      return;
+    }
+    const strobeNow = biggest ?? (strength >= FIRST_PLAY_STROBE_STRENGTH && t - this.lastStrobe >= FIRST_PLAY_STROBE_GAP);
+    this.land(t, strobeNow && this.mayStrobe);
+  }
+
+  land(t, withStrobe) {
+    const ledIn = Boolean(this.lead?.flashes);
+    const known = !Number.isNaN(this.dueAt);
+    this.lead = null;
+    this.dueAt = NaN;
+    this.lastLanding = t;
+    this.nextPart(t, true);
+    if (withStrobe) {
+      const { strobeMode: mode, energy } = this.settings;
+      const { period } = this.ctx;
+      this.strobe.begin(t, { period, mode, energy, hold: false });
+      this.strobe.end = t + period * (4 * period <= 2 ? 4 : 2);
+      this.alignStrobe(t, known);
+      this.lastStrobe = t;
+      this.onStrobe(t);
+      return;
+    }
+    this.onDrop(t, { ledIn });
+  }
+
+  handlePads(t) {
+    if (this.pendingPadDrop) {
+      this.pendingPadDrop = false;
+      if (!this.strobe.active) this.land(t, false);
+    }
+    if (this.holdPad) {
+      const { strobeMode: mode, energy } = this.settings;
+      if (!this.strobe.holding) {
+        this.strobe.hold(t, { period: this.ctx.period, mode, energy, hold: true });
+        this.alignStrobe(t, false);
+      }
+      this.lead = null;
+      this.onHold(t);
+    } else if (this.strobe.holding) {
+      this.strobe.release(t);
+    }
+    if (this.pendingBurst) {
+      this.pendingBurst = false;
+      this.onBurst(t);
+    }
+  }
+
+  // ---- The beat grid and the strobe
+
+  // Seconds since the last point on a grid of `perBeat`, or 0 while the tempo is unsure.
+  sinceBeat(perBeat) {
+    if (!this.locked) return 0;
+    const steps = this.ctx.beat * perBeat;
+    const since = ((steps - Math.floor(steps)) / perBeat) * this.ctx.period;
+    return perBeat === 1 && since > LATE_BEAT ? 0 : since;
+  }
+
+  // Puts the strobe's flashes on the beat grid. A remembered drop is itself the beat.
+  alignStrobe(t, dropIsBeat) {
+    const { strobe } = this;
+    this.strobeBeat = this.ctx.beat;
+    if (strobe.mode === 'off') return;
+    if (this.settings.strobePattern === 'fast') {
+      strobe.flashPeriod = fastestFlash(strobe.mode);
+      strobe.anchor = t;
+      return;
+    }
+    if (this.patternSteps()) {
+      // Until the tempo is sure the pattern counts from the press; strobeWhite() snaps it to the beat later.
+      this.snapStrobe = !dropIsBeat;
+      return;
+    }
+    const perBeat = flashesPerBeat(this.ctx.period, strobe.mode);
+    strobe.flashPeriod = this.ctx.period / perBeat;
+    const late = dropIsBeat ? 0 : this.sinceBeat(perBeat);
+    strobe.anchor = t - late;
+    if (late > 0 && late < LATE_BEAT) this.strobeNowUntil = t + FLASH_ON;
+  }
+
+  patternSteps() {
+    const { strobePattern, strobeSteps } = this.settings;
+    return strobePattern === 'custom' ? strobeSteps : STROBE_PATTERNS.find(({ id }) => id === strobePattern)?.steps;
+  }
+
+  strobeWhite(t) {
+    const steps = this.patternSteps();
+    if (!steps || !this.strobe.strobing || this.strobe.mode === 'off') return this.strobe.white;
+    const { beat, period } = this.ctx;
+    if (this.snapStrobe && this.locked) {
+      this.snapStrobe = false;
+      this.strobeBeat = Math.round(this.strobeBeat);
+    }
+    return patternLit(playableSteps(steps, period, this.strobe.mode), beat - this.strobeBeat, period) ? 1 : 0;
+  }
+
+  // ---- The run-up to a drop we know is coming. Returns the seconds left, or null.
+
+  watchDrop(t) {
+    const request = this.due;
+    this.due = null;
+    if (request) {
+      this.dueAt = request.seconds === null ? NaN : t + request.seconds;
+      this.dueBiggest = request.biggest;
+    }
+    const left = this.dueAt - t;
+    const run = clamp(8 * this.ctx.period, 2, 5);
+    if (!(left <= run && left > -DUE_GRACE) || this.strobe.active || this.dueAt - this.lastLanding < LANDING_GAP) {
+      this.lead = null;
+      return null;
+    }
+    if (!this.lead) {
+      this.lead = { run, biggest: this.dueBiggest, period: this.ctx.period, flashes: null };
+      this.onRunUp(this.lead, t);
+    }
+    if (this.lead.flashes && !this.mayStrobe) this.lead.flashes = null;
+    return left;
+  }
+}

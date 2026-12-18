@@ -1,0 +1,56 @@
+# Future updates
+
+Everything we've talked about adding, in one place. Details for some items are in `to-fix.md`, `concert-look-plan.md` and `light-systems-design.md`. Last updated 19 Dec 2026.
+
+## Being built now
+- **Club and Flow light systems.** Hidden on the page until they pass their tests and look right.
+- **Live recognition, improved.** Recognises more, and marks new song parts so Auto can switch at the right moment.
+- **New page.** The "Mix" design: Quiet's look and System list, Console's large controls, a modern accent and colour keys. Canvas: https://claude.ai/artifact/E875Vqj7Kb6pwdpxJAt9GE
+
+## Listening and recognition
+- **Non-music videos.** Tell talking, films and games apart from music, and switch to a calm Ambient system with no strobes.
+- **Song parts.** Name the parts (intro, verse, build, chorus, breakdown, outro), find repeats after a full play, and predict the next part on later plays. Each part could have its own look, editable.
+- **Better first-play drops.** Catch drops on a song's first play, especially songs with a deep bass hit just before the drop.
+- **BPM double lock.** Stop BPM from locking at double on a first play.
+- **Song recognition services.** A Shazam-like service running in the background to name songs and pull info, with Punjabi songs in mind.
+- **Song info before it plays** (needs the owner's OK; sends title and artist, with its own switch):
+  - Deezer's free API for the song's BPM, so tempo is right from the first second.
+  - YouTube chapters and the "Most replayed" graph for where parts and big moments are. Windows gives the title but not the video link, so it needs a search.
+- **Learn while playing.** Save each part of a song as it's heard, so a half-played song is half known next time, not only after a full play is studied.
+- **Genres from Last.fm.** A second genre source, if MusicBrainz is too often missing. Needs a key.
+
+## Light systems and looks
+- **Chill modes, picked by hand, no music needed:** Candle, Sunset fade, Ocean drift, Reading light, Night light and Focus.
+- **Auto theme.** Pick the colours for each song by itself.
+- **Palette per song.** Colours from the album art or the sound, saved with the song, fading between songs.
+- **Match the screen.** Light that follows the colours on screen. Needs a screen capture helper on the PC.
+- **Rest of the concert look:** split strobe, colour strobe, blackout hit and sweep, plus drum zones and embers.
+- **Ideas from other light apps:**
+  - First flash of each beat is brightest.
+  - Random slices of the strip flash.
+  - A moving marker on the 16 steps.
+  - The real flashes per second shown.
+- **Drums:** kicks could last a little longer next to snares (agent's note, not yet seen on real music).
+
+## Modes
+- **Delayed mode.** Recognise the song, prepare it fully, and play it back with a short delay, so the lights know what's coming.
+- **PC audio mode.** For when the music itself is played through the PC by our own scripts, so the show knows the song exactly.
+- **Phone-only mode.** The phone's mic and Safari run the show by themselves and send to the ESP32, no PC needed.
+- **Playlist import from YouTube or Spotify,** with a browser built in, so songs are learned before they're played. Check each service's terms first.
+
+## Phone and page
+- **iPhone Safari:** fully tested as a remote, then phone-only mode (above).
+- **Preact** for the page later, if the plain JS page gets hard to grow.
+- **Page polish:** pads show clearly when you're overriding the automatic show.
+
+## Hardware
+- **DMX** lights alongside the strip.
+- **Real LEDs:** WS2812B and SK6812 (both supported in the show; to test once a strip is attached).
+- **WLED brightness at full** (now 128), with the page's Brightness doing the dimming. Asked, not answered yet.
+
+## Checks still to do
+- Switching to headphones while music plays.
+- Spotify on this PC.
+- A full replay of Vibe, to confirm remembered drops play on time.
+- Auto's choices on real songs.
+- The page's own demo track is still being remembered as a song (to fix).

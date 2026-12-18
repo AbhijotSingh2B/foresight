@@ -1,0 +1,80 @@
+import { formatAmps } from './format.js';
+
+const MOMENT_WORDS = {
+  silence: 'Silence',
+  calm: 'Calm',
+  groove: 'Groove',
+  build: 'Building up',
+  drop: 'Drop',
+};
+
+export const momentText = (state) => MOMENT_WORDS[state.moment] ?? '--';
+
+export function bpmText(state) {
+  const bpm = Number(state.bpm);
+  if (!bpm) return { value: '--', note: 'Listening' };
+  return { value: String(Math.round(bpm)), note: state.locked ? 'Locked' : 'Estimating' };
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export function songText(state) {
+  const song = state.song;
+  if (!song) return { title: 'No song information', artist: '', learning: state.refining ? 'Studying the last song' : '' };
+  const drops = Array.isArray(song.drops) ? song.drops.length : Number(song.drops) || 0;
+  let learning;
+  if (state.refining) learning = 'Studying the last song';
+  else if (song.clip) learning = 'Too short to learn';
+  else if (song.mapped) learning = drops ? `Song learned, ${plural(drops, 'drop')}` : 'Song learned';
+  else if (song.known) learning = drops ? `Remembers ${plural(drops, 'drop')}` : 'Remembers this song';
+  else learning = 'New song, learning it now';
+  const artist = [song.artist, song.playing === false ? 'paused' : ''].filter(Boolean).join(' · ');
+  return { title: song.title || 'Unknown title', artist, learning };
+}
+
+export function espText(wled) {
+  if (!wled) return '--';
+  if (!wled.connected) return 'Not found';
+  const parts = ['Connected', wled.output ? 'sending' : 'not sending'];
+  if (wled.count) parts.push(`${wled.count} LEDs`);
+  if (wled.fps) parts.push(`${Math.round(wled.fps)} fps`);
+  return parts.join(' · ');
+}
+
+export function soundText(audio) {
+  if (!audio) return '--';
+  if (audio.ok) return audio.device ? `Hearing ${audio.device}` : 'Hearing the PC';
+  return audio.message || 'No PC sound';
+}
+
+export function currentText(sim) {
+  if (!sim) return { value: '--', note: '' };
+  const limited = Number(sim.limited) || 0;
+  const note = limited > 0.02 ? `Power limit: dimmed ${Math.round(limited * 100)}%` : '';
+  return { value: formatAmps(sim.milliamps), note };
+}
+
+export function problems(connection, state) {
+  if (connection === 'connecting') return [{ id: 'server', level: 'info', text: 'Connecting to the server.' }];
+  if (connection === 'lost') return [{ id: 'server', level: 'error', text: 'Lost connection to the server. Reconnecting.' }];
+  const list = [];
+  if (state?.audio && !state.audio.ok) {
+    list.push({ id: 'audio', level: 'warn', text: `No PC sound. ${state.audio.message || 'Check the output device.'}` });
+  }
+  if (state?.wled && !state.wled.connected) {
+    list.push({ id: 'esp', level: 'warn', text: 'ESP32 not found, still looking. The simulated strip keeps working.' });
+  }
+  return list;
+}
+
+// Beat flash level 0..1, advanced from the last state message because state arrives only 10 times a second.
+export function beatPulse(state, receivedAt, now) {
+  if (!state) return { level: 0, accent: false };
+  if (typeof state.beat !== 'number') return { level: state.beat ? 1 : 0, accent: false };
+  const bpm = Number(state.bpm);
+  if (!bpm) return { level: 0, accent: false };
+  const elapsed = Math.min(0.5, Math.max(0, (now - receivedAt) / 1000));
+  const beat = state.beat + (elapsed * bpm) / 60;
+  const fraction = beat - Math.floor(beat);
+  return { level: (1 - fraction) ** 4, accent: Math.floor(beat) % 4 === 0 };
+}

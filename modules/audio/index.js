@@ -1,0 +1,158 @@
+import { EventEmitter } from 'node:events';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MessageParser, JSON_MESSAGE } from './parser.js';
+
+export { MessageParser };
+
+const HELPER_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'helper.py');
+const EXIT_MISSING_PACKAGE = 3;
+const STDERR_TAIL_CHARS = 1500;
+const DEFAULT_BACKOFF = { baseMs: 500, maxMs: 10000, stableMs: 10000 };
+
+/** Where to look for Python, in order. Each one is tried only if the one before cannot run the helper. */
+export function pythonCandidates({ env = process.env, home = os.homedir(), exists = existsSync } = {}) {
+  const candidates = [];
+  if (env.LIGHTSHOW_PYTHON) candidates.push({ command: env.LIGHTSHOW_PYTHON, args: [] });
+  const venvPython = path.join(home, '.venvs', 'wled-lightshow', 'Scripts', 'python.exe');
+  if (exists(venvPython)) candidates.push({ command: venvPython, args: [] });
+  candidates.push({ command: 'py', args: ['-3.12'] });
+  return candidates;
+}
+
+export class AudioCapture extends EventEmitter {
+  #candidates;
+  #helperPath;
+  #env;
+  #backoff;
+  #candidateIndex = 0;
+  #child = null;
+  #timer = null;
+  #failures = 0;
+  #running = false;
+
+  constructor({ candidates, helperPath = HELPER_PATH, env = {}, backoff = {} } = {}) {
+    super();
+    this.#candidates = candidates;
+    this.#helperPath = helperPath;
+    this.#env = env;
+    this.#backoff = { ...DEFAULT_BACKOFF, ...backoff };
+  }
+
+  start() {
+    if (this.#running) return;
+    this.#running = true;
+    this.#candidateIndex = 0;
+    this.#failures = 0;
+    this.#launch(this.#candidates ?? pythonCandidates());
+  }
+
+  stop() {
+    this.#running = false;
+    clearTimeout(this.#timer);
+    this.#timer = null;
+    const child = this.#child;
+    this.#child = null;
+    if (child) {
+      child.stdin.destroy();
+      child.kill();
+    }
+    this.emit('status', { type: 'status', state: 'stopped' });
+  }
+
+  #launch(candidates) {
+    const candidate = candidates[this.#candidateIndex];
+    const child = spawn(candidate.command, [...candidate.args, this.#helperPath], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+      env: { ...process.env, ...this.#env },
+    });
+    this.#child = child;
+    const startedAt = Date.now();
+    const parser = new MessageParser();
+    let received = false;
+    let finished = false;
+    let stderrTail = '';
+
+    const finish = (code, spawnError) => {
+      if (finished) return;
+      finished = true;
+      if (this.#child !== child) return;
+      this.#child = null;
+      this.#handleEnd({ candidates, code, spawnError, received, stderrTail, ranMs: Date.now() - startedAt });
+    };
+
+    child.stdout.on('data', (chunk) => {
+      if (this.#child !== child) return;
+      try {
+        for (const message of parser.push(chunk)) {
+          received = true;
+          this.#dispatch(message);
+        }
+      } catch (error) {
+        this.#report(error.message);
+        child.kill();
+      }
+    });
+    child.stderr.on('data', (chunk) => {
+      stderrTail = (stderrTail + chunk).slice(-STDERR_TAIL_CHARS);
+    });
+    child.stdin.on('error', () => {});
+    child.on('error', (error) => finish(null, error));
+    child.on('exit', (code) => finish(code));
+  }
+
+  #handleEnd({ candidates, code, spawnError, received, stderrTail, ranMs }) {
+    if (!this.#running) return;
+    if (code === EXIT_MISSING_PACKAGE) {
+      this.#giveUp();
+      return;
+    }
+    if (!received) {
+      if (this.#candidateIndex + 1 < candidates.length) {
+        this.#candidateIndex += 1;
+        this.#launch(candidates);
+        return;
+      }
+      const detail = spawnError ? spawnError.message : stderrTail.trim();
+      this.#report(
+        'The audio helper could not start. Install Python 3.12 and run "pip install PyAudioWPatch", ' +
+          `or set LIGHTSHOW_PYTHON to a python.exe that has it.${detail ? ` (${detail})` : ''}`,
+      );
+      this.#giveUp();
+      return;
+    }
+    if (ranMs >= this.#backoff.stableMs) this.#failures = 0;
+    const delayMs = Math.min(this.#backoff.maxMs, this.#backoff.baseMs * 2 ** this.#failures);
+    this.#failures += 1;
+    this.emit('status', { type: 'status', state: 'restarting', delayMs });
+    this.#timer = setTimeout(() => {
+      this.#timer = null;
+      this.#launch(candidates);
+    }, delayMs);
+  }
+
+  #giveUp() {
+    this.#running = false;
+    this.emit('status', { type: 'status', state: 'failed' });
+  }
+
+  #dispatch(message) {
+    if (message.type !== JSON_MESSAGE) {
+      this.emit('samples', message.samples);
+      return;
+    }
+    const { json } = message;
+    if (json.type === 'format') this.emit('format', { rate: json.rate, device: json.device });
+    else if (json.type === 'status') this.emit('status', json);
+    else if (json.type === 'error') this.#report(json.message);
+  }
+
+  // An 'error' event with no listener would throw and take the whole show down.
+  #report(message) {
+    if (this.listenerCount('error') > 0) this.emit('error', { message });
+  }
+}

@@ -1,0 +1,157 @@
+import { $ } from './dom.js';
+import { LiveSocket } from './socket.js';
+import { createPreview } from './preview.js';
+import { createPads } from './pads.js';
+import { createControls } from './controls.js';
+import { createStatusView } from './statusview.js';
+import { createEventLog } from './eventlog.js';
+import { segmented } from './segmented.js';
+import { COMPARE, decodeFrame, VIEW } from './frames.js';
+import { wsUrl } from './format.js';
+
+let connection = 'connecting';
+let everLive = false;
+let view = VIEW.simulated;
+let watching = false;
+
+const socket = new LiveSocket({
+  url: wsUrl(location),
+  onStatus: handleStatus,
+  onJson: handleMessage,
+  onBinary: handleBinary,
+});
+const send = (message) => socket.send(message);
+const status = createStatusView();
+const eventLog = createEventLog();
+const controls = createControls({ send });
+const pads = createPads({ send, isOnline: () => connection === 'live' });
+const preview = createPreview({ canvas: $('preview'), note: $('preview-note'), frame: $('preview-frame') });
+
+const viewSwitch = segmented($('view-switch'), {
+  name: 'view',
+  label: 'Preview source',
+  options: [
+    { value: VIEW.planned, label: 'Planned' },
+    { value: VIEW.simulated, label: 'On the strip' },
+    { value: VIEW.esp32, label: 'Real ESP32' },
+    { value: VIEW.ledfx, label: 'LedFx' },
+    { value: COMPARE, label: 'Compare' },
+  ],
+  onChange: (value) => {
+    view = Number(value);
+    preview.show(view);
+    paintPreviewNote();
+    syncWatch();
+  },
+});
+viewSwitch.set(view);
+
+const showsEsp = () => view === VIEW.esp32 || view === COMPARE;
+
+function paintPreviewNote() {
+  if (connection !== 'live') return preview.note('');
+  if (showsEsp() && status.espConnected === false) preview.note('ESP32 not connected');
+  else if (showsEsp() && status.espSending === false) preview.note("The ESP32 is showing WLED's own colour. Turn on Send to ESP32 to see the show.");
+  else if (view === VIEW.ledfx && !status.ledfxActive) preview.note('LedFx is not sending. Start it and turn an effect on.');
+  else preview.note('');
+}
+
+function syncWatch() {
+  const want = showsEsp() && !document.hidden && socket.open;
+  if (want === watching) return;
+  if (send({ type: 'watch', on: want })) watching = want;
+}
+
+function setConnection(next) {
+  connection = next;
+  status.setConnection(next);
+  if (next !== 'live') {
+    pads.releaseAll();
+    pads.hideNotDrop();
+    watching = false;
+  }
+  paintPreviewNote();
+}
+
+function handleStatus(next) {
+  if (next === 'open') return syncWatch();
+  watching = false;
+  setConnection(everLive ? 'lost' : 'connecting');
+}
+
+function handleMessage(message) {
+  if (connection !== 'live') {
+    everLive = true;
+    setConnection('live');
+    syncWatch();
+  }
+  switch (message.type) {
+    case 'hello':
+      document.body.dataset.phone = message.isPhone ? 'true' : 'false';
+      controls.applyHello(message);
+      eventLog.reset(message.log);
+      break;
+    case 'settings':
+      controls.applySettings(message.settings ?? {});
+      break;
+    case 'state':
+      status.apply(message);
+      preview.setLedfx(status.ledfxActive);
+      controls.applyState(message);
+      paintPreviewNote();
+      break;
+    case 'log':
+      eventLog.add(message.line);
+      break;
+    case 'event':
+      if (message.event?.type === 'drop') pads.dropHappened();
+      break;
+  }
+}
+
+function handleBinary(buffer) {
+  if (document.hidden) return;
+  const frame = decodeFrame(buffer);
+  if (frame) preview.frame(frame);
+}
+
+const demo = new Audio();
+const demoButton = $('demo-button');
+const demoNote = $('demo-note');
+function demoStopped(message = '') {
+  demoButton.textContent = 'Play demo track';
+  demoButton.setAttribute('aria-pressed', 'false');
+  demoNote.textContent = message;
+}
+demoButton.addEventListener('click', async () => {
+  if (!demo.paused) {
+    demo.pause();
+    return demoStopped();
+  }
+  demo.src = '/demo.wav';
+  try {
+    await demo.play();
+    demoButton.textContent = 'Stop demo track';
+    demoButton.setAttribute('aria-pressed', 'true');
+    demoNote.textContent = 'Playing through this PC.';
+  } catch {
+    demoStopped('The demo track could not be played.');
+  }
+});
+demo.addEventListener('ended', () => demoStopped());
+
+document.addEventListener('visibilitychange', () => {
+  pads.releaseAll();
+  if (document.hidden) syncWatch();
+  else socket.recreate();
+});
+window.addEventListener('pageshow', () => socket.recreate());
+window.addEventListener('pagehide', () => pads.releaseAll());
+
+function beatLoop(now) {
+  status.beat(now);
+  requestAnimationFrame(beatLoop);
+}
+requestAnimationFrame(beatLoop);
+
+socket.start();

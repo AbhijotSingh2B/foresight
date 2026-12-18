@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "light-show", "runtimeExecutable": "node", "runtimeArgs": ["--watch", "main.js", "--no-open"], "port": 4100 },
+    { "name": "page-demo", "runtimeExecutable": "node", "runtimeArgs": ["modules/web/dev/fake-server.js"], "port": 4190 },
+    { "name": "ledfx", "runtimeExecutable": "C:/Users/user/.tools/ledfx/app/LedFx-2.2.1/LedFx.exe", "runtimeArgs": ["--offline", "--no-tray", "--host", "127.0.0.1", "--port", "8888", "-c", "C:/Users/user/.tools/ledfx/config"], "port": 8888 }
+  ]
+}

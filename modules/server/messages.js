@@ -1,0 +1,87 @@
+import { POWER_LIMIT_RANGE } from './power.js';
+
+export const MAX_MESSAGE_BYTES = 4096;
+
+const HOLD_PADS = ['strobe', 'blackout'];
+const PADS = [...HOLD_PADS, 'burst', 'drop'];
+const STROBE_MODES = ['off', 'soft', 'full'];
+const NAME = /^[\w .-]{1,40}$/;
+
+const unit = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+const name = (v) => typeof v === 'string' && NAME.test(v);
+
+const SETTING_CHECKS = {
+  theme: name,
+  effect: name,
+  brightness: unit,
+  energy: unit,
+  strobePower: unit,
+  sensitivity: unit,
+  strobePattern: name,
+  strobeSteps: (v) => typeof v === 'string' && /^[x.]{16}$/.test(v),
+  strobeMode: (v) => STROBE_MODES.includes(v),
+  autoStrobe: (v) => typeof v === 'boolean',
+};
+
+const isPlain = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Keeps only known settings with valid values. */
+export function sanitiseSettings(input) {
+  const out = {};
+  if (!isPlain(input)) return out;
+  for (const key of Object.keys(input)) {
+    if (Object.hasOwn(SETTING_CHECKS, key) && SETTING_CHECKS[key](input[key])) out[key] = input[key];
+  }
+  return out;
+}
+
+/** Returns a clean message object, or null when the message should be ignored. */
+export function parseMessage(data, ledTypes) {
+  const text = Buffer.isBuffer(data) ? data.toString('utf8') : String(data);
+  if (Buffer.byteLength(text) > MAX_MESSAGE_BYTES) return null;
+  let msg;
+  try {
+    msg = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isPlain(msg)) return null;
+  switch (msg.type) {
+    case 'set': {
+      if (!isPlain(msg.settings)) return null;
+      const keys = Object.keys(msg.settings);
+      const settings = sanitiseSettings(msg.settings);
+      if (keys.length === 0 || Object.keys(settings).length !== keys.length) return null;
+      return { type: 'set', settings };
+    }
+    case 'pad':
+      if (!PADS.includes(msg.pad)) return null;
+      if (HOLD_PADS.includes(msg.pad)) {
+        return typeof msg.on === 'boolean' ? { type: 'pad', pad: msg.pad, on: msg.on } : null;
+      }
+      return { type: 'pad', pad: msg.pad, on: true };
+    case 'tap':
+    case 'notDrop':
+      return { type: msg.type };
+    case 'sim':
+      if (msg.typeId === null || (typeof msg.typeId === 'string' && Object.hasOwn(ledTypes, msg.typeId))) {
+        return { type: 'sim', typeId: msg.typeId };
+      }
+      return null;
+    case 'powerLimit': {
+      const { milliamps } = msg;
+      const fits = Number.isInteger(milliamps) && milliamps >= POWER_LIMIT_RANGE.min && milliamps <= POWER_LIMIT_RANGE.max;
+      return milliamps === 0 || fits ? { type: 'powerLimit', milliamps } : null;
+    }
+    case 'system':
+      return name(msg.id) ? { type: 'system', id: msg.id } : null;
+    case 'remember':
+    case 'genreLookup':
+    case 'output':
+    case 'watch':
+    case 'phone':
+      return typeof msg.on === 'boolean' ? { type: msg.type, on: msg.on } : null;
+    default:
+      return null;
+  }
+}

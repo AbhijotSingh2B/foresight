@@ -1,0 +1,154 @@
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PhoneAccess, findLanAddress } from './access.js';
+import { EventLog } from './event-log.js';
+import { GuestStrip } from './guest-strip.js';
+import { createHttpHandler, moduleRoots } from './http.js';
+import { LiveHub, createUpgradeHandler } from './live.js';
+import { Phone } from './phone.js';
+import { SongRefiner } from './refinement.js';
+import { loadStore } from './settings.js';
+import { ShowLoop } from './show-loop.js';
+import { createDemoWav } from './wav.js';
+
+export { ShowLoop } from './show-loop.js';
+export { parseMessage } from './messages.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const LOOPBACK_NAMES = ['127.0.0.1', 'localhost', '[::1]'];
+
+function tryCreate(log, name, make) {
+  try {
+    return make();
+  } catch (err) {
+    log(`${name} is unavailable: ${err.message}`);
+    return null;
+  }
+}
+
+/**
+ * modules: { Analyser, makeTrack, Show, leds, refine?, WledDevice?, AudioCapture?, NowPlaying?, SongMemory? }.
+ * guestPort: local DDP port where another light program (LedFx) can draw on the visualiser; null for none.
+ * Anything marked optional may be missing or fail to start without stopping the rest.
+ */
+export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..')), port, host = '127.0.0.1', findAddress = findLanAddress, guestPort = null, log: print = () => {} }) {
+  let eventLog = null;
+  const log = (message) => {
+    print(message);
+    eventLog?.add(message);
+  };
+  const store = loadStore(join(dataDir, 'settings.json'), { log });
+  const listenPort = () => port ?? store.data.port;
+  let boundPort = null;
+  const currentPort = () => boundPort ?? listenPort();
+
+  const audio = modules.AudioCapture && tryCreate(log, 'Audio capture', () => new modules.AudioCapture());
+  const nowPlaying = modules.NowPlaying && tryCreate(log, 'Now playing', () => new modules.NowPlaying());
+  const memory = modules.SongMemory && tryCreate(log, 'Song memory', () => new modules.SongMemory(join(dataDir, 'songs.json')));
+  const device = modules.WledDevice && tryCreate(log, 'LED device', () => new modules.WledDevice(store.data.device));
+  const refiner = modules.refine && memory ? new SongRefiner({ refine: modules.refine, memory, log }) : null;
+
+  const genres = modules.GenreLookup && tryCreate(log, 'Genre lookup', () => new modules.GenreLookup({ file: join(dataDir, 'genres.json'), enabled: store.data.genreLookup }));
+  genres?.on('problem', (message) => log(`Genre lookup: ${message}`));
+
+  const loop = new ShowLoop({
+    Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, genres, log,
+  });
+
+  eventLog = new EventLog({
+    file: join(dataDir, 'event-log.txt'),
+    settings: loop.publicSettings(),
+    position: () => nowPlaying?.positionAt(Date.now()) ?? null,
+  });
+  loop.on('system', ({ active, by, reason }) => eventLog.add(`System ${active}, ${by === 'auto' ? `Auto: ${reason}` : by === 'you' ? 'picked by you' : 'remembered for this song'}`));
+  loop.on('settings', (settings) => eventLog.settings(settings));
+  loop.on('event', (event) => eventLog.event(event));
+
+  const access = new PhoneAccess();
+  const pairPage = readFileSync(join(here, 'pair.html'), 'utf8');
+  const demoWav = createDemoWav(modules.makeTrack);
+  const loopbackHosts = () => new Set(LOOPBACK_NAMES.map((name) => `${name}:${currentPort()}`));
+
+  let hub = null;
+  let phone = null;
+
+  function makeServer(kind, hosts) {
+    const server = createServer(
+      { maxHeaderSize: 8192 },
+      createHttpHandler({ kind, hosts, roots, access, pairPage, demoWav, log, onLockout: () => phone.set(false) }),
+    );
+    server.on('upgrade', createUpgradeHandler({ kind, hosts, access, hub }));
+    return server;
+  }
+
+  phone = new Phone({
+    access,
+    port: currentPort,
+    makeServer: (ip) => makeServer('lan', () => new Set([`${ip}:${currentPort()}`])),
+    findAddress,
+    onOff: () => hub.dropPhones(),
+    log,
+  });
+  const guest = guestPort === null ? null : new GuestStrip({ Simulator: modules.leds.Simulator, settings: () => loop.stripSettings, port: guestPort, log });
+  hub = new LiveHub({ loop, phone, guest, ledTypes: modules.leds.LED_TYPES, eventLog, log });
+  const server = makeServer('loopback', loopbackHosts);
+
+  async function connectDevice() {
+    if (!device) return;
+    for (;;) {
+      try {
+        await device.connect();
+        if (device.status?.host && device.status.host !== store.data.device.host) {
+          store.data.device.host = device.status.host;
+          store.save();
+        }
+        return;
+      } catch (err) {
+        log(`LED device not found: ${err.message}`);
+        await new Promise((resolve) => setTimeout(resolve, 15_000).unref());
+      }
+    }
+  }
+
+  return {
+    store,
+    loop,
+    hub,
+    phone,
+    guest,
+    get port() {
+      return boundPort;
+    },
+    async start() {
+      try {
+        await new Promise((resolve, reject) => {
+          server.once('error', reject);
+          server.listen(listenPort(), host, resolve);
+        });
+      } catch (err) {
+        hub.close();
+        server.close();
+        throw err;
+      }
+      boundPort = server.address().port;
+      loop.start();
+      await guest?.start();
+      connectDevice();
+      return `http://127.0.0.1:${boundPort}`;
+    },
+    async stop() {
+      await phone.set(false);
+      guest?.stop();
+      hub.close();
+      loop.stop();
+      eventLog.stop();
+      memory?.flush?.();
+      store.flush();
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+      if (device) await Promise.race([Promise.resolve(device.close()).catch(() => {}), new Promise((r) => setTimeout(r, 1000).unref())]);
+    },
+  };
+}

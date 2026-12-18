@@ -1,0 +1,218 @@
+// Runs the real page modules against the fake server with a small DOM stub.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { WebSocket } from 'ws';
+import { startFakeServer } from '../dev/fake-server.js';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const realSetTimeout = setTimeout;
+const sleep = (ms) => new Promise((resolve) => realSetTimeout(resolve, ms));
+const unrefTimer = (make) => (...args) => make(...args).unref();
+globalThis.setTimeout = unrefTimer(realSetTimeout);
+globalThis.setInterval = unrefTimer(setInterval);
+
+class El {
+  constructor(tagName = 'div') {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.attributes = {};
+    this.listeners = {};
+    this.classes = new Set();
+    this.dataset = {};
+    this.textContent = '';
+    this.hidden = false;
+    this.checked = false;
+    this.value = '';
+    this.className = '';
+    this.style = { props: {}, setProperty(k, v) { this.props[k] = v; } };
+    this.classList = {
+      add: (c) => this.classes.add(c),
+      remove: (c) => this.classes.delete(c),
+      toggle: (c, on) => (on ?? !this.classes.has(c) ? this.classes.add(c) : this.classes.delete(c)),
+      contains: (c) => this.classes.has(c),
+    };
+  }
+  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
+  dispatch(type, event = {}) {
+    for (const fn of this.listeners[type] ?? []) fn({ button: 0, pointerId: 1, detail: 1, preventDefault() {}, ...event });
+  }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute(k, v) { this.attributes[k] = String(v); }
+  getAttribute(k) { return this.attributes[k]; }
+  removeAttribute(k) { delete this.attributes[k]; }
+  toggleAttribute(k, on) { if (on) this.attributes[k] = ''; else delete this.attributes[k]; }
+  setPointerCapture() {}
+  getBoundingClientRect() { return { width: 375, height: 117 }; }
+  getContext() { return ctx; }
+}
+
+const drawCalls = { arc: 0, fillRect: 0 };
+const ctx = new Proxy({}, {
+  get: (target, name) => {
+    if (name in target) return target[name];
+    if (name === 'createLinearGradient') return () => ({ addColorStop() {} });
+    return (...args) => { if (name in drawCalls) drawCalls[name]++; return args; };
+  },
+  set: (target, name, value) => { target[name] = value; return true; },
+});
+
+test('page against the fake server', async (t) => {
+  const server = await startFakeServer({ port: 0, count: 40 });
+  const sent = [];
+  class RecordingSocket extends WebSocket {
+    send(data, ...rest) { if (typeof data === 'string') sent.push(JSON.parse(data)); return super.send(data, ...rest); }
+  }
+  const elements = new Map();
+  for (const [, tag, id] of html.matchAll(/<(\w+)[^>]*\sid="([^"]+)"/g)) elements.set(id, new El(tag));
+  elements.get('pc-only').hidden = true;
+  for (const id of ['not-drop', 'phone-info', 'strobe-warning']) elements.get(id).hidden = true;
+  const docListeners = {};
+  const winListeners = {};
+  const document = {
+    hidden: false,
+    body: new El('body'),
+    documentElement: new El('html'),
+    getElementById: (id) => elements.get(id) ?? assert.fail(`missing #${id}`),
+    createElement: (tag) => new El(tag),
+    addEventListener: (type, fn) => (docListeners[type] ??= []).push(fn),
+  };
+  Object.assign(globalThis, {
+    document,
+    WebSocket: RecordingSocket,
+    location: { protocol: 'http:', host: `127.0.0.1:${server.port}` },
+    requestAnimationFrame: (fn) => setTimeout(() => fn(performance.now()), 5),
+    matchMedia: () => ({ matches: false }),
+    ResizeObserver: class { observe() {} },
+    Audio: class extends El { play() { return Promise.reject(new Error('no audio')); } get paused() { return true; } },
+  });
+  globalThis.window = { devicePixelRatio: 2, addEventListener: (type, fn) => (winListeners[type] ??= []).push(fn) };
+
+  await import('../js/main.js');
+  await sleep(700);
+  const el = (id) => elements.get(id);
+
+  await t.test('shows hello and state', () => {
+    assert.equal(el('themes').children.length, 5);
+    assert.equal(el('looks').children.length, 3);
+    assert.equal(el('effects').children.length, 5);
+    assert.equal(el('pc-only').hidden, false);
+    assert.equal(el('bpm').textContent, '128');
+    assert.ok(el('song-title').textContent.length > 0);
+    assert.match(el('song-learning').textContent, /Remembers 2 drops|Song learned|learning|Studying/);
+    assert.equal('data-waiting' in document.body.attributes, false);
+    assert.equal('data-offline' in document.body.attributes, false);
+    assert.equal(el('s-brightness').value, 0.8);
+    assert.equal(el('o-brightness').textContent, '80%');
+    assert.ok(document.documentElement.style.props['--accent']);
+  });
+
+  await t.test('draws frames from the selected view', () => {
+    assert.ok(drawCalls.arc > 40, 'LEDs drawn');
+  });
+
+  await t.test('hold pads send on and off, and release on blur', () => {
+    el('pad-strobe').dispatch('pointerdown');
+    el('pad-blackout').dispatch('pointerdown');
+    el('pad-strobe').dispatch('pointerup');
+    el('pad-strobe').dispatch('lostpointercapture');
+    winListeners.blur.forEach((fn) => fn());
+    const pads = sent.filter((m) => m.type === 'pad').map((m) => `${m.pad}:${m.on}`);
+    assert.deepEqual(pads, ['strobe:true', 'blackout:true', 'strobe:false', 'blackout:false']);
+  });
+
+  await t.test('tap pads and tap tempo', () => {
+    sent.length = 0;
+    el('pad-burst').dispatch('pointerdown');
+    el('pad-drop').dispatch('pointerdown');
+    el('tap-tempo').dispatch('pointerdown');
+    assert.deepEqual(sent.map((m) => m.type + (m.pad ? `:${m.pad}` : '')), ['pad:burst', 'pad:drop', 'tap']);
+  });
+
+  await t.test('drop event shows the not-a-drop button, which sends notDrop', async () => {
+    await sleep(300);
+    assert.equal(el('not-drop').hidden, false);
+    sent.length = 0;
+    el('not-drop').dispatch('click');
+    assert.deepEqual(sent, [{ type: 'notDrop' }]);
+    assert.equal(el('not-drop').hidden, true);
+  });
+
+  await t.test('dragging a slider sends few updates and is not undone by the server', async () => {
+    sent.length = 0;
+    const input = el('s-energy');
+    const startedAt = performance.now();
+    for (let i = 0; i <= 100; i++) {
+      input.value = String(i / 100);
+      input.dispatch('input');
+      await sleep(5);
+    }
+    const seconds = (performance.now() - startedAt) / 1000;
+    await sleep(200);
+    const updates = sent.filter((m) => m.type === 'set');
+    assert.ok(updates.length <= seconds * 15 + 1, `sent ${updates.length} in ${seconds}s`);
+    assert.equal(updates.at(-1).settings.energy, 1);
+    assert.equal(el('s-energy').value, 1);
+    assert.equal(server.settings.energy, 1);
+  });
+
+  await t.test('looks, theme and strobe warning', () => {
+    sent.length = 0;
+    el('looks').children[1].dispatch('click');
+    assert.equal(el('strobe-warning').hidden, true);
+    el('looks').children[0].dispatch('click');
+    assert.equal(el('strobe-warning').hidden, false);
+    assert.equal(el('looks').children[0].getAttribute('aria-pressed'), 'true');
+  });
+
+  await t.test('led type, output and phone messages', async () => {
+    sent.length = 0;
+    const radio = (id, index) => el(id).children[index].children[0];
+    radio('led-type', 3).checked = true;
+    radio('led-type', 3).dispatch('change');
+    el('output-switch').checked = false;
+    el('output-switch').dispatch('change');
+    el('phone-switch').checked = true;
+    el('phone-switch').dispatch('change');
+    assert.deepEqual(sent, [{ type: 'sim', typeId: 'sk6812rgbw' }, { type: 'output', on: false }, { type: 'phone', on: true }]);
+    await sleep(300);
+    assert.equal(el('phone-info').hidden, false);
+    assert.equal(el('phone-pin').textContent, '4821');
+    assert.equal(radio('led-type', 3).checked, true);
+  });
+
+  await t.test('watch is sent only while the ESP32 view is selected and visible', async () => {
+    sent.length = 0;
+    const view = el('view-switch').children[2].children[0];
+    view.checked = true;
+    view.dispatch('change');
+    assert.deepEqual(sent, [{ type: 'watch', on: true }]);
+    document.hidden = true;
+    docListeners.visibilitychange.forEach((fn) => fn());
+    assert.deepEqual(sent.at(-1), { type: 'watch', on: false });
+  });
+
+  await t.test('returning to the page recreates the socket and resumes watching', async () => {
+    sent.length = 0;
+    document.hidden = false;
+    docListeners.visibilitychange.forEach((fn) => fn());
+    await sleep(600);
+    assert.deepEqual(sent.filter((m) => m.type === 'watch'), [{ type: 'watch', on: true }]);
+    assert.equal('data-offline' in document.body.attributes, false);
+  });
+
+  await t.test('server loss shows a message, releases pads, and the page reconnects', async () => {
+    el('pad-strobe').dispatch('pointerdown');
+    assert.equal(el('pad-strobe').classes.has('active'), true);
+    server.close();
+    await sleep(300);
+    assert.equal('data-offline' in document.body.attributes, true);
+    assert.match(el('banner').children[0].textContent, /Lost connection/);
+    assert.equal(el('pad-strobe').classes.has('active'), false);
+    const again = await startFakeServer({ port: server.port, count: 40 });
+    await sleep(3500);
+    assert.equal('data-offline' in document.body.attributes, false);
+    again.close();
+  });
+});
