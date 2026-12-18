@@ -2,6 +2,7 @@ import { EFFECT_LIST } from './effects.js';
 import { FLASH_LIMITS, FlashLimiter, UNLIMITED } from './limiter.js';
 import { STROBE_PATTERNS, STROBE_SHAPES } from './patterns.js';
 import { DEFAULT_SYSTEM, SYSTEMS, cleanSliders } from './systems/index.js';
+import { AutoTheme } from './auto-theme.js';
 import { PRESETS, THEMES } from './themes.js';
 import { clamp, finiteOr } from './util.js';
 
@@ -36,6 +37,7 @@ class Gate {
 export class Show {
   constructor({ count = 30, settings, systems = SYSTEMS, sliders = {} } = {}) {
     this.themes = THEMES;
+    this.auto = new AutoTheme({ names: Object.fromEntries(THEMES.map(({ id, name }) => [id, name])) });
     this.presets = PRESETS;
     this.effects = EFFECT_LIST;
     this.strobePatterns = STROBE_PATTERNS;
@@ -77,7 +79,15 @@ export class Show {
   update(partial) {
     if (!partial) return;
     if (typeof partial.system === 'string' && Object.hasOwn(this.engines, partial.system)) this.choose(partial.system);
+    if (partial.theme === 'auto' && this.active.settings.theme !== 'auto') this.auto.reset(); // pick afresh when Auto is switched on
     for (const engine of Object.values(this.engines)) engine.update(partial);
+  }
+
+  // The Auto theme: call every frame (only while the theme setting is Auto). Applies and returns a change, or null.
+  autoTheme(info) {
+    const change = this.auto.update(info);
+    if (change) this.update({ autoTheme: { id: change.id, fade: change.fade } });
+    return change;
   }
 
   // Live slider values for one system: checked against its config, unknown ids dropped.

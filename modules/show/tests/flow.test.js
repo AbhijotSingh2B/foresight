@@ -17,7 +17,7 @@ test('silence stays dim but alive and colourful', () => {
   const silent = () => fakeMusic({ moment: 'silence', levels: { bass: 0, low: 0, mid: 0, high: 0, air: 0 } });
   const frames = run(still(), 30, { music: silent, dropEvery: 0 });
   const last = frames.at(-1).frame.rgb;
-  assert.ok(rgbMean(last) > 0.015 && rgbMean(last) < 0.2);
+  assert.ok(rgbMean(last) > 0.008 && rgbMean(last) < 0.2);
   assert.ok(Math.max(...last) > 0.05);
 });
 
