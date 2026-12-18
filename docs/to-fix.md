@@ -67,3 +67,9 @@ Ideas only: LedFx is GPL, so none of its code may be copied. "Read" means its so
 ## Reference songs (owner's verdicts)
 - Good: Drake, "Trust Issues", on Drums (Auto picked it, sunset, full strobe, energy 0.8): the beat-matched white pixels look really good. Keep this look. But: BPM never locked (wandered 127 to 135; the song is slow half-time, about 68), no strobes or drops in 3 minutes, a repeated accent read as a hit every 4 to 5 s, build-ups missed.
 - Bad: The Weeknd, "The Party & The After Party": wrong system (Legacy, then Drums), effects not matching, a repeated accent read as a hit every 4 s, false drops in slow repetitive parts.
+
+## Flow doesn't suit romantic songs (owner, 2026-12-18)
+Flow looks like a solid gradient. Wanted: small sparkles like LedFx, on top of a dim background, with the sparkles following instruments (guitar, piano) from the note detector (`note` events: pitch to position, strength to brightness). Build after the system-configs branch is joined (it edits flow/system.js for sliders).
+
+## Auto picks Flow for deep/afro house (owner, 2026-12-18)
+Be The One (Adam Port), Thandaza (&ME), Crazy For It (Rampa): all "Auto: soft groove" to Flow. Fix in progress on fix/pick-house-2. MusicBrainz returns 503 on every lookup.
