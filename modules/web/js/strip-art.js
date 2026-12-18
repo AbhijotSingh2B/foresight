@@ -47,10 +47,14 @@ function drawConnector(ctx, { x, y, h, bodyW, wireTo }) {
     ctx.lineTo(wireTo, wy);
     ctx.stroke();
   });
-  ctx.fillStyle = WHITE;
+  // Black plastic housing with a faint highlight edge, so it still reads against the dark wall.
+  ctx.fillStyle = '#16171a';
   roundRect(ctx, x - bodyW, top, bodyW, bodyH, Math.min(2, bodyH * 0.15));
   ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.strokeStyle = '#3b3d43';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
   for (let i = 0; i < 3; i++) ctx.fillRect(x - bodyW * 0.45, y + (i - 1) * h * 0.28 - bodyH * 0.07, bodyW * 0.3, bodyH * 0.14);
 }
 
