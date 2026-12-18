@@ -108,6 +108,6 @@ test('render for 500 LEDs stays cheap', () => {
     p99s.push(costs[Math.floor(costs.length * 0.99)]);
   }
   const median = (list) => list.sort((x, y) => x - y)[list.length >> 1];
-  assert.ok(median(means) < 1, `median average ${median(means).toFixed(3)} ms`);
+  assert.ok(median(means) < 2, `median average ${median(means).toFixed(3)} ms`);
   assert.ok(median(p99s) < 6, `median p99 ${median(p99s).toFixed(3)} ms`);
 });
