@@ -21,6 +21,10 @@ const SAME_TEMPO = 0.04;
 // Near 176 and 88 the pulse fits both. A bass pulse on every fast beat says fast; real slow songs score under 0.32.
 const FAST_ZONE = 120;
 const FAST_KICK = 0.42;
+const EARLY_SECONDS = 6;
+const EARLY_KICK = 0.25;
+// A bass pulse this clear on every beat of a tempo settles it as the real one, even against a held half-time tempo.
+const CLEAR_KICK = 0.6;
 const SLOW_PEAK_SHARE = 0.75;
 const OCTAVE_RUNS_DOWN = 6;
 // A new tempo has to fit the music at least this much better than the one already held.
@@ -34,6 +38,8 @@ const LOCKED_GAIN = 0.15;
 const HARMONIC_TOLERANCE = 0.05;
 const HARMONIC_FIT = 1.4;
 const HARMONIC_RUNS = 16;
+const EARLY_HARMONIC_FIT = 1.25;
+const EARLY_HARMONIC_RUNS = 6;
 const OCTAVE_RUNS_LOCKED = 90;
 const HARMONICS = [1.5, 2 / 3, 4 / 3, 3 / 4];
 
@@ -49,6 +55,7 @@ export class Tempo {
     this.ring = new Float32Array(this.size);
     this.kickRing = new Float32Array(this.size);
     this.slowVerdict = false;
+    this.candidatePulse = 0;
     this.recent = new Float64Array(this.size);
     this.frames = 0;
     this.nextAnalysis = MIN_HISTORY;
@@ -175,6 +182,7 @@ export class Tempo {
       if (denom < 0) offset = Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / denom));
     }
     const candidateBpm = MIN_BPM + (best + offset) * BPM_STEP;
+    this.candidatePulse = candidateBpm >= FAST_ZONE ? this.pulseAt(60 / candidateBpm, count) : 0;
     const confidence = clamp01((this.plain[best] - 0.08) / 0.4);
     this.confidence += (confidence - this.confidence) * 0.5;
 
@@ -222,7 +230,9 @@ export class Tempo {
     let peak = index;
     for (let k = Math.max(0, index - 4); k <= Math.min(steps - 1, index + 4); k++) if (this.plain[k] > this.plain[peak]) peak = k;
     if (this.plain[peak] < SLOW_PEAK_SHARE * this.plain[chosen]) return chosen;
-    if (this.pulseAt(60 / bpm, count) >= FAST_KICK) return chosen;
+    // With under 6 s of music the bass pulse is still rough, so only a clearly missing pulse counts.
+    const threshold = count < EARLY_SECONDS * this.fps ? EARLY_KICK : FAST_KICK;
+    if (this.pulseAt(60 / bpm, count) >= threshold) return chosen;
     this.slowVerdict = true;
     return peak;
   }
@@ -297,12 +307,18 @@ export class Tempo {
       return false;
     }
     const toSlow = this.slowVerdict && candidateBpm < this.bpm;
+    // Half-time held, but the bass hits every beat of the faster tempo: that is the real one.
+    const toFast = octave && candidateBpm > this.bpm && this.candidatePulse >= CLEAR_KICK;
     const harmonic = !octave && HARMONICS.some((h) => Math.abs(ratio / h - 1) < HARMONIC_TOLERANCE);
-    if ((harmonic || (octave && !toSlow)) && this.locked && !known && (this.fitAt(candidateBpm) < HARMONIC_FIT * this.fitAt(this.bpm) || ++this.octaveRuns < (octave ? OCTAVE_RUNS_LOCKED : HARMONIC_RUNS))) {
+    if (harmonic && !known && (this.fitAt(candidateBpm) < (this.locked ? HARMONIC_FIT : EARLY_HARMONIC_FIT) * this.fitAt(this.bpm) || ++this.octaveRuns < (this.locked ? HARMONIC_RUNS : EARLY_HARMONIC_RUNS))) {
       this.candidateRuns = 0;
       return false;
     }
-    const octaveRuns = this.locked && !toSlow ? OCTAVE_RUNS_LOCKED : toSlow ? OCTAVE_RUNS_DOWN : OCTAVE_RUNS;
+    if (octave && !toSlow && !toFast && this.locked && !known && (this.fitAt(candidateBpm) < HARMONIC_FIT * this.fitAt(this.bpm) || ++this.octaveRuns < OCTAVE_RUNS_LOCKED)) {
+      this.candidateRuns = 0;
+      return false;
+    }
+    const octaveRuns = toSlow || toFast ? OCTAVE_RUNS_DOWN : this.locked ? OCTAVE_RUNS_LOCKED : OCTAVE_RUNS;
     if (octave && !known && ++this.octaveRuns < octaveRuns) return false;
     if (Math.abs(candidateBpm / this.candidateBpm - 1) < SAME_TEMPO) this.candidateRuns++;
     else {

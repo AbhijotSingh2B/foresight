@@ -17,7 +17,7 @@ function seeded(seed) {
  * accentFrom (bar), lone: [{ at: seconds, kind: 'tom'|'crash'|'both', gain }], seed.
  * Returns { samples, rate, bar, accents: [times], lone: [times] }.
  */
-export function makeGroove({ bpm = 102, rate = 48000, seconds = 100, accentEvery = 2, accentFrom = 2, accentGain = 1, sparse = false, lone = [], hats = 8, seed = 3, kickSteps = null, snareBeats = [1, 3] } = {}) {
+export function makeGroove({ bpm = 102, rate = 48000, seconds = 100, accentEvery = 2, accentFrom = 2, accentGain = 1, sparse = false, lone = [], hats = 8, seed = 3, kickSteps = null, snareBeats = [1, 3], hatSteps = null, bassSteps = null } = {}) {
   const beat = 60 / bpm;
   const bar = 4 * beat;
   const random = seeded(seed);
@@ -107,11 +107,18 @@ export function makeGroove({ bpm = 102, rate = 48000, seconds = 100, accentEvery
       kick(t0, 0.55);
       if (!sparse) kick(t0 + 2.5 * beat, 0.4);
     }
-    bass(t0 + 0.02, roots[Math.floor(b / 2) % 4], 0.3);
-    if (!sparse) bass(t0 + 2 * beat, roots[Math.floor(b / 2) % 4], 0.22);
+    const root = roots[Math.floor(b / 2) % 4];
+    if (bassSteps) for (const k of bassSteps) bass(t0 + k * beat, root, 0.3);
+    else {
+      bass(t0 + 0.02, root, 0.3);
+      if (!sparse) bass(t0 + 2 * beat, root, 0.22);
+    }
     for (const sb of snareBeats) snare(t0 + sb * beat, 0.22);
-    const per = hats / 4;
-    for (let k = 0; k < 4 * per; k++) hat(t0 + (k / per) * beat, k % per ? 0.04 : 0.08);
+    if (hatSteps) for (const k of hatSteps) hat(t0 + k * beat, 0.08);
+    else {
+      const per = hats / 4;
+      for (let k = 0; k < 4 * per; k++) hat(t0 + (k / per) * beat, k % per ? 0.04 : 0.08);
+    }
     if (b % 2 === 0) pad(t0, 2 * bar, 0.05, [220, 277.18, 329.63]);
     if (accentEvery > 0 && b >= accentFrom && (b - accentFrom) % accentEvery === accentEvery - 1) {
       const at = t0 + 3.5 * beat;
