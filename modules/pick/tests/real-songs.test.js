@@ -79,6 +79,10 @@ export const SONGS = {
     song: [], artist: [],
     kit: 'afro', bpm: 121, soft: true, miss: 0.3, jitter: 0.04, lockAfter: 2, vocals: 0.2, energy: 0.4, expect: ['club'], why: 'soft busy house, picked early, is Club and not Flow',
   },
+  'ANOTR: Talk To You (Sistek Remix), house with the tempo read wrong (kick gap 0.34 s), no tags': {
+    song: [], artist: [],
+    kit: 'afro', bpm: 176, soft: true, lockAfter: 2, miss: 0.1, expect: ['club'], why: 'many soft kicks in a groove are Club, not Flow, even when the tempo is wrong',
+  },
   'Bollywood dance number': {
     song: tags(['bollywood', 3], ['filmi', 2]), artist: tags(['bollywood', 6], ['filmi', 4], ['indian pop', 3]),
     kit: 'pop', bpm: 118, vocals: 0.5, expect: ['legacy', 'drums', 'concert'], why: 'film music goes by sound: an upbeat groove, not Flow or Club',
@@ -131,7 +135,7 @@ test('one minor artist tag does not decide', () => {
 });
 
 test('house with soft kicks is already Club at the first pick, about 10 s in', () => {
-  for (const name of Object.keys(SONGS).filter((n) => /Thandaza|Crazy For It|Be The One/.test(n))) {
+  for (const name of Object.keys(SONGS).filter((n) => /Thandaza|Crazy For It|Be The One|Talk To You/.test(n))) {
     const { sim } = play(SONGS[name]);
     const first = sim.log.find((x) => x.kind === 'first');
     assert.ok(first && first.t - sim.start < 25, name);

@@ -38,6 +38,9 @@ export const WEIGHTS = {
   looseFrom: 0.2,      // kick share on the beat where the loose house rule starts
   looseSpan: 0.4,      // ...and reaches full
   looseTrust: 0.9,     // how much a loose house beat counts against a strict steady kick
-  softClub: 0.9,       // a steady club-pace kick counts as this strong for Club even when soft
+  busyGap: [0.33, 0.56], // kick gaps (s) that may count as house even when the tempo is wrong
+  busyFrom: 0.6,       // kick rate per beat where many soft kicks start to count
+  busyTrust: 1,        // how much busy soft kicks count as a steady club beat
+  softClub: 1,       // a steady club-pace kick counts as this strong for Club even when soft
   unlockedTrust: 0.6,  // rhythm evidence counts this much until the tempo locks
 };

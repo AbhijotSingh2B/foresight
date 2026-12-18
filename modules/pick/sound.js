@@ -132,7 +132,11 @@ export class SoundTracker {
     const pace = this.p ? 60 / this.p : pulse ? 60 / pulse.m : 0;
     const house = pace >= b0 && pace <= b1 ? 1 : 0;
     const loose = pulse && (!this.p || this.pulseFit(pulse.m) >= 0.8) ? clamp((pulse.reg - W.looseFrom) / W.looseSpan) : 0;
-    const steady = Math.max(strict, W.looseTrust * house * groove * (1 - calm) * loose);
+    const avg0 = this.str.w > 0.5 ? this.str.s / this.str.w : 0.5;
+    const strong0 = clamp((avg0 - W.strongFrom) / W.strongSpan);
+    // Many soft kicks at a house gap in a groove are house even when the tempo is read wrong and gaps do not fit it.
+    const busy = pulse && pulse.m >= W.busyGap[0] && pulse.m <= W.busyGap[1] ? clamp((kr - W.busyFrom) / 0.3) * groove * (1 - calm) * (1 - strong0) : 0;
+    const steady = Math.max(strict, W.looseTrust * house * groove * (1 - calm) * loose, W.busyTrust * busy);
     const avg = this.str.w > 0.5 ? this.str.s / this.str.w : 0.5;
     const strong = clamp((avg - W.strongFrom) / W.strongSpan);
     const density = kr + sr + 0.25 * hr;
@@ -144,14 +148,15 @@ export class SoundTracker {
     const gapHouse = !this.p && house && steady > 0.5;
     const tempo = this.p ? 0.5 + 0.5 * clamp((60 / this.p - t0) / (t1 - t0)) : gapHouse ? 1 : 0.8;
     const conf = this.p || gapHouse ? 1 : W.unlockedTrust;
-    const fit = pulse ? (gapHouse ? 1 : this.pulseFit(pulse.m)) : 0;
+    const fit = pulse ? (gapHouse ? 1 : Math.max(this.pulseFit(pulse.m), busy > 0 ? 1 : 0)) : 0;
     // A very steady kick on the beat at a club pace is house even when the kicks are soft.
     const lock = steady * fit * tempo;
     const clubStrong = Math.max(strong, W.softClub * lock * lock);
     const club = pulse ? steady * fit * clamp(kr / 0.4) * conf * (1 - 0.6 * calm) * tempo * (0.3 + 0.7 * clubStrong) : 0;
     const irregular = pulse ? 1 - steady : 0.5;
     const drums = clamp(density / 2) * (0.3 + 0.7 * irregular) * (0.15 + 0.85 * strong) * conf + 0.1 * clamp(this.n.fill / 2);
-    const softGroove = groove * (1 - Math.max(strong, lock * lock)) * clamp(seen / 4);
+    // Many kicks at once is not a soft groove: it needs calm or a low kick rate.
+    const softGroove = groove * (1 - Math.max(strong, lock * lock)) * clamp(seen / 4) * Math.max(calm, 1 - clamp((kr - W.busyFrom) / 0.4));
     let flow = 0.65 * calm + 0.35 * (rhythmSeen ? 1 - clamp(density) : 0.5) + 0.8 * softGroove;
     if (this.vocal.w > 2) flow += 0.15 * (this.vocal.s / this.vocal.w) * calm;
     if (this.energy.w > 2) flow += 0.1 * (1 - this.energy.s / this.energy.w) * calm;
