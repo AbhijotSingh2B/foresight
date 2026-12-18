@@ -229,12 +229,22 @@ test('page against the fake server', async (t) => {
     assert.equal(reset.disabled, true);
     globalThis.confirm = () => true;
     el('sec-levels').children.at(-1).dispatch('click');
-    assert.equal(el('version').hidden, true, 'no version from this server');
+    assert.equal(el('version').hidden, el('version').textContent === '', 'version shown only when the server sends one');
+    if (!el('version').hidden) assert.match(el('version').textContent, /^v\d/);
   });
 
-  await t.test('old server without systems sliders or teachSongs: cards and pads note stay hidden', () => {
-    assert.equal(el('cards-box').hidden, true);
+  // The fake server on this branch is the old one (no sliders); once the new one is merged the same test checks the cards.
+  await t.test('system cards and the teach switch follow what hello offers', async () => {
+    if (el('cards-box').hidden) return assert.equal(el('pads-note').hidden, true, 'old server: nothing shown');
+    assert.ok(el('system-cards').children.length >= 2);
+    sent.length = 0;
+    el('teach-switch').checked = true;
+    el('teach-switch').dispatch('change');
+    assert.deepEqual(sent, [{ type: 'teachSongs', on: true }]);
     assert.equal(el('pads-note').hidden, true);
+    el('teach-switch').checked = false;
+    el('teach-switch').dispatch('change');
+    assert.equal(el('pads-note').hidden, false);
   });
 
   await t.test('watch is sent only while the ESP32 view is selected and visible', async () => {

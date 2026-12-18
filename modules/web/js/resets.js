@@ -15,9 +15,18 @@ export const FALLBACK_DEFAULTS = Object.freeze({
   teachSongs: true,
 });
 
+// Defaults from hello: { show, sensitivity, teachSongs, delay: { on, seconds }, powerLimit }; anything missing falls back.
 export function showDefaults(defaults) {
-  const show = defaults && typeof defaults === 'object' && defaults.show && typeof defaults.show === 'object' ? defaults.show : {};
-  return { ...FALLBACK_DEFAULTS, ...show };
+  const d = defaults && typeof defaults === 'object' ? defaults : {};
+  const show = d.show && typeof d.show === 'object' ? d.show : {};
+  return {
+    ...FALLBACK_DEFAULTS,
+    ...show,
+    teachSongs: typeof d.teachSongs === 'boolean' ? d.teachSongs : FALLBACK_DEFAULTS.teachSongs,
+    delayOn: typeof d.delay?.on === 'boolean' ? d.delay.on : false,
+    delaySeconds: Number.isFinite(d.delay?.seconds) ? d.delay.seconds : 1.5,
+    powerLimit: Number.isFinite(d.powerLimit) ? d.powerLimit : 0,
+  };
 }
 
 export const sameValue = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-6 : a === b);

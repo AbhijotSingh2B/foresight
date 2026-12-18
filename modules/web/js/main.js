@@ -71,7 +71,8 @@ function paintVersion(version) {
 const LOOK_KEY = 'lightshow.previewLook';
 function savedLook() {
   try {
-    return localStorage.getItem(LOOK_KEY) === 'simple' ? 'simple' : 'realistic';
+    const saved = localStorage.getItem(LOOK_KEY);
+    return ['simple', 'diffused'].includes(saved) ? saved : 'realistic';
   } catch {
     return 'realistic';
   }
@@ -79,7 +80,7 @@ function savedLook() {
 const lookSwitch = segmented($('look-switch'), {
   name: 'previewLook',
   label: 'Preview look',
-  options: [{ value: 'simple', label: 'Simple' }, { value: 'realistic', label: 'Realistic strip' }],
+  options: [{ value: 'diffused', label: 'Diffused' }, { value: 'simple', label: 'Simple' }, { value: 'realistic', label: 'Realistic' }],
   onChange: (value) => {
     preview.setLook(value);
     try {
@@ -158,6 +159,9 @@ function handleMessage(message) {
       preview.setLedfx(status.ledfxActive);
       controls.applyState(message);
       paintPreviewNote();
+      break;
+    case 'sliders':
+      controls.applySliders(message.systemSliders);
       break;
     case 'log':
       eventLog.add(message.line);

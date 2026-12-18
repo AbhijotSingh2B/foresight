@@ -168,7 +168,15 @@ export function createControls({ send }) {
   }
 
   const teachSwitch = $('teach-switch');
-  teachSwitch.addEventListener('change', () => edit('teachSongs', teachSwitch.checked));
+  // Not a normal setting: the server has its own message for it.
+  function setTeach(on) {
+    shown.teachSongs = on;
+    sync.edit('teachSongs', on);
+    widgets.teachSongs.set(on);
+    send({ type: 'teachSongs', on });
+    resets.refresh();
+  }
+  teachSwitch.addEventListener('change', () => setTeach(teachSwitch.checked));
   // Shown only when the server has the setting; the pads note appears while the pads do not teach song memory.
   widgets.teachSongs = {
     set: (value) => {
@@ -328,19 +336,26 @@ export function createControls({ send }) {
     },
   });
   for (const [key, name] of [['theme', 'theme'], ['brightness', 'brightness'], ['energy', 'energy'], ['strobeMode', 'strobe mode'], ['autoStrobe', 'auto strobe'],
-    ['effect', 'effect'], ['strobePower', 'strobe power'], ['strobePattern', 'strobe pattern'], ['strobeShape', 'strobe shape'], ['strobeSteps', 'my strobe pattern'], ['teachSongs', 'pads teach song memory']]) {
+    ['effect', 'effect'], ['strobePower', 'strobe power'], ['strobePattern', 'strobe pattern'], ['strobeShape', 'strobe shape'], ['strobeSteps', 'my strobe pattern']]) {
     resets.add(showEntry(key, name));
   }
+  resets.add({
+    id: 'teachSongs',
+    name: 'pads teach song memory',
+    host: $('rh-teachSongs'),
+    differs: () => shown.teachSongs !== undefined && shown.teachSongs !== defaults.teachSongs,
+    reset: () => setTeach(defaults.teachSongs),
+  });
   resets.add({
     id: 'powerLimit',
     name: 'power limit',
     host: $('rh-powerLimit'),
-    differs: () => limitNow > 0 && limitNow < Number(powerInput.max),
+    differs: () => (defaults.powerLimit > 0 ? limitNow !== defaults.powerLimit : limitNow > 0 && limitNow < Number(powerInput.max)),
     reset: () => {
-      limitNow = 0;
-      sync.edit('powerLimit', 0);
-      send({ type: 'powerLimit', milliamps: 0 });
-      paintPower(powerView({ ...power, limit: 0 }));
+      limitNow = defaults.powerLimit;
+      sync.edit('powerLimit', limitNow);
+      send({ type: 'powerLimit', milliamps: limitNow });
+      paintPower(powerView({ ...power, limit: limitNow }));
     },
   });
   resets.add({
@@ -358,21 +373,21 @@ export function createControls({ send }) {
     id: 'delayOn',
     name: 'delayed mode',
     host: $('rh-delayOn'),
-    differs: () => delayOn,
+    differs: () => delayOn !== defaults.delayOn,
     reset: () => {
-      delayOn = false;
-      delaySwitch.checked = false;
-      sync.edit('delayOn', false);
-      delaySender.push({ on: false });
+      delayOn = defaults.delayOn;
+      delaySwitch.checked = delayOn;
+      sync.edit('delayOn', delayOn);
+      delaySender.push({ on: delayOn });
     },
   });
   resets.add({
     id: 'delaySeconds',
     name: 'delay',
     host: $('rh-delaySeconds'),
-    differs: () => !sameValue(delaySeconds, DELAY_RANGE.fallback),
+    differs: () => !sameValue(delaySeconds, defaults.delaySeconds),
     reset: () => {
-      delaySeconds = DELAY_RANGE.fallback;
+      delaySeconds = defaults.delaySeconds;
       sync.edit('delaySeconds', delaySeconds);
       paintDelaySeconds(delaySeconds);
       delaySender.push({ seconds: delaySeconds });
@@ -451,9 +466,16 @@ export function createControls({ send }) {
       $('pc-only').hidden = isPhone;
       if (isPhone) $('delay-box').hidden = true;
       applySettings(message.settings ?? {});
+      cards.setValues(message.systemSliders);
+      if (typeof message.teachSongs === 'boolean') {
+        shown.teachSongs = message.teachSongs;
+        widgets.teachSongs.set(message.teachSongs);
+        resets.refresh();
+      }
       applyPhone(message.phone);
     },
     applySettings,
+    applySliders: (systemSliders) => cards.setValues(systemSliders),
     applyState(state) {
       bpm = Number(state.bpm) || 0;
       paintStep(state.beat);

@@ -25,6 +25,8 @@ export class StripView {
     this.wall = makeCanvas();
     this.art = makeCanvas();
     this.look = 'realistic';
+    this.line = makeCanvas();
+    this.lineData = null;
     this.bloom = [makeCanvas(), makeCanvas(), makeCanvas()];
     this.width = 0;
     this.height = 0;
@@ -48,7 +50,7 @@ export class StripView {
   }
 
   setLook(look) {
-    this.look = look === 'simple' ? 'simple' : 'realistic';
+    this.look = ['simple', 'diffused'].includes(look) ? look : 'realistic';
     this.layout = null;
   }
 
@@ -75,6 +77,7 @@ export class StripView {
   // `rgb` is null for the idle strip shown before any frame arrives.
   draw(rgb, counts) {
     if (!this.width) return;
+    if (this.look === 'diffused') return this.drawDiffused(rgb, counts);
     const key = counts.join();
     if (!this.layout || this.layoutKey !== key) {
       this.layout = this.makeLayout(counts);
@@ -153,6 +156,42 @@ export class StripView {
     }
   }
 }
+
+// Diffused look: one pixel per LED on a 1-pixel-tall canvas, stretched across the width with smoothing on,
+// so the strip reads as a smooth gradient, as if behind a perfect diffuser. One drawImage per strip per frame.
+StripView.prototype.drawDiffused = function drawDiffused(rgb, counts) {
+  const ctx = this.ctx;
+  const w = this.canvas.width;
+  const h = this.canvas.height;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = WALL;
+  ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const band = h / counts.length;
+  let offset = 0;
+  counts.forEach((count, row) => {
+    if (this.line.width !== count) {
+      this.line.width = count;
+      this.line.height = 1;
+      this.lineData = null;
+    }
+    const lineCtx = this.line.getContext('2d');
+    this.lineData ??= lineCtx.createImageData(count, 1);
+    const data = this.lineData.data;
+    for (let i = 0; i < count; i++) {
+      const o = (offset + i) * 3;
+      data[i * 4] = rgb ? rgb[o] : 0;
+      data[i * 4 + 1] = rgb ? rgb[o + 1] : 0;
+      data[i * 4 + 2] = rgb ? rgb[o + 2] : 0;
+      data[i * 4 + 3] = 255;
+    }
+    lineCtx.putImageData(this.lineData, 0, 0);
+    ctx.drawImage(this.line, 0, row * band + band * 0.1, w, band * 0.8);
+    offset += count;
+  });
+};
 
 // Rewritten below the class so the simple look stays untouched.
 StripView.prototype.drawDiodes = function drawDiodes(rgb, count, scale) {
