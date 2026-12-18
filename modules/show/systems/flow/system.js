@@ -8,19 +8,19 @@ const RISE_TIME = 0.4;
 const FALL_TIME = 1.2;
 const BLOOM_RISE = 0.6;
 const BLOOM_SETTLE = 2;
-const FLOOR = 0.33; // Perceived level of the dim wash (about 8% linear light; glow scales it).
-const SILENT_FLOOR = 0.27;
+const FLOOR = 0.26; // Perceived level of the dim wash (about 5% linear light; glow scales it).
+const SILENT_FLOOR = 0.21;
 // How deep the swells go, in perceived level on top of the wash.
-const DEPTH0 = 0.02;
-const DEPTH1 = 0.1;
+const DEPTH0 = 0.01;
+const DEPTH1 = 0.07;
 const BLOOM = 0.09;
-const BREATH = 0.025; // Two breaths per colour cycle, in perceived level.
+const BREATH = 0.015; // Two breaths per colour cycle, in perceived level.
 const MAX_SPARKLES = 16;
 const ATTACK = 0.03;
 const NOTE_CHORD = 3; // Sparkles one onset may start.
 const NOTE_REACH = 0.15; // A note's reported time may be this much older than now.
 const JITTER = 0.04; // Of the strip, so repeated notes do not stack.
-const WHITEN = 0.3;
+const WHITEN = 0.1;
 const SPARKLE_WARM = 0.15;
 const MAX_TURN = 90; // Degrees of hue a second at most, so a half turn takes 2 s (4 s in calm parts).
 const MAX_WARM = 0.3;
@@ -107,7 +107,7 @@ export class FlowSystem extends BaseSystem {
     const strength = clamp01(Number.isFinite(e.strength) ? e.strength : 0.5);
     const at = Number.isFinite(e.time) ? Math.min(t, Math.max(e.time, t - NOTE_REACH)) : t;
     const x = clamp01(clamp01(e.pitch) + (this.random() - 0.5) * 2 * JITTER);
-    this.spark(at, x, 0.55 + 0.45 * strength, strength > 0.6 ? 1 : 0.6, this.sparkleLife());
+    this.spark(at, x, 0.8 + 0.2 * strength, strength > 0.6 ? 1 : 0.7, this.sparkleLife());
   }
 
   // How long a sparkle lasts: 0.4 s in loud parts to 1.2 s in soft ones, scaled by the fade slider.
@@ -115,7 +115,7 @@ export class FlowSystem extends BaseSystem {
     return lerp(1.2, 0.4, clamp01(this.loud / 0.7)) * this.slider('fade', 1);
   }
 
-  // x is 0..1 along the strip; sigma is the width in LEDs (0.6: one LED, 1: two).
+  // x is 0..1 along the strip; sigma is the width in LEDs (0.7: a core with a faint neighbour, 1: two LEDs).
   spark(start, x, amp, sigma, life) {
     const list = this.sparkles;
     if (list.length >= MAX_SPARKLES) {
@@ -214,8 +214,8 @@ export class FlowSystem extends BaseSystem {
     const noted = t - this.lastNote < 0.6;
     const rate = (0.25 + 3 * levels.high + 14 * rise) * (noted ? 0.2 : 1) * this.slider('sparkle', 1);
     if (this.random() >= 1 - Math.exp(-rate * dt)) return;
-    const amp = 0.35 + 0.25 * clamp01(levels.high * 1.5 + 6 * rise);
-    this.spark(t, this.random(), amp, 0.6, 0.7 * this.sparkleLife());
+    const amp = 0.6 + 0.2 * clamp01(levels.high * 1.5 + 6 * rise);
+    this.spark(t, this.random(), amp, 0.7, 0.7 * this.sparkleLife());
   }
 
   // The second colour is the theme colour nearest to the main one, so the two always sit close in hue.
@@ -303,7 +303,8 @@ export class FlowSystem extends BaseSystem {
 
   // Where along the first-to-second colour blend a point of the strip sits.
   washAt(pos) {
-    return smoothstep(-1.1, 1.3, Math.cos(TAU * (this.phase - 0.8 * pos)));
+    // Mostly the first colour, with only a slow, subtle drift towards the second.
+    return 0.3 * smoothstep(-1.1, 1.3, Math.cos(TAU * (this.phase - 0.8 * pos)));
   }
 
   // Adds each live sparkle over the wash: a soft dot in a whiter, slightly warmer tint of the theme colour.

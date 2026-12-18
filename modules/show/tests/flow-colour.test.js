@@ -19,7 +19,7 @@ slow('a held low level keeps colours alive in 8 bits, from brightness 0.75 up', 
         if (last) for (let i = 0; i < bytes.length; i++) worstStep = Math.max(worstStep, Math.abs(bytes[i] - last[i]));
         last = bytes;
       }
-      assert.ok(smallest >= 8, `${theme.id} at ${brightness}: brightest channel of the dimmest LED is ${smallest}/255`);
+      assert.ok(smallest >= 5, `${theme.id} at ${brightness}: brightest channel of the dimmest LED is ${smallest}/255`);
       assert.ok(worstStep <= 2, `${theme.id} at ${brightness}: a channel jumped ${worstStep} steps in one frame`);
     }
   }
