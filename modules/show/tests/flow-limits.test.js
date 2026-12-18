@@ -37,7 +37,7 @@ slow('the whole strip is never dark, and the limiter has nothing to do in normal
   };
   const frames = run(make({}, 60, limiter), 120);
   assert.equal(acted, 0);
-  assert.ok(Math.min(...frames.map((f) => f.mean)) > 0.05);
+  assert.ok(Math.min(...frames.map((f) => f.mean)) > 0.02);
 });
 
 slow('random pad pressing and drops at any rate keep every limit', () => {

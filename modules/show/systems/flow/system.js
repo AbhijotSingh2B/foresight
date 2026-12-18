@@ -1,4 +1,4 @@
-import { TAU, clamp01, lerp, smoothstep, toLinear } from '../../util.js';
+import { TAU, clamp01, lerp, makeRandom, smoothstep, toLinear } from '../../util.js';
 import { BaseSystem } from '../base.js';
 
 const CYCLE_BARS = 8;
@@ -8,12 +8,20 @@ const RISE_TIME = 0.4;
 const FALL_TIME = 1.2;
 const BLOOM_RISE = 0.6;
 const BLOOM_SETTLE = 2;
-const FLOOR = 0.5; // Perceived level of the quiet hold. Any dimmer and 8-bit LEDs lose the colour.
-const SILENT_FLOOR = 0.34;
-// How deep the swells go. A swing this size in mean light stays under the flash threshold of 0.1.
-const DEPTH0 = 0.03;
-const DEPTH1 = 0.075;
+const FLOOR = 0.33; // Perceived level of the dim wash (about 8% linear light; glow scales it).
+const SILENT_FLOOR = 0.27;
+// How deep the swells go, in perceived level on top of the wash.
+const DEPTH0 = 0.02;
+const DEPTH1 = 0.1;
 const BLOOM = 0.09;
+const BREATH = 0.025; // Two breaths per colour cycle, in perceived level.
+const MAX_SPARKLES = 16;
+const ATTACK = 0.03;
+const NOTE_CHORD = 3; // Sparkles one onset may start.
+const NOTE_REACH = 0.15; // A note's reported time may be this much older than now.
+const JITTER = 0.04; // Of the strip, so repeated notes do not stack.
+const WHITEN = 0.3;
+const SPARKLE_WARM = 0.15;
 const MAX_TURN = 90; // Degrees of hue a second at most, so a half turn takes 2 s (4 s in calm parts).
 const MAX_WARM = 0.3;
 const REFERENCE_SHARE = 0.6;
@@ -40,9 +48,11 @@ function paint(tone, out) {
 const follow = (value, target, dt, up, down) => value + (target - value) * (1 - Math.exp(-dt / (target > value ? up : down)));
 
 /**
- * Flow: candlelight that breathes with the singer. Two neighbouring theme colours drift along the strip
- * over about 8 bars, light follows smoothed loudness, vocals warm and lift the centre. Drops are a slow
- * bloom, never a flash. It never starts flashes of its own.
+ * Flow: small sparkles over a dim, breathing wash. The wash is two neighbouring theme colours drifting
+ * along the strip at about 8 to 15% light, swelling a little with loudness; vocals and pads lift it.
+ * Each `note` event (guitar, piano ...) starts a sparkle of 1 or 2 LEDs: low notes left, high notes
+ * right, brighter and wider when struck harder, with a 30 ms attack and a slow fade. Without notes the
+ * treble and hats sparkle gently. Drops are a slow bloom, never a flash. It never flashes on its own.
  */
 export class FlowSystem extends BaseSystem {
   setup() {
@@ -59,6 +69,11 @@ export class FlowSystem extends BaseSystem {
     this.second = new Float32Array(3); // The colour drifting in, linear RGB at peak 1.
     this.secondSet = false;
     this.rgb = new Float32Array(3);
+    this.random = makeRandom(20261218);
+    this.sparkles = []; // { pos (LED units), start, amp, sigma, life, x (colour position) }
+    this.lastNote = -Infinity;
+    this.noteBurst = { at: -Infinity, count: 0 };
+    this.high = 0; // Smoothed treble, to tell a hat from the steady level.
     this.tone = { first: 0, second: 0, accent: new Float32Array(3) };
   }
 
@@ -73,6 +88,42 @@ export class FlowSystem extends BaseSystem {
 
   get mayStrobe() {
     return false;
+  }
+
+  onResize() {
+    this.sparkles.length = 0;
+  }
+
+  onEvent(e, t) {
+    if (e.type !== 'note' || !Number.isFinite(e.pitch)) return;
+    const burst = this.noteBurst;
+    if (t - burst.at > 0.05) {
+      burst.at = t;
+      burst.count = 0;
+    }
+    if (burst.count >= NOTE_CHORD) return;
+    burst.count++;
+    this.lastNote = t;
+    const strength = clamp01(Number.isFinite(e.strength) ? e.strength : 0.5);
+    const at = Number.isFinite(e.time) ? Math.min(t, Math.max(e.time, t - NOTE_REACH)) : t;
+    const x = clamp01(clamp01(e.pitch) + (this.random() - 0.5) * 2 * JITTER);
+    this.spark(at, x, 0.55 + 0.45 * strength, strength > 0.6 ? 1 : 0.6, this.sparkleLife());
+  }
+
+  // How long a sparkle lasts: 0.4 s in loud parts to 1.2 s in soft ones, scaled by the fade slider.
+  sparkleLife() {
+    return lerp(1.2, 0.4, clamp01(this.loud / 0.7)) * this.slider('fade', 1);
+  }
+
+  // x is 0..1 along the strip; sigma is the width in LEDs (0.6: one LED, 1: two).
+  spark(start, x, amp, sigma, life) {
+    const list = this.sparkles;
+    if (list.length >= MAX_SPARKLES) {
+      let weakest = 0;
+      for (let i = 1; i < list.length; i++) if (list[i].start < list[weakest].start) weakest = i;
+      list.splice(weakest, 1);
+    }
+    list.push({ pos: x * (this.count - 1), x, start, amp, sigma, life });
   }
 
   onDrop(t) {
@@ -127,6 +178,7 @@ export class FlowSystem extends BaseSystem {
 
     const target = this.locked ? c.period : FREE_PERIOD;
     this.beatLength = follow(this.beatLength, target, dt, 3, 3);
+    this.idleSparkles(t, dt);
     this.phase = (this.phase + dt / (CYCLE_BARS * BEATS_PER_BAR * this.beatLength)) % 1;
     if (!this.secondSet) this.mixColour(t);
     // A new colour pair or base crossfades, turning along the shortest way round the hue circle
@@ -137,7 +189,7 @@ export class FlowSystem extends BaseSystem {
     const from = hueSat(main);
     const to = hueSat(next);
     const gap = ((to.hue - from.hue + 540) % 360) - 180;
-    this.turn(this.firstTone, from.hue, from.sat, blend, (this.moment === 'calm' ? MAX_TURN / 2 : MAX_TURN) * dt * this.slider('drift', 1));
+    this.turn(this.firstTone, from.hue, from.sat, blend, (this.moment === 'calm' ? MAX_TURN / 2 : MAX_TURN) * dt);
     // The second colour keeps its small distance in hue from the first, however the first moves, so
     // the two never pass through each other and the middle between them never goes grey.
     const second = this.secondTone;
@@ -148,6 +200,22 @@ export class FlowSystem extends BaseSystem {
     paint(this.firstTone, this.first);
     paint(second, this.second);
     this.secondSet = true;
+  }
+
+  // With no notes, the treble and hats sparkle gently. Total silence stays still.
+  idleSparkles(t, dt) {
+    const { levels } = this.ctx;
+    const sound = levels.bass + levels.low + levels.mid + levels.high;
+    const rise = Math.max(0, levels.high - this.high);
+    this.high = follow(this.high, levels.high, dt, 0.25, 0.25);
+    const list = this.sparkles;
+    for (let i = list.length - 1; i >= 0; i--) if (t - list[i].start >= list[i].life) list.splice(i, 1);
+    if (sound < 0.05) return;
+    const noted = t - this.lastNote < 0.6;
+    const rate = (0.25 + 3 * levels.high + 14 * rise) * (noted ? 0.2 : 1) * this.slider('sparkle', 1);
+    if (this.random() >= 1 - Math.exp(-rate * dt)) return;
+    const amp = 0.35 + 0.25 * clamp01(levels.high * 1.5 + 6 * rise);
+    this.spark(t, this.random(), amp, 0.6, 0.7 * this.sparkleLife());
   }
 
   // The second colour is the theme colour nearest to the main one, so the two always sit close in hue.
@@ -210,26 +278,57 @@ export class FlowSystem extends BaseSystem {
     const c = this.ctx;
     const { energy } = this.settings;
     const bloom = this.bloomLevel(t) * (this.bloom?.size ?? 0);
-    const depth = (DEPTH0 + DEPTH1 * energy) * this.slider('swell', 1);
-    const swell = this.floor + depth * this.loud + 0.012 * this.kick;
+    const depth = DEPTH0 + DEPTH1 * energy;
+    const glow = this.slider('glow', 1);
     const voice = this.vocal;
+    // The wash: the floor, a slow breath, a little swell with loudness and a lift from voices and pads.
+    const swell = glow * (this.floor + BREATH * Math.sin(2 * TAU * this.phase) + depth * this.loud + 0.02 * voice) + 0.012 * this.kick;
     const rgb = this.rgb;
     this.readTone();
     for (let i = 0; i < this.count; i++) {
       const centre = 1 - c.dist[i] * c.dist[i];
-      const wave = Math.cos(TAU * (this.phase - 0.8 * c.pos[i]));
-      const x = smoothstep(-1.1, 1.3, wave);
-      const warm = MAX_WARM * (0.7 * voice + bloom) * centre * centre;
+      const x = this.washAt(c.pos[i]);
+      const warm = MAX_WARM * (0.5 * voice + bloom) * centre * centre;
       this.colourAt(x, Math.min(0.5, warm), rgb);
-      const level =
-        swell + 0.06 * voice * (centre - 0.3) + BLOOM * bloom * (1 - 0.5 * c.dist[i]) + this.gather * (0.07 * centre - 0.04 * c.dist[i]);
+      const level = swell + 0.06 * glow * voice * (centre - 0.3) + BLOOM * bloom * (1 - 0.5 * c.dist[i]) + this.gather * (0.07 * centre - 0.04 * c.dist[i]);
       // Colours with less light in them (blue) get a little more, so drifting never changes the mean light.
       const share = (rgb[0] + rgb[1] + rgb[2]) / 3;
       const lin = Math.min(1, toLinear(level) * Math.pow(REFERENCE_SHARE / share, EVENNESS)) * gain;
       const k = i * 3;
       for (let ch = 0; ch < 3; ch++) this.base[k + ch] = rgb[ch] * lin;
     }
+    this.drawSparkles(t, gain, rgb);
     return 0;
+  }
+
+  // Where along the first-to-second colour blend a point of the strip sits.
+  washAt(pos) {
+    return smoothstep(-1.1, 1.3, Math.cos(TAU * (this.phase - 0.8 * pos)));
+  }
+
+  // Adds each live sparkle over the wash: a soft dot in a whiter, slightly warmer tint of the theme colour.
+  drawSparkles(t, gain, rgb) {
+    const base = this.base;
+    for (const s of this.sparkles) {
+      const age = t - s.start;
+      if (age < 0 || age >= s.life) continue;
+      const fade = 1 - age / s.life;
+      const level = toLinear(s.amp * Math.min(1, age / ATTACK) * fade * fade) * gain;
+      if (level <= 0) continue;
+      this.colourAt(this.washAt(s.x), SPARKLE_WARM, rgb);
+      const peak = Math.max(rgb[0], rgb[1], rgb[2]) || 1;
+      const lo = Math.max(0, Math.floor(s.pos - 3));
+      const hi = Math.min(this.count - 1, Math.ceil(s.pos + 3));
+      for (let i = lo; i <= hi; i++) {
+        const d = (i - s.pos) / s.sigma;
+        const w = Math.exp(-d * d) * level;
+        if (w < 0.002) continue;
+        for (let ch = 0; ch < 3; ch++) {
+          const k = i * 3 + ch;
+          base[k] = Math.min(1, base[k] + lerp(rgb[ch] / peak, 1, WHITEN) * w);
+        }
+      }
+    }
   }
 
   effectName(t) {
