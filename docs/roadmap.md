@@ -13,10 +13,6 @@ Everything we've talked about adding, in one place. Details for some items are i
 - **Better first-play drops.** Catch drops on a song's first play, especially songs with a deep bass hit just before the drop.
 - **BPM double lock.** Stop BPM from locking at double on a first play.
 - **Song recognition services.** A Shazam-like service running in the background to name songs and pull info, with Punjabi songs in mind.
-- **Song info before it plays** (needs the owner's OK; sends title and artist, with its own switch):
-  - Deezer's free API for the song's BPM, so tempo is right from the first second.
-  - YouTube chapters and the "Most replayed" graph for where parts and big moments are. Windows gives the title but not the video link, so it needs a search.
-- **Learn while playing.** Save each part of a song as it's heard, so a half-played song is half known next time, not only after a full play is studied.
 - **Genres from Last.fm.** A second genre source, if MusicBrainz is too often missing. Needs a key.
 
 ## Light systems and looks
@@ -57,3 +53,10 @@ Everything we've talked about adding, in one place. Details for some items are i
 
 ## Compare anything, on demand (owner, 2026-12-18)
 LedFx comparison is off. Later: an option to compare whatever the owner picks, side by side, each one switched on separately: two of our systems, one of our systems against LedFx, or before/after a change. Only the picked comparison runs, so nothing extra costs CPU when it's off.
+## Song traces (not built yet)
+
+Save each song's analyser measurements so tuning can replay real songs without audio:
+- When `nowPlaying` has a key, record `onFrame` data (`loud` and the five bands, log-quantised to 16 bits, delta coded, planar), plus events and tempo samples every second, to `data/traces/<safe key>.json.gz` (Node zlib), one file per song, overwritten on replay, capped at 10 minutes and 50 files (oldest removed). Never audio.
+- All frames are needed: onset peaks are picked over 3 frames of 10.7 ms, so decimating to 25 a second changes the events. Expect about 56 000 frames and roughly 300 to 450 KB gzipped for 10 minutes.
+- Setting `saveTraces` (default on) in `store.data`, and a line in `docs/modules.md`.
+- `node modules/listen/tools/replay.js <trace>`: decode, make `new Analyser(rate)`, call `feedFrame(loud * Math.SQRT2, [bass, low, mid, high, air].map((v) => v * Math.SQRT2))` for every frame, and print events, mood changes and tempo changes. `feedFrame` already exists and reproduces the decisions (hits, drops, sections, moods, tempo) from those values.

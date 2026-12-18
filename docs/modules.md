@@ -35,17 +35,31 @@ a.tempo.bpm, a.tempo.period, a.tempo.confidence, a.tempo.locked
 a.tempo.beatAt(time)       // fractional beat number; whole numbers are on the beat, multiples of 4 start a bar
 a.tempo.setManual(bpm, time)  // from tap tempo; holds for 60 s
 // events: { type: 'kick'|'snare'|'hat'|'hit'|'drop'|'section', time, strength: 0..1 }
+// events: { type: 'note', time, pitch: 0..1, strength: 0..1 }   plucked or struck melodic notes
+a.noteDetection = true;    // false switches the note detector off
 ```
 
 `section` marks the start of a new song part (verse, chorus, build, drop, breakdown): the last 4 s differ clearly in band levels from the 4 s before. `time` is when the part began; it is reported 4 to 5 s later, at most once every 8 s, and never on a steady groove. `strength` is how clear the change was. Unknown event types are ignored by both shows.
 
 A bass return after a gap only counts as a drop once mid and high sounds follow within 0.3 s (about 0.2 s delay), so a lone deep hit before the drop is skipped. A part that gets far louder with no bass gap is a drop after 0.4 s. Slow songs near 88 BPM are no longer taken at 176 unless the bass pulses on every fast beat.
 
+**Repetition, slow music and big moments.**
+- A hit is a broadband onset well above the usual, or any drum hit that rises well above what the pattern did at the same place in the last 2 to 4 bars (a lone tom, crash or a fill's last hit, even when it is not loud overall). Strength is how far it stands out: under 0.4 small, 0.4 to 0.75 medium, over 0.75 big. At most one hit every 4 s (1.5 s for a hit 5 times above the pattern).
+- An accent that comes back every 1, 2 or 4 bars at a similar size and loudness is part of the groove: after 3 occurrences it is no longer a hit until the pattern breaks (`repeat.js`). Such an accent is also never a drop.
+- A drop needs contrast with the last 8 s: a build, a bass gap clearly longer than the usual ones (not gaps coming at a steady spacing), or much more energy. A louder part with no gap is only trusted after 10 s of the song. One drop per 16 s; a second sooner only with a build in between, or when song memory says one is due (6 s).
+- Big moments in songs without EDM drops are drops too: a cut to silence (0.3 to 2.4 s after 6 s of sound) and back in on a bass hit; the first big bass note after 4 s or more of quiet (not after a build, not when it repeats); a sudden steady change of brightness and busyness at a similar level (a beat switch). Strength is by contrast.
+- A mood holds for at least 2 bars (4 s with no tempo, at most 9 s) before it changes. Silence and drop come at once.
+- A build-up (rising energy, brightness or density over 2 to 8 bars, with or without the bass leaving) is sensed after about 1 s of rising, then held and only ever rises until the drop, a cut, or until the energy has stayed under 60% of the build's peak for a whole bar. A short dip (a snare-roll gap, a filter sweep) does not end it. Rises that come back every bar in a repeating pattern are not builds.
+- Tempo: range 60 to 190. A grooving song at 120 to 160 with busy hats whose bass pulse does not follow the fast beat is taken at half (68 rather than 136). A locked tempo ignores wobble under 1.5% and moves slowly; a jump to 3:2, 2:3, 4:3, 3:4 or an octave needs a fit 1.4 times better than the held tempo for 8 s (octaves 45 s) unless song memory knows the tempo. Real changes of tempo (not these ratios) are followed after about 2 s of clear evidence.
+- `a.feedFrame(loudness, amplitudes[5])` runs the decision half of one analysis step from stored band amplitudes (no audio), for replaying a recorded song.
+
 `a.onFrame = (frame) => {}` is an optional hook called once per analysis step (about 94 a second) with raw, un-levelled measurements:
 `{ time, loud, bass, low, mid, high, air, onset, kick }`. `loud` and the bands are linear RMS, `onset` is the combined onset value fed to the tempo tracker, `kick` is the bass flux. The object may be reused, so receivers copy what they keep.
 
+`note` marks the onset of a plucked or struck melodic note (guitar, piano, sitar, harmonium, synth lead). `pitch` maps MIDI 40 (E2) to 0 and 96 (C7) to 1, linear in semitones; `time` is the onset within 30 ms (reported about 50 ms later). Only onsets are sent, never held notes: up to 3 per onset (chords: the clearest) and at most 12 a second, and the same semitone is not repeated within 0.12 s. Method (`notes.js`): a cheap gate on the existing 2048-point spectrum adds up how much spectral peaks rose above the previous frame's neighbouring bins (so vibrato and held notes do not count); on an onset, two 4096-point spectra just after and just before it are subtracted, and the peaks of the difference are matched to harmonic series, which drums do not have. Drums and a steady sung vowel rarely fire. A tuned drum with clean harmonics (tabla) fires, and a bend, a fast run or a strummed chord is only partly right (chords: roughly half the pitches). Cost: about 0.1 ms per frame on average, 1 to 1.5 ms on the frame that analyses an onset.
+
 Also exports `makeTrack({ bpm, rate, sections })`, the generated test music: returns `{ samples, rate, dropTimes, duration }`.
-`sections` is an array of `['groove'|'breakdown'|'build'|'drop'|'silence', bars]`.
+`sections` is an array of `['groove'|'breakdown'|'build'|'drop'|'silence'|'drums', bars]`; `drums` is the groove without bass notes. Tests synthesise plucked, struck and sung tones in `modules/listen/tests/notes-synth.js`.
 
 ## show
 
@@ -109,11 +123,28 @@ Never changes any WLED setting.
 ## audio
 
 ```js
-const c = new AudioCapture();   // EventEmitter: 'format' { rate, device }, 'samples' Float32Array, 'error' { message }, 'status'
+const c = new AudioCapture();   // EventEmitter: 'format' { rate, device }, 'samples' Float32Array, 'error' { message }, 'status', 'delay'
 c.start(); c.stop();
+c.setDelay({ on: true, seconds: 1.5 });   // seconds clamped to 0.5..3; takes effect at once, also across helper restarts
+c.on('delay', ({ on, seconds, ready, input, output, problem }) => {});
 ```
 
-Runs `helper.py` (PyAudioWPatch, WASAPI loopback). Sends real-time zeros while the PC is silent and follows a change of default speakers. The engine rate can change at any `format`.
+Runs `helper.py` (PyAudioWPatch, WASAPI). Sends real-time zeros while the PC is silent and follows a change of default speakers. The engine rate can change at any `format`. `samples` are never delayed.
+
+**Modes, chosen by the helper.**
+- No cable: loopback of the default speakers, exactly as before; `problem` is "VB-CABLE isn't installed".
+- VB-CABLE installed: the cable's sound ("CABLE Output") is always played on to the real speakers (the default output, or if that is a cable the first non-cable output; set `LIGHTSHOW_OUTPUT` to part of a name to choose), so nothing is ever lost. Both the cable and the speakers' loopback stay open, and the samples come from:
+  - delay off: the speakers' loopback, exactly as without the cable (it hears the cable's sound too). A user playing straight to the speakers is never deaf.
+  - delay on: the cable, which is ahead of the speakers. If the cable has been silent for max(3 s, delay + 0.5 s) while the speakers have sound, the loopback is used and `problem` is "Nothing is playing into CABLE Input, so lights aren't ahead of the music". As soon as the cable has sound it is used again. Switching opens nothing, keeps the sample clock running, and sends no `format` unless the rate differs.
+- A change of default speakers is noticed within 2 s, even while music plays (read from the Windows device API, which changes nothing); both streams are then reopened.
+
+**`delay` event.** Emitted on every change (and only then). `on`/`seconds` are what was asked for; `ready` is true only when the cable is found and playback to the speakers is running (delay on or off); `input`/`output` are the device names; `problem` is a short sentence or ''. Problems you can see: "VB-CABLE isn't installed"; "Couldn't play the cable's sound to the speakers (...); using the speakers' own sound" (playback failed, helper fell back to loopback);the "lights aren't ahead" sentence above; "The audio helper stopped; restarting it" / "The audio helper is not running" (from the Node side).
+
+**How the delay is timed.** The helper keeps the cable's frames in a first-in-first-out line; the delay is the frames waiting divided by the rate. With the delay off the target is 40 ms. The cable and the speakers run on separate clocks, so every 10 ms playback callback compares a smoothed fill (about 1 s time constant) with the target and, if it is more than 3 ms off, drops or repeats one frame. That corrects up to 2000 ppm, ten times real drift. A change of seconds skips ahead (shorter) or goes quiet while the line refills (longer). Held sound is only in memory; nothing is stored or printed. Commands go to the helper as JSON lines on stdin: `{"type":"delay","on":true,"seconds":1.5}`.
+
+**Measured.** A simulated hour with the two clocks 400 ppm apart in each direction and 2 ms callback jitter keeps the delay within about 5 ms (limit 20 ms); `tests/helper.test.js` runs five simulated minutes of this.
+
+**Limits.** The speakers must run at the cable's sample rate (both 48000 Hz by default); otherwise the helper falls back to loopback and says so. With delay on, the loopback also hears the delayed playback, so the fallback waits for the cable to be silent longer than the delay.
 
 ## songs
 
@@ -180,6 +211,22 @@ Messages from page, all JSON:
 - `{ type: 'phone', on }` (PC page only)
 
 `phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
+
+- `{ type: 'delay', on, seconds }` (PC page only; `seconds` 0.5 to 3, anything else is ignored)
+
+`phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
+
+`state.delay` is `{ on, seconds, ready, active, input, output, problem }`; `active` is the delay in force (0 when off, not ready, or the helper died). The setting is saved in `settings.json` (`delay`, default off, 1.5 s) and sent to the audio at start. `hello` is unchanged.
+
+### Delayed mode (show side)
+
+The analyser hears the music `d` seconds before the listener does. `ShowLoop` feeds it at once but draws each frame for the moment being heard, `now - d`, so the show knows what is coming (`server/lookahead.js`):
+
+- `History` keeps what the analyser said each frame (levels, moment, build, tempo, beat) in a fixed ring of 512 entries (about 12 s, 40 KB, no allocation per frame). It records only while a delay is on or easing out. The show is rendered from it through a view shaped like the Analyser.
+- Events reach the chooser and the show at their heard time (`event.time + d`); the page's `event` message and drop recording go with them. `section` reaches the chooser at once. Memory positions are the heard ones: song position now minus the lag.
+- A drop the analyser has heard but the listener has not yet, and a drop in song memory, both feed `dropDueIn` and the chooser's `dropIn`; the nearer wins. A remembered drop plays when the listener reaches it.
+- `LagEase` moves the lag at most 0.9 s per second with soft starts and stops, so time never runs backwards, no more than 0.9 of a frame is skipped per frame, and the flash limiter and show are never reset. A change of 0.5 s takes about 1 s, 3 s about 4 s.
+- Delay 0 (off, or the helper not ready) takes the old code path unchanged. The event log gets one line when Delayed mode goes on or off, or its problem changes.
 
 `state.wled` is `WledDevice.status` plus `output: bool`. `state.sim` is `{ typeId, following, milliamps, limited, fps, count }`. `state.audio` is `{ ok, device, message }`. `state.song` is `NowPlaying.current` plus `{ drops, known }`.
 

@@ -1,4 +1,4 @@
-const MIN_BPM = 70;
+const MIN_BPM = 60;
 const MAX_BPM = 190;
 const BPM_STEP = 0.25;
 const WINDOW_SECONDS = 8;
@@ -19,7 +19,7 @@ const JUMP_RUNS = 4;
 const OCTAVE_RUNS = 30;
 const SAME_TEMPO = 0.04;
 // Near 176 and 88 the pulse fits both. A bass pulse on every fast beat says fast; real slow songs score under 0.32.
-const FAST_ZONE = 160;
+const FAST_ZONE = 120;
 const FAST_KICK = 0.42;
 const SLOW_PEAK_SHARE = 0.75;
 const OCTAVE_RUNS_DOWN = 6;
@@ -27,6 +27,15 @@ const OCTAVE_RUNS_DOWN = 6;
 const JUMP_FIT = 1.1;
 const UNLOCK_RUNS = 16;
 const MANUAL_HOLD = 60;
+// A locked tempo only moves for clear evidence: a small wobble is ignored, and a jump to 3:2, 2:3, 4:3, 3:4 or an octave
+// (the same music fits both) must beat the held tempo's fit by a wide margin for a long time.
+const HOLD_BAND = 0.015;
+const LOCKED_GAIN = 0.15;
+const HARMONIC_TOLERANCE = 0.05;
+const HARMONIC_FIT = 1.4;
+const HARMONIC_RUNS = 16;
+const OCTAVE_RUNS_LOCKED = 90;
+const HARMONICS = [1.5, 2 / 3, 4 / 3, 3 / 4];
 
 const prior = (bpm, spread) => Math.exp(-0.5 * (Math.log(bpm / PRIOR_BPM) / spread) ** 2);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -275,7 +284,7 @@ export class Tempo {
       this.candidateRuns = 0;
       this.octaveRuns = Math.max(0, this.octaveRuns - 1);
       if (confidence >= JUMP_CONFIDENCE && ++this.stableRuns >= 2) this.locked = true;
-      this.setPeriod(this.period + (60 / candidateBpm - this.period) * 0.3, now);
+      if (!(this.locked && Math.abs(ratio - 1) < HOLD_BAND)) this.setPeriod(this.period + (60 / candidateBpm - this.period) * (this.locked ? LOCKED_GAIN : 0.3), now);
       return false;
     }
     if (confidence < JUMP_CONFIDENCE) {
@@ -288,7 +297,13 @@ export class Tempo {
       return false;
     }
     const toSlow = this.slowVerdict && candidateBpm < this.bpm;
-    if (octave && !known && ++this.octaveRuns < (toSlow ? OCTAVE_RUNS_DOWN : OCTAVE_RUNS)) return false;
+    const harmonic = !octave && HARMONICS.some((h) => Math.abs(ratio / h - 1) < HARMONIC_TOLERANCE);
+    if ((harmonic || (octave && !toSlow)) && this.locked && !known && (this.fitAt(candidateBpm) < HARMONIC_FIT * this.fitAt(this.bpm) || ++this.octaveRuns < (octave ? OCTAVE_RUNS_LOCKED : HARMONIC_RUNS))) {
+      this.candidateRuns = 0;
+      return false;
+    }
+    const octaveRuns = this.locked && !toSlow ? OCTAVE_RUNS_LOCKED : toSlow ? OCTAVE_RUNS_DOWN : OCTAVE_RUNS;
+    if (octave && !known && ++this.octaveRuns < octaveRuns) return false;
     if (Math.abs(candidateBpm / this.candidateBpm - 1) < SAME_TEMPO) this.candidateRuns++;
     else {
       this.candidateBpm = candidateBpm;

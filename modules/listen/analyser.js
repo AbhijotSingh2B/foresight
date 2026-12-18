@@ -3,6 +3,7 @@ import { Tempo } from './tempo.js';
 import { MomentTracker } from './moments.js';
 import { SectionTracker } from './sections.js';
 import { NoteDetector } from './notes.js';
+import { repeatRun } from './repeat.js';
 
 const WINDOW_SIZE = 2048;
 const FRAME_RATE = 93.75;
@@ -20,6 +21,23 @@ const ONSET_LATENCY_WINDOWS = 0.15;
 const HIT_GAP = 4;
 const HIT_BANDS = 3;
 const HIT_RATIO = 2;
+// A hit is judged against the same place in the last bars (what the pattern usually does there), not only the whole mix.
+const LOCAL_BANDS = 2;
+const LOCAL_RATIO = 1.8;
+const LOCAL_GAP = 4;
+// A lone hit this far above the pattern may come within 4 s of the last hit (but not within 1.5 s).
+const STRONG_LOCAL = 5;
+const STRONG_GAP = 1.5;
+const LOCAL_FLOOR = 0.5;
+const LOCAL_MIN = 1;
+const LOCAL_BARS = 4;
+const LOCAL_SLACK = 0.1;
+const ACCENT_MERGE = 0.3;
+const ACCENT_KEEP = 45;
+// An accent that has come at one regular spacing this many times already is part of the groove, not a hit.
+const GROOVE_REPEATS = 3;
+const REPEAT_FLAG_SECONDS = 1.2;
+const STRENGTH_OCTAVES = 3.2;
 
 const BANDS = [
   { name: 'bass', low: 35, high: 150, gap: 0.16, tempoWeight: 1 },
@@ -90,6 +108,10 @@ export class Analyser {
     this.lastHat = -Infinity;
     this.lastHit = -Infinity;
     this.hitReference = 0;
+    this.onsetLog = [];
+    this.accents = [];
+    this.repeatUntil = -Infinity;
+    this.repeatAt = -Infinity;
     this.frame = { time: 0, loud: 0, bass: 0, low: 0, mid: 0, high: 0, air: 0, onset: 0, kick: 0 };
   }
 
@@ -143,9 +165,24 @@ export class Analyser {
 
   analyseFrame(events) {
     this.frames++;
-    const end = (this.frames * this.hop) / this.rate;
     const loudness = this.measureSpectrum();
     if (this.noteDetection) this.notes.frame(this.re, this.im, this.frames, events);
+    this.decideFrame(loudness, events);
+  }
+
+  // The decision half of a frame: from the loudness and the five band amplitudes to onsets, hits, tempo, moments, drops and sections.
+  // Replaying a stored trace feeds this directly.
+  feedFrame(loudness, amplitudes) {
+    const events = [];
+    this.frames++;
+    this.sampleCount = this.frames * this.hop;
+    for (let b = 0; b < BANDS.length; b++) this.amplitude[b] = amplitudes[b];
+    this.decideFrame(loudness, events);
+    return events;
+  }
+
+  decideFrame(loudness, events) {
+    const end = (this.frames * this.hop) / this.rate;
     const sound = loudness > Math.max(ABSOLUTE_SILENCE, RELATIVE_SILENCE * this.loudnessPeak);
 
     if (sound) {
@@ -167,7 +204,7 @@ export class Analyser {
     const previousEnd = end - this.frameSeconds;
     const onsetTime = previousEnd - this.latency;
     const fired = this.detectOnsets(previousEnd, onsetTime, events);
-    const hit = this.detectHit(previousEnd, onsetTime, fired, events);
+    const hit = this.detectHit(previousEnd, onsetTime, fired, events, loudness);
 
     let tempoOnset = 0;
     for (let b = 0; b < BANDS.length; b++) tempoOnset += BANDS[b].tempoWeight * this.flux[b];
@@ -188,6 +225,9 @@ export class Analyser {
         kickStrength: fired[BASS],
         body: this.flux[MID] + this.flux[HIGH] + this.flux[AIR],
         hit,
+        repeating: previousEnd < this.repeatUntil,
+        repeatAt: this.repeatAt,
+        barSeconds: this.tempo.hasEstimate && this.tempo.confidence > 0.3 ? 4 * this.tempo.period : 0,
         beatSeconds: this.tempo.hasEstimate && this.tempo.confidence > 0.3 ? this.tempo.period : 1,
       },
       this.sensitivity,
@@ -227,8 +267,10 @@ export class Analyser {
     return fired;
   }
 
-  // A rare broadband standout: several bands at once, well above the usual onset size.
-  detectHit(previousEnd, onsetTime, fired, events) {
+  // A standout onset: a broadband one well above the usual, or any drum hit that rises well above what the
+  // pattern does at this place in the bar. One that keeps coming back at a regular spacing becomes part of the groove.
+  // Strength: under 0.4 small, 0.4 to 0.75 medium, above 0.75 big.
+  detectHit(previousEnd, onsetTime, fired, events, loudness) {
     if (!fired.some((v) => v > 0)) return false;
     let bands = 0;
     let size = 0;
@@ -236,14 +278,54 @@ export class Analyser {
       if (fired[b] > 0 || this.flux2[b] > 0.5 * MIN_FLUX) bands++;
       size += BANDS[b].tempoWeight * this.flux2[b];
     }
-    const standout = this.hitReference > 0 && size >= HIT_RATIO * this.hitReference;
-    this.hitReference = this.hitReference === 0 ? size : this.hitReference + 0.1 * (size - this.hitReference);
-    if (bands >= HIT_BANDS && standout && previousEnd - this.lastHit >= HIT_GAP && this.tracker.soundSeconds >= 2) {
-      this.lastHit = previousEnd;
-      events.push({ type: 'hit', time: onsetTime, strength: clamp01(size / (3 * this.hitReference)) });
-      return true;
+    const reference = this.hitReference;
+    const expected = this.expectedSize(previousEnd);
+    this.hitReference = reference === 0 ? size : reference + 0.1 * (size - reference);
+    this.onsetLog.push({ t: previousEnd, size });
+    while (this.onsetLog[0].t < previousEnd - 4 * LOCAL_BARS - 4) this.onsetLog.shift();
+    if (reference <= 0 || this.tracker.soundSeconds < 2) return false;
+
+    const global = bands >= HIT_BANDS && size >= HIT_RATIO * reference;
+    const local = expected !== null && bands >= LOCAL_BANDS && size >= LOCAL_MIN * reference && size >= LOCAL_RATIO * Math.max(expected, LOCAL_FLOOR * reference);
+    if (!global && !local) return false;
+    const last = this.accents.length ? this.accents[this.accents.length - 1].t : -Infinity;
+    if (previousEnd - last < ACCENT_MERGE) return false;
+
+    const strong = expected !== null && size >= STRONG_LOCAL * Math.max(expected, LOCAL_FLOOR * reference);
+    const run = repeatRun(this.accents, previousEnd, size, GROOVE_REPEATS, this.tempo.hasEstimate && this.tempo.confidence > 0.3 ? 4 * this.tempo.period : 0, loudness);
+    this.accents.push({ t: previousEnd, size, level: loudness });
+    while (this.accents[0].t < previousEnd - ACCENT_KEEP) this.accents.shift();
+    // Seen once before at a bar spacing is already a pattern for deciding on drops; three in a row also marks the part as a repeating one.
+    if (run >= 1) this.repeatAt = onsetTime;
+    if (run >= GROOVE_REPEATS - 1) this.repeatUntil = previousEnd + REPEAT_FLAG_SECONDS;
+    if (run >= GROOVE_REPEATS || previousEnd - this.lastHit < (global ? HIT_GAP : LOCAL_GAP) && !(strong && previousEnd - this.lastHit >= STRONG_GAP)) return false;
+
+    let ratio = size / reference;
+    if (expected !== null) ratio = Math.max(local ? size / Math.max(expected, LOCAL_FLOOR * reference) : 0, global ? ratio : 0);
+    this.lastHit = previousEnd;
+    events.push({ type: 'hit', time: onsetTime, strength: clamp01(Math.log2(Math.max(1, ratio)) / STRENGTH_OCTAVES) });
+    return global;
+  }
+
+  // The usual size of an onset at this place in the bar: the median over the last few bars of the biggest onset near that moment.
+  // Null when the tempo or the history does not allow it yet.
+  expectedSize(t) {
+    const tempo = this.tempo;
+    if (!tempo.hasEstimate || tempo.confidence <= 0.3) return null;
+    const bar = 4 * tempo.period;
+    const log = this.onsetLog;
+    if (!log.length) return null;
+    const bars = Math.min(LOCAL_BARS, Math.floor((t - log[0].t) / bar));
+    if (bars < 2) return null;
+    const sizes = [];
+    for (let k = 1; k <= bars; k++) {
+      const at = t - k * bar;
+      let biggest = 0;
+      for (const o of log) if (Math.abs(o.t - at) <= LOCAL_SLACK && o.size > biggest) biggest = o.size;
+      sizes.push(biggest);
     }
-    return false;
+    sizes.sort((x, y) => x - y);
+    return sizes[Math.floor(sizes.length / 2)];
   }
 
   reportFrame(end, loudness, tempoOnset) {
