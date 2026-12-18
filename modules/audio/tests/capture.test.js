@@ -1,10 +1,20 @@
-import test, { describe } from 'node:test';
+import test, { describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AudioCapture, pythonCandidates } from '../index.js';
+import { AudioCapture as RealCapture, pythonCandidates } from '../index.js';
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fake-helper.js');
+// Every capture made here is stopped when the file ends, so a test that fails before its own stop() cannot
+// leave a helper respawning forever and keep this process (and the test run) alive.
+const made = [];
+class AudioCapture extends RealCapture {
+  constructor(options) {
+    super(options);
+    made.push(this);
+  }
+}
+after(() => made.forEach((c) => c.stop()));
 const node = [{ command: process.execPath, args: [] }];
 const FAST = { baseMs: 40, maxMs: 160, stableMs: 60000 };
 
