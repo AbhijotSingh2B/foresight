@@ -35,14 +35,17 @@ export function applyAccent(hex) {
   style.setProperty('--accent-soft', `rgba(${hexToRgb(hex).join(',')},0.14)`);
 }
 
-export function createAccentPicker(container) {
+export function createAccentPicker(container, { onChange = () => {} } = {}) {
+  let chosen = load();
   const picker = segmented(container, {
     name: 'accent',
     label: 'Accent colour',
     options: ACCENTS,
     onChange: (value) => {
+      chosen = value;
       applyAccent(value);
       save(value);
+      onChange();
     },
     render: (face, option) => {
       const dot = make('span', 'accent-dot');
@@ -50,8 +53,19 @@ export function createAccentPicker(container) {
       face.append(dot, make('span', undefined, option.label));
     },
   });
-  const current = load();
-  applyAccent(current);
-  picker.set(current);
-  return picker;
+  applyAccent(chosen);
+  picker.set(chosen);
+  return {
+    ...picker,
+    get current() {
+      return chosen;
+    },
+    choose(hex) {
+      chosen = hex;
+      applyAccent(hex);
+      save(hex);
+      picker.set(hex);
+      onChange();
+    },
+  };
 }

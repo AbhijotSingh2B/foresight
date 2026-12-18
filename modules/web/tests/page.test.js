@@ -67,7 +67,7 @@ test('page against the fake server', async (t) => {
   const elements = new Map();
   for (const [, tag, id] of html.matchAll(/<(\w+)[^>]*\sid="([^"]+)"/g)) elements.set(id, new El(tag));
   elements.get('pc-only').hidden = true;
-  for (const id of ['not-drop', 'phone-info', 'strobe-warning']) elements.get(id).hidden = true;
+  for (const id of ['not-drop', 'phone-info', 'strobe-warning', 'pads-note', 'cards-box', 'teach-box', 'version']) elements.get(id).hidden = true;
   const docListeners = {};
   const winListeners = {};
   const document = {
@@ -203,11 +203,38 @@ test('page against the fake server', async (t) => {
     assert.equal(document.documentElement.style.props['--on-accent'], '#0b0c0e');
   });
 
-  await t.test('system choice and tabs', () => {
+  await t.test('system choice and the Use / Setup switch', () => {
     assert.equal(el('systems').children.length, 6);
-    el('tab-strobe').dispatch('click');
-    assert.equal(el('panel-strobe').hidden, false);
-    assert.equal(el('panel-show').hidden, true);
+    assert.equal(el('panel-use').hidden, false);
+    assert.equal(el('panel-setup').hidden, true);
+    el('tab-setup').dispatch('click');
+    assert.equal(el('panel-setup').hidden, false);
+    assert.equal(el('panel-use').hidden, true);
+    assert.equal(document.body.dataset.page, 'setup');
+    el('tab-use').dispatch('click');
+    assert.equal(el('panel-use').hidden, false);
+  });
+
+  await t.test('reset buttons: per setting after a change, and version label', async () => {
+    const reset = el('rh-brightness').children[0];
+    assert.equal(reset.getAttribute('aria-label'), 'Reset brightness');
+    el('s-brightness').value = '0.3';
+    el('s-brightness').dispatch('input');
+    assert.equal(reset.disabled, false);
+    sent.length = 0;
+    reset.dispatch('click');
+    await sleep(150);
+    assert.equal(sent.filter((m) => m.type === 'set').at(-1).settings.brightness, 0.8);
+    assert.equal(el('s-brightness').value, 0.8);
+    assert.equal(reset.disabled, true);
+    globalThis.confirm = () => true;
+    el('sec-levels').children.at(-1).dispatch('click');
+    assert.equal(el('version').hidden, true, 'no version from this server');
+  });
+
+  await t.test('old server without systems sliders or teachSongs: cards and pads note stay hidden', () => {
+    assert.equal(el('cards-box').hidden, true);
+    assert.equal(el('pads-note').hidden, true);
   });
 
   await t.test('watch is sent only while the ESP32 view is selected and visible', async () => {

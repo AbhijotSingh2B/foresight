@@ -8,8 +8,8 @@ import { createEventLog } from './eventlog.js';
 import { segmented } from './segmented.js';
 import { COMPARE, decodeFrame, VIEW } from './frames.js';
 import { wsUrl } from './format.js';
-import { createAccentPicker } from './accent.js';
-import { createLayout } from './layout.js';
+import { ACCENTS, createAccentPicker } from './accent.js';
+import { createPages } from './pages.js';
 
 let connection = 'connecting';
 let everLive = false;
@@ -28,8 +28,16 @@ const status = createStatusView();
 const eventLog = createEventLog();
 const controls = createControls({ send });
 const pads = createPads({ send, isOnline: () => connection === 'live', onHold: paintOverride });
-createAccentPicker($('accent-picker'));
-createLayout();
+const accentPicker = createAccentPicker($('accent-picker'), { onChange: () => controls.resets.refresh() });
+controls.resets.add({
+  id: 'accent',
+  name: 'accent colour',
+  host: $('rh-accent'),
+  differs: () => accentPicker.current !== ACCENTS[0].value,
+  reset: () => accentPicker.choose(ACCENTS[0].value),
+});
+controls.resets.addSection({ name: 'Accent colour', host: $('sec-accent'), ids: ['accent'] });
+createPages();
 const preview = createPreview({ canvas: $('preview'), note: $('preview-note'), frame: $('preview-frame') });
 
 const viewSwitch = segmented($('view-switch'), {
@@ -52,6 +60,38 @@ const viewSwitch = segmented($('view-switch'), {
 });
 viewSwitch.set(view);
 setText($('preview-source'), `Preview: ${SOURCE_NAMES[view]}.`);
+
+// Small build label in the corner; nothing when the server does not send one.
+function paintVersion(version) {
+  const text = typeof version === 'string' ? version.trim().slice(0, 40) : '';
+  setText($('version'), text ? `v${text}` : '');
+  $('version').hidden = !text;
+}
+
+const LOOK_KEY = 'lightshow.previewLook';
+function savedLook() {
+  try {
+    return localStorage.getItem(LOOK_KEY) === 'simple' ? 'simple' : 'realistic';
+  } catch {
+    return 'realistic';
+  }
+}
+const lookSwitch = segmented($('look-switch'), {
+  name: 'previewLook',
+  label: 'Preview look',
+  options: [{ value: 'simple', label: 'Simple' }, { value: 'realistic', label: 'Realistic strip' }],
+  onChange: (value) => {
+    preview.setLook(value);
+    try {
+      localStorage.setItem(LOOK_KEY, value);
+    } catch {
+      // Blocked store: the choice lasts until the page closes.
+    }
+  },
+});
+const firstLook = savedLook();
+lookSwitch.set(firstLook);
+preview.setLook(firstLook);
 
 const HOLD_NAMES = { strobe: 'Strobe', blackout: 'Blackout' };
 // A held pad overrides the show; say so on screen and to screen readers.
@@ -107,6 +147,7 @@ function handleMessage(message) {
     case 'hello':
       document.body.dataset.phone = message.isPhone ? 'true' : 'false';
       controls.applyHello(message);
+      paintVersion(message.version);
       eventLog.reset(message.log);
       break;
     case 'settings':
