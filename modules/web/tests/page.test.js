@@ -52,7 +52,7 @@ const drawCalls = { arc: 0, fillRect: 0 };
 const ctx = new Proxy({}, {
   get: (target, name) => {
     if (name in target) return target[name];
-    if (name === 'createLinearGradient') return () => ({ addColorStop() {} });
+    if (name === 'createLinearGradient' || name === 'createRadialGradient') return () => ({ addColorStop() {} });
     return (...args) => { if (name in drawCalls) drawCalls[name]++; return args; };
   },
   set: (target, name, value) => { target[name] = value; return true; },
