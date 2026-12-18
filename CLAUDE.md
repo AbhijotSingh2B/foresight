@@ -1,0 +1,46 @@
+# Light show: guide for agents
+
+A music-reactive light show. The PC listens to what's playing (Spotify, YouTube), decides lights 40 times a second, and sends them by DDP (UDP 4048) over Wi-Fi to an ESP32 running WLED 16 (192.168.1.50, 30 LEDs, WS2812B). A plain-JS page on http://127.0.0.1:4100 controls it from the PC or a paired iPhone.
+
+Read this file first, then only the module you're changing. `docs/modules.md` has every module's API and the page/server messages. Don't explore the tree with ls/find: the map is below.
+
+## Map
+| Folder | What it does |
+|---|---|
+| `main.js` | Starts everything; loads each module, any may be missing |
+| `modules/audio` | Windows sound capture (Python helper `helper.py`, venv `C:/Users/user/.venvs/wled-lightshow`), VB-CABLE Delayed mode |
+| `modules/listen` | Analyser: bands, tempo, moods, kicks/hits/drops, song parts (`sections.js`), notes (`notes.js`). Browser-safe |
+| `modules/show` | Light systems (`systems/<id>/`: concert, legacy, drums, club, flow on `systems/base.js`), shared effects (`effects.js`, `director.js`), strobe, flash limiter (`limiter.js`), themes. Browser-safe |
+| `modules/pick` | Auto: picks a system from genre tags and sound |
+| `modules/genre` | MusicBrainz genre lookup (title + artist only, with the owner's OK; switch in Setup) |
+| `modules/songs` | Now playing (Windows media session), song memory (`data/songs.json`) |
+| `modules/refine` | Studies a whole song after a play |
+| `modules/server` | The 40 fps loop (`show-loop.js`), Auto/system choice, Delayed mode lookahead, websocket hub, phone pairing, event log |
+| `modules/leds` | LED types, encoding, DDP, simulator. Browser-safe |
+| `modules/wled` | Talks to the ESP32 (status, live view) |
+| `modules/web` | The page (plain JS ES modules, no build). Fake server: `modules/web/dev/fake-server.js` |
+
+## Commands
+- Run: `npm start` (the live show runs with `node --watch main.js` on port 4100; it restarts when files change).
+- Tests: `npm test` (whole suite, parallel), `npm run test:quick` (skips tests named "... - slow"). While working, run only your module: `node --test modules/<module>/tests/*.test.js`. Run the whole suite once at the end.
+- Page preview without the real show: `.claude/launch.json` entry `page-demo` (port 4190).
+- Try a changed server without touching the live one: `SHOW_DATA=<a copy of data/ with output off> node main.js --port 4111 --no-open`.
+
+## Rules
+- The owner keeps the live show running on port 4100 while you work. Never stop it, bind port 4100, or edit live files while it plays unless your task is to put something live.
+- ESP32: never change WLED settings. Manual tests only with GET, live view and dim DDP.
+- Sound: never record, store or print audio (feature traces are fine). Never change Windows sound settings, default devices or volume.
+- No new dependencies or downloads without asking. Only `ws` is installed.
+- Every flash goes through the limiter: off 3, soft 4, full 10 a second, for the whole strip and each quarter. Tests count flashes with an independent counter.
+- Concert and Legacy have fingerprint tests; if a change is meant to alter them, say so and update the fingerprint.
+- Personal data stays on this PC (`data/` is not in git). Only song title + artist may go to MusicBrainz, and only through the genre lookup.
+- Page: plain JS, sizes in rem, no emojis, check 1280 wide and 375 (phone).
+- Git: work on a branch, commit with a clear message, don't push (there's no remote).
+
+## How to add things (modular)
+- A light system: a folder `modules/show/systems/<id>/` with `index.js` exporting `{ id, name, description, patterns, create }`, a class extending `BaseSystem`, listed in `systems/index.js`.
+- An effect: today in `modules/show/effects.js`. Planned: one file per effect in `modules/show/effects/`, each exporting one entry `{ id, name, fit(music), render(out, ctx) }`, registered in one index. Same plan for strobe shapes.
+
+## Where things are written down
+- `docs/roadmap.md`: every future idea. `docs/to-fix.md`: known problems and reference songs. `docs/pick-up-tomorrow.md`: where work stopped.
+- `docs/light-systems-design.md`: the systems and Auto rules.
