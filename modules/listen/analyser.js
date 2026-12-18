@@ -208,7 +208,7 @@ export class Analyser {
 
     let tempoOnset = 0;
     for (let b = 0; b < BANDS.length; b++) tempoOnset += BANDS[b].tempoWeight * this.flux[b];
-    this.tempo.push(tempoOnset);
+    this.tempo.push(tempoOnset, this.flux[BASS]);
 
     const texture = (fired[MID] > 0) + (fired[HIGH] > 0 || fired[AIR] > 0);
     const bright = loudness > 0 ? (this.amplitude[HIGH] ** 2 + this.amplitude[AIR] ** 2) / (loudness * loudness) : 0;
