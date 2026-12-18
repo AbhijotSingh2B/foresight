@@ -72,24 +72,31 @@ const LOOK_KEY = 'lightshow.previewLook';
 function savedLook() {
   try {
     const saved = localStorage.getItem(LOOK_KEY);
-    return ['simple', 'diffused'].includes(saved) ? saved : 'realistic';
+    return ['simple', 'diffused', 'compare'].includes(saved) ? saved : 'realistic';
   } catch {
     return 'realistic';
   }
 }
-const lookSwitch = segmented($('look-switch'), {
-  name: 'previewLook',
-  label: 'Preview look',
-  options: [{ value: 'diffused', label: 'Diffused' }, { value: 'simple', label: 'Simple' }, { value: 'realistic', label: 'Realistic' }],
-  onChange: (value) => {
-    preview.setLook(value);
-    try {
-      localStorage.setItem(LOOK_KEY, value);
-    } catch {
-      // Blocked store: the choice lasts until the page closes.
-    }
-  },
-});
+const lookOptions = [{ value: 'diffused', label: 'Diffused' }, { value: 'simple', label: 'Simple' }, { value: 'realistic', label: 'Realistic' }, { value: 'compare', label: 'Compare' }];
+// Two copies of the same switch (under the preview and in Setup); choosing in one moves the other.
+const lookSwitches = [];
+const lookSwitch = { set: (value) => lookSwitches.forEach((sw) => sw.set(value)) };
+for (const [id, name] of [['look-switch-use', 'previewLookUse'], ['look-switch', 'previewLook']]) {
+  lookSwitches.push(segmented($(id), {
+    name,
+    label: 'Preview look',
+    options: lookOptions,
+    onChange: (value) => {
+      lookSwitch.set(value);
+      preview.setLook(value);
+      try {
+        localStorage.setItem(LOOK_KEY, value);
+      } catch {
+        // Blocked store: the choice lasts until the page closes.
+      }
+    },
+  }));
+}
 const firstLook = savedLook();
 lookSwitch.set(firstLook);
 preview.setLook(firstLook);

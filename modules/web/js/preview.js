@@ -1,4 +1,4 @@
-import { paintStrips, diodeRadius } from './strip-art.js';
+import { paintStrips, diodeRadius, packageSide } from './strip-art.js';
 import { COMPARE, joinFrames, layoutStacked, toDisplay, VIEW } from './frames.js';
 
 const MAX_PIXEL_RATIO = 2;
@@ -35,6 +35,8 @@ export class StripView {
     this.layoutKey = '';
     this.desk = true;
     this.frame = null;
+    this.pair = null;
+    this.sprite = null;
   }
 
   resize(cssWidth, cssHeight, ratio) {
@@ -47,18 +49,41 @@ export class StripView {
     this.bloom.forEach((layer, i) => sizeCanvas(layer, (cssWidth * this.ratio) / 4 ** (i + 1), (cssHeight * this.ratio) / 4 ** (i + 1)));
     this.layout = null;
     this.paintWall();
+    if (this.pair) this.pair.forEach((view) => view.resize(cssWidth, cssHeight / 2, ratio));
   }
 
   setLook(look) {
-    this.look = ['simple', 'diffused'].includes(look) ? look : 'realistic';
+    this.look = ['simple', 'diffused', 'compare'].includes(look) ? look : 'realistic';
     this.layout = null;
+    if (this.look === 'compare' && !this.pair) {
+      this.pair = ['realistic', 'diffused'].map((own) => {
+        const view = new StripView(makeCanvas());
+        view.setLook(own);
+        return view;
+      });
+      if (this.width) this.pair.forEach((view) => view.resize(this.width, this.height / 2, this.ratio));
+    }
   }
 
   // Realistic look leaves room at both ends for the connectors, and draws the still parts once per layout.
   makeLayout(counts) {
     if (this.look !== 'realistic') return layoutStacked(counts, this.width, this.height);
-    const conn = Math.min(90, Math.max(22, this.width * 0.09));
-    const layout = layoutStacked(counts, this.width - conn * 2, this.height);
+    // Wires and plug on the left, the strip centred in the rest, and each strip centred in its own band.
+    const conn = Math.min(80, Math.max(24, this.width * 0.08));
+    const layout = layoutStacked(counts, this.width - conn, this.height);
+    const band = this.height / counts.length;
+    let from = 0;
+    counts.forEach((count, s) => {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = from; i < from + count; i++) {
+        lo = Math.min(lo, layout.ys[i]);
+        hi = Math.max(hi, layout.ys[i]);
+      }
+      const shift = band * (s + 0.5) - (lo + hi) / 2;
+      for (let i = from; i < from + count; i++) layout.ys[i] += shift;
+      from += count;
+    });
     for (let i = 0; i < layout.xs.length; i++) layout.xs[i] += conn;
     const ctx = this.art.getContext('2d');
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
@@ -78,6 +103,7 @@ export class StripView {
   draw(rgb, counts) {
     if (!this.width) return;
     if (this.look === 'diffused') return this.drawDiffused(rgb, counts);
+    if (this.look === 'compare') return this.drawCompare(rgb, counts);
     const key = counts.join();
     if (!this.layout || this.layoutKey !== key) {
       this.layout = this.makeLayout(counts);
@@ -94,7 +120,7 @@ export class StripView {
     nearCtx.fillStyle = '#000';
     nearCtx.fillRect(0, 0, near.width, near.height);
     nearCtx.globalCompositeOperation = 'lighter';
-    const haze = Math.max(1, (radius * 2.2 * scale) / 4);
+    const haze = Math.max(1, (radius * 3 * scale) / 4);
     for (let i = 0; i < count; i++) {
       const o = i * 3;
       const r = rgb ? rgb[o] : 0;
@@ -193,28 +219,70 @@ StripView.prototype.drawDiffused = function drawDiffused(rgb, counts) {
   });
 };
 
-// Rewritten below the class so the simple look stays untouched.
+// Compare look: the same frame twice, the realistic strip on top and the diffused gradient below.
+// Each half is its own StripView on an offscreen canvas, so the static art and the 1xN gradient stay cached.
+StripView.prototype.drawCompare = function drawCompare(rgb, counts) {
+  const [top, bottom] = this.pair;
+  top.draw(rgb, counts);
+  bottom.draw(rgb, counts);
+  const ctx = this.ctx;
+  const w = this.canvas.width;
+  const h = this.canvas.height;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.drawImage(top.canvas, 0, 0, w, h / 2);
+  ctx.drawImage(bottom.canvas, 0, h / 2, w, h / 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(0, h / 2 - 0.5, w, 1);
+  ctx.font = `${Math.round(11 * this.ratio)}px system-ui, sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = 'rgba(255,255,255,0.62)';
+  const pad = 8 * this.ratio;
+  ctx.fillText('Bare strip', w - pad, pad * 0.6);
+  ctx.fillText('Diffused', w - pad, h / 2 + pad * 0.6);
+};
+
+// A small white dot that fades to nothing: the near-white core of a lit diode window.
+function coreSprite() {
+  const sprite = makeCanvas();
+  sprite.width = 32;
+  sprite.height = 32;
+  const c = sprite.getContext('2d');
+  const g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.4, 'rgba(255,255,255,0.6)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 32, 32);
+  return sprite;
+}
+
+// Per lit LED: a tinted wash on its package, the coloured diode window, and a bright core. No filters, no shadowBlur.
 StripView.prototype.drawDiodes = function drawDiodes(rgb, count, scale) {
   const { xs, ys, radius } = this.layout;
   const ctx = this.ctx;
   const dot = diodeRadius(radius) * scale;
+  this.sprite ??= coreSprite();
+  const pkg = packageSide(radius) * scale;
   for (let i = 0; i < count; i++) {
     const o = i * 3;
     const r = rgb ? rgb[o] : 0;
     const g = rgb ? rgb[o + 1] : 0;
     const b = rgb ? rgb[o + 2] : 0;
     if (r + g + b < 12) continue;
+    const x = xs[i] * scale;
+    const y = ys[i] * scale;
+    const lift = Math.max(r, g, b) / 255;
+    ctx.fillStyle = `rgba(${r},${g},${b},${(0.18 + lift * 0.3).toFixed(2)})`;
+    ctx.fillRect(x - pkg / 2, y - pkg / 2, pkg, pkg);
     ctx.fillStyle = `rgb(${r},${g},${b})`;
     ctx.beginPath();
-    ctx.arc(xs[i] * scale, ys[i] * scale, dot, 0, 6.2832);
+    ctx.arc(x, y, dot * 1.15, 0, 6.2832);
     ctx.fill();
-    const lift = Math.max(r, g, b) / 255;
-    if (lift > 0.4) {
-      ctx.fillStyle = `rgba(255,255,255,${(lift * 0.5).toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(xs[i] * scale, ys[i] * scale, dot * 0.5, 0, 6.2832);
-      ctx.fill();
-    }
+    ctx.globalAlpha = Math.min(1, 0.25 + lift * 0.85);
+    ctx.drawImage(this.sprite, x - dot * 1.1, y - dot * 1.1, dot * 2.2, dot * 2.2);
+    ctx.globalAlpha = 1;
   }
 };
 
@@ -260,6 +328,7 @@ export function createPreview({ canvas, note, frame: frameBox }) {
     },
     setLook(look) {
       strip.setLook(look);
+      frameBox.classList.toggle('look-compare', strip.look === 'compare');
       schedule();
     },
     show(next) {
