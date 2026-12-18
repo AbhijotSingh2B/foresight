@@ -264,3 +264,11 @@ test('ten minutes of random moods never swap faster than the rules allow', () =>
   });
   assert.ok(sim.log.every((x) => x.changed === false || x.kind));
 });
+
+test('explain() gives one line of feature numbers and every system score', () => {
+  const sim = new Sim(new Picker(), { bpm: 123, kit: 'house', soft: true });
+  sim.run(20);
+  const line = sim.picker.explain();
+  for (const word of ['steady', 'gap', 'fit', 'kr', 'strong', 'groove', 'calm', 'softGroove', 'lock', 'concert', 'legacy', 'drums', 'club', 'flow']) assert.ok(line.includes(`${word} `), word);
+  assert.doesNotMatch(line, /\d\.\d{3}/);
+});

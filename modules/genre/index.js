@@ -8,7 +8,10 @@ import {
 
 export { cleanTitle } from './clean-title.js';
 
-const USER_AGENT = 'wled-light-show/0.1';
+// MusicBrainz wants "AppName/version ( contact )". Set MUSICBRAINZ_CONTACT to a project URL or address;
+// with none set, only the name and version are sent (no personal data is ever put here by default).
+const CONTACT = (process.env.MUSICBRAINZ_CONTACT ?? '').replace(/[()\r\n]/g, '').trim().slice(0, 100);
+export const USER_AGENT = `WLEDLightShow/0.1${CONTACT ? ` ( ${CONTACT} )` : ''}`;
 const GAP_MS = 1100;
 const TIMEOUT_MS = 10_000;
 const MAX_QUEUE = 3;
@@ -259,7 +262,12 @@ export class GenreLookup extends EventEmitter {
         this.#fetch(url, { headers: { 'user-agent': USER_AGENT, accept: 'application/json' }, signal }),
         signal,
       );
-      if (!response || !response.ok) throw new Error(`MusicBrainz answered ${response?.status ?? 'nothing'}`);
+      if (!response || !response.ok) {
+        const error = new Error(`MusicBrainz answered ${response?.status ?? 'nothing'}`);
+        const after = Number(response?.headers?.get?.('retry-after'));
+        if (Number.isFinite(after) && after > 0) error.retryAfterMs = Math.min(after * 1000, BACKOFF_MAX_MS);
+        throw error;
+      }
       const text = await race(response.text(), signal);
       if (typeof text !== 'string' || text.length > MAX_BODY) throw new Error('MusicBrainz answer too large');
       return text;
@@ -289,7 +297,7 @@ export class GenreLookup extends EventEmitter {
   #failed(error, job) {
     if (this.#closed || job.cancelled) return;
     this.#fails += 1;
-    const wait = Math.min(BACKOFF_FIRST_MS * 2 ** (this.#fails - 1), BACKOFF_MAX_MS);
+    const wait = Math.max(error?.retryAfterMs ?? 0, Math.min(BACKOFF_FIRST_MS * 2 ** (this.#fails - 1), BACKOFF_MAX_MS));
     this.#blockedUntil = this.#now() + wait;
     this.emit('problem', `Genre lookup failed (${String(error?.message ?? error).slice(0, 100)}); trying again after ${Math.round(wait / 1000)} s`);
   }

@@ -32,7 +32,7 @@ export class EventLog {
   }
 
   add(text) {
-    const line = `${clock(this.now())} ${inSong(this.position())}  ${String(text).replace(/\s+/g, ' ').slice(0, 240)}`;
+    const line = `${clock(this.now())} ${inSong(this.position())}  ${String(text).replace(/\s+/g, ' ').slice(0, 400)}`;
     this.lines.push(line);
     if (this.lines.length > KEEP) this.lines.shift();
     this.onLine(line);

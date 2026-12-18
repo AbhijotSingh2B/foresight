@@ -71,6 +71,16 @@ export class Picker {
     return heard ? (soft ? SOFT.alone : ALONE[id]) : 'not sure yet';
   }
 
+  // One short line of feature numbers (never audio) saying why Auto chose what it did.
+  explain() {
+    const f = this.sound.features;
+    if (!f) return 'no sound features yet';
+    const n = (x) => (x == null ? '-' : Number(x).toFixed(2));
+    const feat = ['steady', 'gap', 'fit', 'kr', 'strong', 'groove', 'calm', 'softGroove', 'lock'].map((k) => `${k} ${n(f[k])}`).join(', ');
+    const tot = Object.entries(this.scores.totals).map(([id, v]) => `${id} ${n(v)}`).join(', ');
+    return `${feat}; scores ${tot}`;
+  }
+
   result(changed, kind = null) {
     return { system: this.active, reason: this.reason, changed, kind, scores: { ...this.scores.totals } };
   }

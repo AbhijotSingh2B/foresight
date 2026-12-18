@@ -23,3 +23,14 @@ test('a pick lasts for its song, can be remembered and forgotten', () => {
   auto.choose('nonsense');
   assert.equal(auto.state().by, 'auto');
 });
+
+test('a pick or switch leaves a note with the sound features', () => {
+  const picker = {
+    hear() {}, newSong() {}, setGenres() {},
+    update: () => ({ system: 'club', reason: 'steady club beat', changed: true, kind: 'first' }),
+    explain: () => 'steady 1.00',
+  };
+  const auto = new AutoSystem({ picker, ids: ['club', 'concert'] });
+  auto.update(null, { time: 1 });
+  assert.equal(auto.pickNote, 'Auto first -> club (steady club beat): steady 1.00');
+});

@@ -3,6 +3,7 @@ import { Picker } from '../picker.js';
 // 16-step bars: positions of each drum.
 export const KITS = {
   house: { kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14] },
+  afro: { kick: [0, 4, 8, 12], snare: [3, 7, 10, 14], hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
   dhol: { kick: [0, 3, 6, 8, 11, 14], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
   dnb: { kick: [0, 10], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
   dubstep: { kick: [0, 6, 10], snare: [8], hat: [] },

@@ -50,7 +50,10 @@ export class AutoSystem {
       const found = this.genres.get(song);
       if (found) this.picker?.setGenres(found);
     }
-    if (this.picker) this.auto = this.picker.update(music);
+    if (this.picker) {
+      this.auto = this.picker.update(music);
+      if (this.auto.kind) this.pickNote = `Auto ${this.auto.kind} -> ${this.auto.system} (${this.auto.reason}): ${this.picker.explain()}`;
+    }
     return this.state().active;
   }
 
