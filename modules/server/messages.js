@@ -80,10 +80,15 @@ export function parseMessage(data, ledTypes) {
       const fits = typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= DELAY_RANGE.min && seconds <= DELAY_RANGE.max;
       return typeof on === 'boolean' && fits ? { type: 'delay', on, seconds } : null;
     }
+    case 'slider': {
+      const { system, id, value } = msg;
+      return name(system) && name(id) && typeof value === 'number' && Number.isFinite(value) ? { type: 'slider', system, id, value } : null;
+    }
     case 'system':
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
     case 'remember':
     case 'genreLookup':
+    case 'teachSongs':
     case 'output':
     case 'watch':
     case 'phone':

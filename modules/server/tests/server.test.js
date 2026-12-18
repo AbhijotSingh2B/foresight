@@ -157,6 +157,12 @@ test('web socket checks Host and Origin', async () => {
   assert.equal(hello.isPhone, false);
   assert.equal(hello.phone.on, false);
   assert.ok(Array.isArray(hello.themes) && Array.isArray(hello.effects));
+  assert.ok(Array.isArray(hello.systems) && hello.auto.kind === 'independent' && Array.isArray(hello.auto.sliders));
+  assert.deepEqual(hello.systemSliders, {});
+  assert.equal(hello.teachSongs, false);
+  assert.equal(hello.defaults.show.theme, 'neon');
+  assert.equal(hello.defaults.sensitivity, 0.5);
+  assert.match(hello.version, /^\d+\.\d+\.\d+/);
   good.close();
   const local = await opened(connect());
   local.close();

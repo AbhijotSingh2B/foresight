@@ -11,6 +11,7 @@ import { Phone } from './phone.js';
 import { SongRefiner } from './refinement.js';
 import { loadStore } from './settings.js';
 import { ShowLoop } from './show-loop.js';
+import { readVersion } from './version.js';
 import { createDemoWav } from './wav.js';
 
 export { ShowLoop } from './show-loop.js';
@@ -39,6 +40,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     print(message);
     eventLog?.add(message);
   };
+  const version = readVersion(join(here, '..', '..'));
   const store = loadStore(join(dataDir, 'settings.json'), { log });
   const listenPort = () => port ?? store.data.port;
   let boundPort = null;
@@ -54,11 +56,12 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   genres?.on('problem', (message) => log(`Genre lookup: ${message}`));
 
   const loop = new ShowLoop({
-    Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, genres, log,
+    Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, autoConfig: modules.autoConfig, genres, log,
   });
 
   eventLog = new EventLog({
     file: join(dataDir, 'event-log.txt'),
+    version,
     settings: loop.publicSettings(),
     position: () => nowPlaying?.positionAt(Date.now()) ?? null,
   });
@@ -93,7 +96,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     log,
   });
   const guest = guestPort === null ? null : new GuestStrip({ Simulator: modules.leds.Simulator, settings: () => loop.stripSettings, port: guestPort, log });
-  hub = new LiveHub({ loop, phone, guest, ledTypes: modules.leds.LED_TYPES, eventLog, log });
+  hub = new LiveHub({ loop, phone, guest, ledTypes: modules.leds.LED_TYPES, eventLog, log, version });
   const server = makeServer('loopback', loopbackHosts);
 
   async function connectDevice() {
@@ -115,6 +118,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
 
   return {
     store,
+    version,
     loop,
     hub,
     phone,

@@ -7,7 +7,8 @@ const MAX_MESSAGES_PER_SECOND = 100;
 
 /** Web socket clients: pages and phones. */
 export class LiveHub {
-  constructor({ loop, phone, ledTypes, guest = null, eventLog = null, log = () => {}, maxClients = 16, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000 }) {
+  constructor({ loop, phone, ledTypes, guest = null, eventLog = null, log = () => {}, maxClients = 16, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
+    this.version = version;
     this.loop = loop;
     this.phone = phone;
     this.ledTypes = ledTypes;
@@ -20,6 +21,7 @@ export class LiveHub {
     this.clients = new Set();
     this.wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
     loop.on('settings', (settings) => this.#broadcastJson({ type: 'settings', settings }));
+    loop.on('sliders', (systemSliders) => this.#broadcastJson({ type: 'sliders', systemSliders }));
     loop.on('event', (event) => this.#broadcastJson({ type: 'event', event }));
     loop.on('frame', ({ planned, simulated }) => {
       this.#broadcastBinary(1, planned);
@@ -50,6 +52,11 @@ export class LiveHub {
       themes: this.loop.themes,
       presets: this.loop.presets,
       systems: this.loop.systems,
+      auto: this.loop.auto,
+      systemSliders: this.loop.systemSliders,
+      teachSongs: this.loop.store.data.teachSongs === true,
+      defaults: this.loop.defaults,
+      version: this.version,
       effects: this.loop.effects,
       strobePatterns: this.loop.strobePatterns,
       strobeShapes: this.loop.strobeShapes,
@@ -112,6 +119,8 @@ export class LiveHub {
       case 'sim': this.loop.setSim(msg.typeId); break;
       case 'powerLimit': this.loop.setPowerLimit(msg.milliamps); break;
       case 'system': this.loop.system.choose(msg.id); break;
+      case 'slider': this.loop.setSlider(msg.system, msg.id, msg.value); break;
+      case 'teachSongs': this.loop.setTeachSongs(msg.on); break;
       case 'remember': this.loop.system.remember(msg.on); break;
       case 'genreLookup': if (client.local) this.loop.setGenreLookup(msg.on); break;
       case 'delay': if (client.local) this.loop.setDelay(msg.on, msg.seconds); break;

@@ -135,6 +135,7 @@ export function makeStore(overrides = {}) {
       count: 30,
       typeId: 'ws2812b',
       output: false,
+      teachSongs: true,
       ...overrides,
     },
     save() {},

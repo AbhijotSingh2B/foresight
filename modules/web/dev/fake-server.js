@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import AUTO_CONFIG from '../../pick/config.js';
+import { SYSTEMS as REAL_SYSTEMS } from '../../show/systems/index.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -18,13 +20,10 @@ const THEMES = [
   { id: 'candy', name: 'Candy', colors: ['#ff4fa3', '#ffd23f', '#3ee6ff', '#b967ff'] },
   { id: 'aurora', name: 'Aurora', colors: ['#00ff99', '#00c3ff', '#8a2be2', '#ff2bd6'] },
 ];
-const SYSTEMS = [
-  { id: 'concert', name: 'Concert', description: 'Slow flashes, big drops' },
-  { id: 'legacy', name: 'Legacy', description: 'Busy and colourful' },
-  { id: 'drums', name: 'Drums', description: 'Dhol and hip-hop' },
-  { id: 'club', name: 'Club', description: 'House and EDM' },
-  { id: 'flow', name: 'Flow', description: 'Slow and romantic' },
-];
+// The real configs, so the page sees the same kinds and sliders as with the real server.
+const SYSTEMS = REAL_SYSTEMS.map(({ id, name, description, patterns, kind, sliders }) => ({ id, name, description, patterns, kind, sliders }));
+const AUTO = { name: AUTO_CONFIG.name, kind: AUTO_CONFIG.kind, sliders: AUTO_CONFIG.sliders };
+const VERSION = '2.0.0+fake';
 const PATTERNS = [
   { id: 'auto', name: 'Auto' },
   { id: 'fast', name: 'Fast' },
@@ -60,7 +59,7 @@ const DELAY_RANGE = { min: 0.5, max: 3 };
 export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) || 60, forcePhone = process.env.PHONE === '1', delayMode = process.env.DELAY ?? 'on' } = {}) {
   const settings = { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobeShape: 'auto', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeSteps: 'x...x...x...x...' };
   const delay = { on: false, seconds: 1.5 };
-  const world = { system: 'auto', remembered: false, genre: true, powerLimit: 0, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
+  const world = { teachSongs: false, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
   const started = Date.now();
   const phoneInfo = () => ({ on: world.phone, url: 'http://192.168.1.20:4100', pin: '4821' });
   const watchers = new Set();
@@ -210,6 +209,7 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
       power: { limit: world.powerLimit ?? 0, device: 850 },
       system: systemState(),
       genre: { on: world.genre },
+      teachSongs: world.teachSongs,
       delay: delayState(),
       audio: { ok: true, device: 'Speakers (Realtek)', message: '' },
       rate: 48000,
@@ -230,7 +230,7 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
   wss.on('connection', (ws, req) => {
     const isPhone = forcePhone || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
     clients.add(ws);
-    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), isPhone }));
+    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, auto: AUTO, systemSliders: world.systemSliders, teachSongs: world.teachSongs, version: VERSION, defaults: { show: { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeShape: 'auto', strobeSteps: 'x...x...x...x...' }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: 1.5 }, powerLimit: 0 }, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), isPhone }));
     ws.on('message', (data) => {
       let message;
       try { message = JSON.parse(data.toString()); } catch { return; }
@@ -256,6 +256,15 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
           if (message.id === 'auto' || world.remembered) world.remembered = false;
           break;
         case 'remember': world.remembered = Boolean(message.on); if (!message.on) world.system = 'auto'; break;
+        case 'teachSongs': world.teachSongs = message.on === true; break;
+        case 'slider': {
+          const list = message.system === 'auto' ? AUTO.sliders : SYSTEMS.find(({ id }) => id === message.system)?.sliders;
+          const spec = list?.find(({ id }) => id === message.id);
+          if (!spec || !Number.isFinite(message.value)) break;
+          world.systemSliders[message.system] = { ...world.systemSliders[message.system], [message.id]: Math.min(spec.max, Math.max(spec.min, message.value)) };
+          sendAll({ type: 'sliders', systemSliders: world.systemSliders });
+          break;
+        }
         case 'genreLookup': world.genre = Boolean(message.on); break;
         case 'powerLimit': world.powerLimit = Number(message.milliamps) || 0; break;
         case 'delay':

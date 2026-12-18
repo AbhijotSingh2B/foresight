@@ -18,7 +18,7 @@ export class EventLog {
   #settingsTimer = null;
   #saveTimer = null;
 
-  constructor({ file = null, settings = {}, position = () => null, now = () => new Date(), onLine = () => {} } = {}) {
+  constructor({ file = null, version = 'unknown', settings = {}, position = () => null, now = () => new Date(), onLine = () => {} } = {}) {
     Object.assign(this, { position, now, onLine });
     this.#file = file;
     this.#settings = { ...settings };
@@ -28,7 +28,7 @@ export class EventLog {
     } catch {
       // no earlier log
     }
-    this.add(`---- Started ${this.now().toDateString()}, ${Object.entries(settings).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    this.add(`---- Started ${version}, ${this.now().toDateString()}, ${Object.entries(settings).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   }
 
   add(text) {

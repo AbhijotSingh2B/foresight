@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { AutoSystem } from './auto-system.js';
-import { MAX_LEDS } from './settings.js';
+import { MAX_LEDS, SHOW_DEFAULTS } from './settings.js';
 import { sanitiseSettings } from './messages.js';
 import { dimToFit, effectiveLimit } from './power.js';
 import { DELAY_DEFAULT, DELAY_RANGE, History, LagEase, NOTHING_YET } from './lookahead.js';
@@ -26,9 +26,9 @@ const FIRST_STEP_S = FRAME_MS / 1000;
 
 /** Joins listen, show, leds, the device and song memory into one 40 fps loop. */
 export class ShowLoop extends EventEmitter {
-  constructor({ Analyser, Show, leds, store, audio = null, device = null, nowPlaying = null, memory = null, refiner = null, Picker = null, genres = null, now = () => performance.now(), wall = Date.now, log = () => {} }) {
+  constructor({ Analyser, Show, leds, store, audio = null, device = null, nowPlaying = null, memory = null, refiner = null, Picker = null, autoConfig = null, genres = null, now = () => performance.now(), wall = Date.now, log = () => {} }) {
     super();
-    Object.assign(this, { Analyser, Show, leds, store, audio, device, nowPlaying, memory, refiner, Picker, genres, now, wall, log });
+    Object.assign(this, { Analyser, Show, leds, store, audio, device, nowPlaying, memory, refiner, Picker, autoConfig, genres, now, wall, log });
     this.analyser = null;
     this.timeBase = 0;
     this.music = this.#musicView();
@@ -72,7 +72,9 @@ export class ShowLoop extends EventEmitter {
 
   start() {
     this.show = new this.Show({ count: this.count, settings: { ...this.store.data.show } });
-    this.system = new AutoSystem({ picker: this.Picker && new this.Picker(), genres: this.genres, memory: this.memory, ids: this.systems.map(({ id }) => id) });
+    const sliders = this.#cleanSliders();
+    for (const [id, values] of Object.entries(sliders)) if (id !== 'auto') this.#guard('show', () => this.show.setSliders?.(id, values));
+    this.system = new AutoSystem({ picker: this.Picker && new this.Picker({ sliders: this.store.data.systemSliders?.auto }), genres: this.genres, memory: this.memory, ids: this.systems.map(({ id }) => id) });
     this.#newAnalyser(this.rate);
     this.fedUntil = this.now();
     if (this.audio) {
@@ -133,7 +135,7 @@ export class ShowLoop extends EventEmitter {
       return;
     }
     this.#guard('show', () => this.show.pad(pad));
-    if (pad === 'drop') this.#recordDrop(true);
+    if (pad === 'drop' && this.store.data.teachSongs === true) this.#recordDrop(true);
   }
 
   releaseOwner(owner) {
@@ -153,7 +155,7 @@ export class ShowLoop extends EventEmitter {
   notDrop() {
     const last = this.lastDrop;
     this.lastDrop = null;
-    if (last && this.wall() - last.at < NOT_DROP_WINDOW_MS) {
+    if (this.store.data.teachSongs === true && last && this.wall() - last.at < NOT_DROP_WINDOW_MS) {
       this.#guard('songs', () => this.memory?.removeDropNear(last.key, last.position));
     }
   }
@@ -205,7 +207,64 @@ export class ShowLoop extends EventEmitter {
   }
 
   get systems() {
-    return (this.show.systems ?? []).filter((system) => system.ready !== false).map(({ id, name, description, patterns }) => ({ id, name, description, patterns }));
+    return (this.show.systems ?? []).filter((system) => system.ready !== false).map(({ id, name, description, patterns, kind = 'dependent', sliders = [] }) => ({ id, name, description, patterns, kind, sliders }));
+  }
+
+  /** Auto's own config for the page: { name, kind, sliders }. */
+  get auto() {
+    const { name = 'Auto', kind = 'independent', sliders = [] } = this.autoConfig ?? {};
+    return { name, kind, sliders };
+  }
+
+  /** What every setting the page can change goes back to. */
+  get defaults() {
+    return { show: { ...SHOW_DEFAULTS }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: DELAY_DEFAULT }, powerLimit: 0 };
+  }
+
+  get systemSliders() {
+    return this.store.data.systemSliders ?? {};
+  }
+
+  // The slider list of one system ('auto' for the chooser), or null when there is none.
+  #sliderList(system) {
+    if (system === 'auto') return this.auto.sliders;
+    return this.systems.find(({ id }) => id === system)?.sliders ?? null;
+  }
+
+  // Checks the saved values against each config (unknown ids dropped, values clamped), keeps them, and returns the map.
+  #cleanSliders() {
+    const saved = this.store.data.systemSliders ?? {};
+    const clean = {};
+    for (const system of [...this.systems.map(({ id }) => id), 'auto']) {
+      const list = this.#sliderList(system) ?? [];
+      const values = {};
+      for (const { id, min, max } of list) {
+        const v = saved[system]?.[id];
+        if (typeof v === 'number' && Number.isFinite(v)) values[id] = Math.min(max, Math.max(min, v));
+      }
+      if (Object.keys(values).length) clean[system] = values;
+    }
+    this.store.data.systemSliders = clean;
+    return clean;
+  }
+
+  /** Sets one slider of one system (or 'auto'). Unknown systems and ids are ignored; the value is clamped. */
+  setSlider(system, id, value) {
+    const spec = this.#sliderList(system)?.find((slider) => slider.id === id);
+    if (!spec || !Number.isFinite(value)) return;
+    const v = Math.min(spec.max, Math.max(spec.min, value));
+    const values = { ...(this.store.data.systemSliders?.[system] ?? {}), [id]: v };
+    this.store.data.systemSliders = { ...this.store.data.systemSliders, [system]: values };
+    if (system === 'auto') this.#guard('pick', () => this.system.picker?.setSliders?.(values));
+    else this.#guard('show', () => this.show.setSliders?.(system, values));
+    this.store.save();
+    this.emit('sliders', this.systemSliders);
+  }
+
+  /** When off, pads still play live but nothing they do is written to song memory. */
+  setTeachSongs(on) {
+    this.store.data.teachSongs = on === true;
+    this.store.save();
   }
 
   get strobeShapes() {
@@ -250,6 +309,7 @@ export class ShowLoop extends EventEmitter {
       },
       system: this.system.state(),
       genre: { on: this.store.data.genreLookup },
+      teachSongs: this.store.data.teachSongs === true,
       power: { limit: this.store.data.powerLimit, device: target.connected ? target.status.maxMilliamps ?? 0 : DEFAULT_POWER.maxMilliamps },
       audio: { ...this.audioInfo },
       delay: { ...this.delayInfo, active: this.#wantedDelay() },

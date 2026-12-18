@@ -20,6 +20,19 @@ export const SHOW_DEFAULTS = {
 export const MAX_LEDS = 1500;
 const DEFAULT_PORT = 4100;
 
+// { systemId: { sliderId: number } } with nothing else; ranges are checked by the show loop, which knows the configs.
+function cleanShape(input) {
+  const out = {};
+  if (!input || typeof input !== 'object') return out;
+  for (const [system, values] of Object.entries(input)) {
+    if (!/^[\w-]{1,40}$/.test(system) || !values || typeof values !== 'object') continue;
+    const clean = {};
+    for (const [id, v] of Object.entries(values)) if (/^[\w-]{1,40}$/.test(id) && typeof v === 'number' && Number.isFinite(v)) clean[id] = v;
+    out[system] = clean;
+  }
+  return out;
+}
+
 const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 
 export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
@@ -48,6 +61,8 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
       on: saved.delay?.on === true,
       seconds: Number.isFinite(saved.delay?.seconds) && saved.delay.seconds >= DELAY_RANGE.min && saved.delay.seconds <= DELAY_RANGE.max ? saved.delay.seconds : DELAY_DEFAULT,
     },
+    teachSongs: saved.teachSongs === true,
+    systemSliders: cleanShape(saved.systemSliders),
     powerLimit: isInt(saved.powerLimit, POWER_LIMIT_RANGE.min, POWER_LIMIT_RANGE.max) ? saved.powerLimit : 0,
   };
 
