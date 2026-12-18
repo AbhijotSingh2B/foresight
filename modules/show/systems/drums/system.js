@@ -148,7 +148,7 @@ export class DrumsSystem extends BaseSystem {
 
   addSparks(t, strength) {
     const n = this.count;
-    const room = Math.floor(SPARK_SHARE * n);
+    const room = Math.floor(this.slider('sparks', SPARK_SHARE) * n);
     if (this.settings.energy < SPARK_ENERGY || strength < 0.1 || this.hitScale === 0) return;
     this.sparks = this.sparks.filter((s) => t - s.start < SPARK_LIFE);
     const each = Math.max(1, Math.round(0.03 * n));
@@ -230,7 +230,7 @@ export class DrumsSystem extends BaseSystem {
     if (bar !== this.lastBar) {
       this.lastBar = bar;
       const since = bar - this.changeBar;
-      if (since >= MIN_BARS && (this.changeDue || since >= CHANGE_BARS)) this.changeLook(t, bar);
+      if (since >= MIN_BARS && (this.changeDue || since >= this.slider('lookBars', CHANGE_BARS))) this.changeLook(t, bar);
     }
     const k = smoothstep(0, 1, (t - this.fadeAt) / this.fadeLength);
     const to = looksMix(DRUM_LOOKS[this.look]);

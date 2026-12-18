@@ -143,7 +143,7 @@ export class ClubSystem extends BaseSystem {
     this.bar = bar;
     let stage = 0;
     if (this.locked && this.moment === 'build') stage = this.ctx.build >= 0.7 ? 2 : this.ctx.build >= 0.35 ? 1 : 0;
-    const limit = FLASH_LIMITS[this.settings.strobeMode] * SAFETY;
+    const limit = FLASH_LIMITS[this.settings.strobeMode] * this.slider('strobeShare', SAFETY);
     while (stage > 0 && 1 / (CROSS_BEATS[stage] * this.ctx.period) > limit) stage--;
     this.stage = stage;
     this.cross = this.locked ? 4 / CROSS_BEATS[stage] : 1;
@@ -185,7 +185,7 @@ export class ClubSystem extends BaseSystem {
     const { base, peak } = this.baseLevels(t);
     const x = this.beamPosition();
     this.beamX = x;
-    const width = this.locked ? BEAM_WIDTH[this.stage] : 0.3;
+    const width = (this.locked ? BEAM_WIDTH[this.stage] : 0.3) * this.slider('beam', 1);
     const half = Math.max(width / 2, 1.5 / Math.max(n - 1, 1));
     const alt = this.alternating();
     const strobes = this.strobesOn && this.settings.strobeMode !== 'off';

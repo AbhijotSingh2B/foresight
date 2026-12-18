@@ -42,6 +42,7 @@ const app = createApp({
     NowPlaying: songs?.NowPlaying,
     SongMemory: songs?.SongMemory,
     Picker: pick?.Picker,
+    autoConfig: pick?.AUTO_CONFIG,
     GenreLookup: genre?.GenreLookup,
   },
 });

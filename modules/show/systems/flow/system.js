@@ -137,7 +137,7 @@ export class FlowSystem extends BaseSystem {
     const from = hueSat(main);
     const to = hueSat(next);
     const gap = ((to.hue - from.hue + 540) % 360) - 180;
-    this.turn(this.firstTone, from.hue, from.sat, blend, (this.moment === 'calm' ? MAX_TURN / 2 : MAX_TURN) * dt);
+    this.turn(this.firstTone, from.hue, from.sat, blend, (this.moment === 'calm' ? MAX_TURN / 2 : MAX_TURN) * dt * this.slider('drift', 1));
     // The second colour keeps its small distance in hue from the first, however the first moves, so
     // the two never pass through each other and the middle between them never goes grey.
     const second = this.secondTone;
@@ -210,7 +210,7 @@ export class FlowSystem extends BaseSystem {
     const c = this.ctx;
     const { energy } = this.settings;
     const bloom = this.bloomLevel(t) * (this.bloom?.size ?? 0);
-    const depth = DEPTH0 + DEPTH1 * energy;
+    const depth = (DEPTH0 + DEPTH1 * energy) * this.slider('swell', 1);
     const swell = this.floor + depth * this.loud + 0.012 * this.kick;
     const voice = this.vocal;
     const rgb = this.rgb;

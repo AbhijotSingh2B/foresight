@@ -10,14 +10,15 @@ const FIRST_DT = 1 / 40;
 const MAX_DT = 0.25;
 const INBOX_LIMIT = 64;
 const MIN_ACCENT_ENERGY = 0.15;
-const BURST_LENGTH = 0.9;
+const DEFAULT_BURST = 0.9;
 const DUE_WINDOW = 0.25;
 const DUE_DARK_BY = 0.03;
 const DUE_GRACE = 0.35;
 
 // The show as it was on 16 December 2026, kept as the Legacy look. tests/legacy-lock.test.js guards its output.
 export class LegacyShow {
-  constructor({ count = 30, settings, limiter = new FlashLimiter() } = {}) {
+  constructor({ count = 30, settings, limiter = new FlashLimiter(), sliders } = {}) {
+    this.sliderValues = { ...sliders };
     this.themes = THEMES;
     this.effects = EFFECT_LIST;
     this.settings = { ...DEFAULT_SETTINGS };
@@ -53,6 +54,17 @@ export class LegacyShow {
     this.weights = new Float32Array(0);
     this.update(settings || {});
     this.resize(count);
+  }
+
+  // One slider value; `fallback` is the number the code always used.
+  slider(id, fallback) {
+    const v = this.sliderValues[id];
+    return Number.isFinite(v) ? v : fallback;
+  }
+
+  setSliders(values) {
+    if (!values || typeof values !== 'object') return;
+    for (const [id, v] of Object.entries(values)) if (Number.isFinite(v)) this.sliderValues[id] = v;
   }
 
   update(partial) {
@@ -215,7 +227,7 @@ export class LegacyShow {
   requestAccent(t, strength) {
     const s = this.settings;
     if (s.strobeMode === 'off' || s.energy < MIN_ACCENT_ENERGY || this.strobe.active) return;
-    if (t - this.lastAccent < 1.5 - 1.15 * s.energy) return;
+    if (t - this.lastAccent < (1.5 - 1.15 * s.energy) * this.slider('accentGap', 1)) return;
     this.lastAccent = t;
     this.accentStart = t;
     this.accentLevel = 0.55 + 0.45 * strength;
@@ -230,6 +242,7 @@ export class LegacyShow {
 
   applyBurst(t, brightness) {
     const age = t - this.burstStart;
+    const BURST_LENGTH = this.slider('burstLength', DEFAULT_BURST);
     if (age < 0 || age > BURST_LENGTH) return;
     const { pal, dist } = this.ctx;
     const life = 1 - age / BURST_LENGTH;

@@ -52,7 +52,9 @@ const { system: _system, ...SHARED_SETTINGS } = DEFAULT_SETTINGS;
  * #private names for anything a sibling system may want to build on.
  */
 export class BaseSystem {
-  constructor({ count = 30, settings, limiter = new FlashLimiter() } = {}) {
+  constructor({ count = 30, settings, limiter = new FlashLimiter(), sliders, look } = {}) {
+    this.sliderValues = { ...sliders }; // The config's slider values. A system reads them with slider(id, fallback).
+    this.options = { look }; // Extra construction options (look: a config-only system's look).
     this.settings = { ...SHARED_SETTINGS, strobeShape: 'auto' };
     this.limiter = limiter;
     this.limitOptions = { zones: false };
@@ -179,6 +181,18 @@ export class BaseSystem {
   }
 
   // ---- Public API
+
+  // One slider value; `fallback` is the number the code always used, so no slider means no change.
+  slider(id, fallback) {
+    const v = this.sliderValues[id];
+    return Number.isFinite(v) ? v : fallback;
+  }
+
+  // Live slider changes: only finite numbers are taken (the server has already checked ranges).
+  setSliders(values) {
+    if (!values || typeof values !== 'object') return;
+    for (const [id, v] of Object.entries(values)) if (Number.isFinite(v)) this.sliderValues[id] = v;
+  }
 
   update(partial) {
     const s = this.settings;

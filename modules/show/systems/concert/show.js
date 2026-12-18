@@ -42,7 +42,7 @@ export class ConcertShow extends BaseSystem {
   onEvent(e, t) {
     this.director.event(e, this.ctx);
     const strength = clamp01(finiteOr(e.strength, 0.5));
-    if (e.type === 'hit' && this.moment !== 'drop' && strength > BIG_HIT) this.accentHit(t, lerp(4, 1.5, this.settings.energy));
+    if (e.type === 'hit' && this.moment !== 'drop' && strength > this.slider('bigHit', BIG_HIT)) this.accentHit(t, lerp(4, 1.5, this.settings.energy));
     else if (e.type in PULSE_TYPES && !this.busy(t)) this.pulse(t, strength, { accent: PULSE_TYPES[e.type] });
   }
 
@@ -113,7 +113,8 @@ export class ConcertShow extends BaseSystem {
   // After a drop, one accent on the beat about every 1.35 s, as in the concert clips.
   timedAccent(t) {
     const { beat, period } = this.ctx;
-    const beats = [1, 2, 4].reduce((a, b) => (Math.abs(b * period - ACCENT_EVERY) < Math.abs(a * period - ACCENT_EVERY) ? b : a));
+    const every = this.slider('accentEvery', ACCENT_EVERY);
+    const beats = [1, 2, 4].reduce((a, b) => (Math.abs(b * period - every) < Math.abs(a * period - every) ? b : a));
     const bar = Math.floor(beat / beats);
     const crossed = bar !== this.accentBar;
     this.accentBar = bar;

@@ -144,12 +144,30 @@ const map = refineSong(r, duration);   // null if under 60% was heard
 
 Keeps measurements in memory only. It never stores audio.
 
+### System configs and sliders
+
+Each light system is one file, `modules/show/systems/<id>/config.js`, with this default export (`systems/index.js` imports them; `<id>/index.js` just re-exports it). Auto is the chooser, not a system, so it is `modules/pick/config.js` (`pick.AUTO_CONFIG`), the same shape, and is not in `SYSTEMS`.
+
+```
+{ id, name, description,
+  kind: 'dependent' | 'independent',   // dependent: on BaseSystem and the shared effects, strobe, limiter, themes. independent: its own engine (Legacy, Auto)
+  patterns,                             // plays the shared strobe patterns
+  sliders: [{ id, label, min, max, step, default, hint }],
+  create(options),                      // options: { count, settings, limiter, sliders }
+  look: { effects: [ids from effects.js], strobe: { hits } } }   // dependent only, instead of create
+```
+
+A dependent config with `look` and no `create` is played by `ConfigSystem` (`systems/config-system.js`): the listed effects, one per song part in turn, pads, drops, automatic strobe and limiter from `BaseSystem`; `strobe.hits` flashes part of the strip on kicks, snares and hits. `systems/_template/config.js` is a commented copy-me example and is not listed.
+
+Slider values reach a system as `options.sliders` (`{ id: number }`) and later through `setSliders(values)`; in code, `this.slider(id, fallback)` (BaseSystem and LegacyShow), where `fallback` is the number the code always used. At every default the output is identical to before (Concert and Legacy fingerprint tests). `Show` takes `{ sliders: { [systemId]: values } }` and has `show.setSliders(systemId, values)`; `show.systems` entries carry `kind` and `sliders`. `systems/sliders.js` has `sliderDefaults(config)` and `cleanSliders(config, values)` (unknown ids dropped, values clamped to min and max). Sliders now: Concert `bigHit`, `accentEvery`; Drums `lookBars`, `sparks`; Club `strobeShare` (never above the flash limit), `beam`; Flow `drift`, `swell`; Legacy `burstLength`, `accentGap`; Auto `switchGap`, `margin`, `calmFor`, `genreTrust` (they set weights on one `Picker` through `picker.setSliders`, never the shared `WEIGHTS`).
+
 ## server
 
 `node main.js` serves `http://127.0.0.1:4100`. Port and device live in `data/settings.json`.
 
 WebSocket `/live`, messages from server:
-- JSON `{ type: 'hello', settings, themes, looks, effects, strobePatterns, phone, isPhone }`
+- JSON `{ type: 'hello', settings, themes, presets, systems, auto, systemSliders, teachSongs, defaults, version, effects, strobePatterns, strobeShapes, phone, isPhone, log }`. `systems` is `[{ id, name, description, patterns, kind, sliders }]`, `auto` is `{ name, kind, sliders }`, `systemSliders` is `{ [systemId | 'auto']: { [sliderId]: number } }` (only values that were set; the rest are the slider's `default`). `defaults` is what each setting resets to: `{ show: { ...SHOW_DEFAULTS }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds }, powerLimit: 0 }`. `version` is `package.json` version plus the short git commit read once at start, e.g. `2.0.0+63bbdbc` (`+dirty` when files changed, `unknown` without git); the `---- Started` line of `data/event-log.txt` begins with it.
+- JSON `{ type: 'sliders', systemSliders }` when a slider changes
 - JSON `{ type: 'state', bpm, confidence, locked, beat, moment, build, levels, effect, strobing, song, wled, sim, audio, rate, phone }` 10 times a second
 - JSON `{ type: 'event', event }` for drops and hits; `{ type: 'settings', settings }` on change
 - Binary: byte 0 is the view (1 planned, 2 simulated, 3 real ESP32, 4 LedFx), then RGB bytes
@@ -157,6 +175,8 @@ WebSocket `/live`, messages from server:
 Messages from page, all JSON:
 - `{ type: 'set', settings }`, `{ type: 'pad', pad, on }`, `{ type: 'tap' }`, `{ type: 'notDrop' }`
 - `{ type: 'sim', typeId | null }` (null follows the device), `{ type: 'output', on }`, `{ type: 'watch', on }`
+- `{ type: 'slider', system, id, value }` sets one slider (`system` is a system id or `'auto'`); the server clamps it to the config's min and max, ignores unknown ids, saves it in `settings.json` as `systemSliders`, and broadcasts `sliders`
+- `{ type: 'teachSongs', on }`: when off (the default), pads (Drop, "that wasn't a drop") still play live but nothing is written to `data/songs.json`; automatic detection and the Remember button are unchanged. `state.teachSongs` is the current value
 - `{ type: 'phone', on }` (PC page only)
 
 `phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
