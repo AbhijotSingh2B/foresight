@@ -4,6 +4,8 @@ import { BatchSender, SettingSync } from './sync.js';
 import { isHex } from './color.js';
 import { editorHint, effectOptions, flashText, lookActive, patternSteps, powerView, systemView } from './format.js';
 import { delayText } from './status.js';
+import { createSystemCards } from './system-cards.js';
+import { createResets, sameValue, showDefaults } from './resets.js';
 
 const SLIDERS = ['brightness', 'energy', 'strobePower'];
 const DELAY_RANGE = { min: 0.5, max: 3, fallback: 1.5 };
@@ -26,12 +28,17 @@ export function createControls({ send }) {
   let delayOn = false;
   let delaySeconds = DELAY_RANGE.fallback;
   let isPhone = false;
+  const resets = createResets();
+  const cards = createSystemCards({ send, confirm: resets.confirm });
+  let defaults = showDefaults();
+  let limitNow = 0;
 
   function edit(key, value) {
     shown[key] = value;
     sync.edit(key, value);
     sender.push({ [key]: value });
     paintLooks();
+    resets.refresh();
   }
 
   function setAndEdit(key, value) {
@@ -160,6 +167,25 @@ export function createControls({ send }) {
     face.append(stripe, make('span', 'swatch-name', option.label));
   }
 
+  const teachSwitch = $('teach-switch');
+  // Not a normal setting: the server has its own message for it.
+  function setTeach(on) {
+    shown.teachSongs = on;
+    sync.edit('teachSongs', on);
+    widgets.teachSongs.set(on);
+    send({ type: 'teachSongs', on });
+    resets.refresh();
+  }
+  teachSwitch.addEventListener('change', () => setTeach(teachSwitch.checked));
+  // Shown only when the server has the setting; the pads note appears while the pads do not teach song memory.
+  widgets.teachSongs = {
+    set: (value) => {
+      teachSwitch.checked = Boolean(value);
+      $('teach-box').hidden = false;
+      $('pads-note').hidden = value !== false;
+    },
+  };
+
   const strobeWarning = $('strobe-warning');
   function paintWarning() {
     strobeWarning.hidden = shown.strobeMode !== 'full';
@@ -232,6 +258,7 @@ export function createControls({ send }) {
   powerInput.addEventListener('input', () => {
     const value = Number(powerInput.value);
     const milliamps = value >= Number(powerInput.max) ? 0 : value;
+    limitNow = milliamps;
     sync.edit('powerLimit', milliamps);
     send({ type: 'powerLimit', milliamps });
     paintPower(powerView({ ...power, limit: milliamps }));
@@ -281,13 +308,114 @@ export function createControls({ send }) {
     setText($('delay-state'), delayText(delay));
   }
 
+  // Reset buttons: one per setting, and a "Reset all" per section. Defaults come from hello (or a built-in copy).
+  const afterReset = () => {
+    paintWarning();
+    paintPattern();
+  };
+  const showEntry = (key, name) => ({
+    id: key,
+    name,
+    host: $(`rh-${key}`),
+    differs: () => shown[key] !== undefined && !sameValue(shown[key], defaults[key]),
+    reset: () => {
+      setAndEdit(key, defaults[key]);
+      afterReset();
+    },
+  });
+  resets.add({
+    id: 'system',
+    name: 'system',
+    host: $('rh-system'),
+    differs: () => systemChoice !== 'auto',
+    reset: () => {
+      systemChoice = 'auto';
+      systems.set('auto');
+      sync.edit('system', 'auto');
+      send({ type: 'system', id: 'auto' });
+    },
+  });
+  for (const [key, name] of [['theme', 'theme'], ['brightness', 'brightness'], ['energy', 'energy'], ['strobeMode', 'strobe mode'], ['autoStrobe', 'auto strobe'],
+    ['effect', 'effect'], ['strobePower', 'strobe power'], ['strobePattern', 'strobe pattern'], ['strobeShape', 'strobe shape'], ['strobeSteps', 'my strobe pattern']]) {
+    resets.add(showEntry(key, name));
+  }
+  resets.add({
+    id: 'teachSongs',
+    name: 'pads teach song memory',
+    host: $('rh-teachSongs'),
+    differs: () => shown.teachSongs !== undefined && shown.teachSongs !== defaults.teachSongs,
+    reset: () => setTeach(defaults.teachSongs),
+  });
+  resets.add({
+    id: 'powerLimit',
+    name: 'power limit',
+    host: $('rh-powerLimit'),
+    differs: () => (defaults.powerLimit > 0 ? limitNow !== defaults.powerLimit : limitNow > 0 && limitNow < Number(powerInput.max)),
+    reset: () => {
+      limitNow = defaults.powerLimit;
+      sync.edit('powerLimit', limitNow);
+      send({ type: 'powerLimit', milliamps: limitNow });
+      paintPower(powerView({ ...power, limit: limitNow }));
+    },
+  });
+  resets.add({
+    id: 'genreLookup',
+    name: 'genre lookup',
+    host: $('rh-genreLookup'),
+    differs: () => !genreSwitch.checked,
+    reset: () => {
+      genreSwitch.checked = true;
+      sync.edit('genreLookup', true);
+      send({ type: 'genreLookup', on: true });
+    },
+  });
+  resets.add({
+    id: 'delayOn',
+    name: 'delayed mode',
+    host: $('rh-delayOn'),
+    differs: () => delayOn !== defaults.delayOn,
+    reset: () => {
+      delayOn = defaults.delayOn;
+      delaySwitch.checked = delayOn;
+      sync.edit('delayOn', delayOn);
+      delaySender.push({ on: delayOn });
+    },
+  });
+  resets.add({
+    id: 'delaySeconds',
+    name: 'delay',
+    host: $('rh-delaySeconds'),
+    differs: () => !sameValue(delaySeconds, defaults.delaySeconds),
+    reset: () => {
+      delaySeconds = defaults.delaySeconds;
+      sync.edit('delaySeconds', delaySeconds);
+      paintDelaySeconds(delaySeconds);
+      delaySender.push({ seconds: delaySeconds });
+    },
+  });
+  for (const [host, name, ids] of [
+    ['sec-system', 'System', ['system']],
+    ['sec-theme', 'Light theme', ['theme']],
+    ['sec-levels', 'Levels', ['brightness', 'energy']],
+    ['sec-strobe', 'Strobe', ['strobeMode', 'autoStrobe']],
+    ['sec-effect', 'Effect', ['effect']],
+    ['sec-strobe-setup', 'Strobe pattern', ['strobePower', 'strobePattern', 'strobeShape', 'strobeSteps']],
+    ['sec-power', 'Power limit', ['powerLimit']],
+    ['sec-genre', 'Genre lookup', ['genreLookup']],
+    ['teach-box', 'Song memory', ['teachSongs']],
+    ['delay-box', 'Delayed mode', ['delayOn', 'delaySeconds']],
+  ]) resets.addSection({ name, host: $(host), ids });
+
   function applySettings(settings) {
-    const accepted = sync.merge(settings);
+    const { systemSliders, ...plain } = settings;
+    cards.setValues(systemSliders);
+    const accepted = sync.merge(plain);
     Object.assign(shown, accepted);
     for (const [key, value] of Object.entries(accepted)) widgets[key]?.set(value);
     paintWarning();
     paintLooks();
     paintPattern();
+    resets.refresh();
   }
 
   function applyPhone(phone) {
@@ -332,13 +460,22 @@ export function createControls({ send }) {
         ...systemNames.map(({ id, name, description }) => ({ value: id, label: name, description })),
       ]);
       isPhone = Boolean(message.isPhone);
+      defaults = showDefaults(message.defaults);
+      cards.setSystems({ systems: message.systems, auto: message.auto });
       genreSwitch.disabled = isPhone;
       $('pc-only').hidden = isPhone;
       if (isPhone) $('delay-box').hidden = true;
       applySettings(message.settings ?? {});
+      cards.setValues(message.systemSliders);
+      if (typeof message.teachSongs === 'boolean') {
+        shown.teachSongs = message.teachSongs;
+        widgets.teachSongs.set(message.teachSongs);
+        resets.refresh();
+      }
       applyPhone(message.phone);
     },
     applySettings,
+    applySliders: (systemSliders) => cards.setValues(systemSliders),
     applyState(state) {
       bpm = Number(state.bpm) || 0;
       paintStep(state.beat);
@@ -360,9 +497,14 @@ export function createControls({ send }) {
       if (state.power) {
         power = state.power;
         const { powerLimit: limit } = sync.merge({ powerLimit: state.power.limit });
-        if (limit !== undefined) paintPower(powerView(state.power));
+        if (limit !== undefined) {
+          limitNow = Number(limit) || 0;
+          paintPower(powerView(state.power));
+        }
       }
       applyPhone(state.phone);
+      resets.refresh();
     },
+    resets,
   };
 }
