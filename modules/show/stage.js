@@ -1,7 +1,7 @@
 import { EFFECT_LIST } from './effects.js';
 import { FLASH_LIMITS, FlashLimiter, UNLIMITED } from './limiter.js';
 import { STROBE_PATTERNS, STROBE_SHAPES } from './patterns.js';
-import { DEFAULT_SYSTEM, SYSTEMS } from './systems/index.js';
+import { DEFAULT_SYSTEM, SYSTEMS, cleanSliders } from './systems/index.js';
 import { PRESETS, THEMES } from './themes.js';
 import { clamp, finiteOr } from './util.js';
 
@@ -34,20 +34,21 @@ class Gate {
  * Nothing restarts and the brightness cannot jump, because the mix is continuous in the weights.
  */
 export class Show {
-  constructor({ count = 30, settings, systems = SYSTEMS } = {}) {
+  constructor({ count = 30, settings, systems = SYSTEMS, sliders = {} } = {}) {
     this.themes = THEMES;
     this.presets = PRESETS;
     this.effects = EFFECT_LIST;
     this.strobePatterns = STROBE_PATTERNS;
     this.strobeShapes = STROBE_SHAPES;
     // What the page needs to know about each system; the registry itself also holds create().
-    this.systems = systems.map(({ id, name, description, patterns, ready }) => ({ id, name, description, patterns, ready }));
+    this.systems = systems.map(({ id, name, description, patterns, ready, kind = 'dependent', sliders = [] }) => ({ id, name, description, patterns, ready, kind, sliders }));
+    this.configs = Object.fromEntries(systems.map((entry) => [entry.id, entry]));
     this.limiter = new FlashLimiter();
     this.gates = {};
     this.engines = {};
     for (const entry of systems) {
       this.gates[entry.id] = new Gate(this.limiter);
-      this.engines[entry.id] = entry.create({ count, settings, limiter: this.gates[entry.id] });
+      this.engines[entry.id] = entry.create({ count, settings, limiter: this.gates[entry.id], sliders: cleanSliders(entry, sliders[entry.id]) });
     }
     const wanted = settings?.system;
     this.system = Object.hasOwn(this.engines, wanted) ? wanted : this.engines[DEFAULT_SYSTEM] ? DEFAULT_SYSTEM : systems[0].id;
@@ -77,6 +78,15 @@ export class Show {
     if (!partial) return;
     if (typeof partial.system === 'string' && Object.hasOwn(this.engines, partial.system)) this.choose(partial.system);
     for (const engine of Object.values(this.engines)) engine.update(partial);
+  }
+
+  // Live slider values for one system: checked against its config, unknown ids dropped.
+  setSliders(id, values) {
+    const engine = this.engines[id];
+    if (!engine?.setSliders) return;
+    const given = values && typeof values === 'object' ? values : {};
+    const clean = cleanSliders(this.configs[id], given, {});
+    engine.setSliders(Object.fromEntries(Object.entries(clean).filter(([key]) => Object.hasOwn(given, key))));
   }
 
   choose(id) {
