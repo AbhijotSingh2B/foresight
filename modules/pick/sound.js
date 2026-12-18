@@ -121,12 +121,18 @@ export class SoundTracker {
     const pe = this.p ?? 0.5;
     const per = (x) => (x / this.tau / norm) * pe;
     const kr = per(this.n.kick), sr = per(this.n.snare), hr = per(this.n.hat);
-    const conf = this.p ? 1 : W.unlockedTrust;
     const total = this.mood.total || 1;
     const calm = clamp(this.mood.calm / total);
     const groove = clamp(this.mood.groove / total);
     const pulse = this.kickPulse();
-    const steady = pulse ? clamp((pulse.reg - 0.5) / 0.4) : 0;
+    const strict = pulse ? clamp((pulse.reg - 0.5) / 0.4) : 0;
+    // A locked beat at a house pace in a groove, with kicks mostly on the beat, is house even when the
+    // kicks are soft, late or missed (shakers and percussion hide them from the detector).
+    const [b0, b1] = W.houseBpm;
+    const pace = this.p ? 60 / this.p : pulse ? 60 / pulse.m : 0;
+    const house = pace >= b0 && pace <= b1 ? 1 : 0;
+    const loose = pulse && (!this.p || this.pulseFit(pulse.m) >= 0.8) ? clamp((pulse.reg - W.looseFrom) / W.looseSpan) : 0;
+    const steady = Math.max(strict, W.looseTrust * house * groove * (1 - calm) * loose);
     const avg = this.str.w > 0.5 ? this.str.s / this.str.w : 0.5;
     const strong = clamp((avg - W.strongFrom) / W.strongSpan);
     const density = kr + sr + 0.25 * hr;
@@ -134,11 +140,15 @@ export class SoundTracker {
     const rhythmSeen = seen > 0.5;
 
     const [t0, t1] = W.clubTempo;
-    const tempo = this.p ? 0.5 + 0.5 * clamp((60 / this.p - t0) / (t1 - t0)) : 0.8;
+    // Before the tempo locks, kicks steadily at a house gap are trusted as the beat.
+    const gapHouse = !this.p && house && steady > 0.5;
+    const tempo = this.p ? 0.5 + 0.5 * clamp((60 / this.p - t0) / (t1 - t0)) : gapHouse ? 1 : 0.8;
+    const conf = this.p || gapHouse ? 1 : W.unlockedTrust;
+    const fit = pulse ? (gapHouse ? 1 : this.pulseFit(pulse.m)) : 0;
     // A very steady kick on the beat at a club pace is house even when the kicks are soft.
-    const lock = pulse ? steady * this.pulseFit(pulse.m) * tempo : 0;
+    const lock = steady * fit * tempo;
     const clubStrong = Math.max(strong, W.softClub * lock * lock);
-    const club = pulse ? steady * this.pulseFit(pulse.m) * clamp(kr / 0.4) * conf * (1 - 0.6 * calm) * tempo * (0.3 + 0.7 * clubStrong) : 0;
+    const club = pulse ? steady * fit * clamp(kr / 0.4) * conf * (1 - 0.6 * calm) * tempo * (0.3 + 0.7 * clubStrong) : 0;
     const irregular = pulse ? 1 - steady : 0.5;
     const drums = clamp(density / 2) * (0.3 + 0.7 * irregular) * (0.15 + 0.85 * strong) * conf + 0.1 * clamp(this.n.fill / 2);
     const softGroove = groove * (1 - Math.max(strong, lock * lock)) * clamp(seen / 4);
@@ -148,6 +158,7 @@ export class SoundTracker {
     const concert = 1 - Math.exp(-(W.buildPoints * this.buildA + W.dropPoints * this.dropA));
     const legacy = groove * 0.9 * (0.3 + 0.7 * strong) * (1 - Math.max(club, flow, 0.8 * drums)) * clamp(seen / 4);
     this.softFlow = calm < 0.5;
+    this.features = { steady, gap: pulse?.m ?? null, fit, kr, strong, groove, calm, softGroove, lock };
     return {
       concert, legacy: clamp(legacy), drums: clamp(drums), club: clamp(club), flow: clamp(flow),
     };

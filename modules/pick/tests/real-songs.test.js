@@ -71,6 +71,14 @@ export const SONGS = {
     song: [], artist: [],
     kit: 'house', bpm: 123, soft: true, expect: ['club'], why: 'a steady kick at a club pace is house even when the kicks are soft',
   },
+  '&ME: Thandaza, percussive afro house at 123 BPM, no tags (genre lookup failed)': {
+    song: [], artist: [],
+    kit: 'afro', bpm: 123, soft: true, miss: 0.3, jitter: 0.04, lockAfter: 20, vocals: 0.2, energy: 0.4, expect: ['club'], why: 'soft kick, busy shakers and loose percussion, still a steady club beat',
+  },
+  'Rampa: Crazy For It, deep afro house at 121 BPM, tempo locked in 2 s, no tags': {
+    song: [], artist: [],
+    kit: 'afro', bpm: 121, soft: true, miss: 0.3, jitter: 0.04, lockAfter: 2, vocals: 0.2, energy: 0.4, expect: ['club'], why: 'soft busy house, picked early, is Club and not Flow',
+  },
   'Bollywood dance number': {
     song: tags(['bollywood', 3], ['filmi', 2]), artist: tags(['bollywood', 6], ['filmi', 4], ['indian pop', 3]),
     kit: 'pop', bpm: 118, vocals: 0.5, expect: ['legacy', 'drums', 'concert'], why: 'film music goes by sound: an upbeat groove, not Flow or Club',
@@ -78,7 +86,16 @@ export const SONGS = {
 };
 
 export function play(s) {
-  const sim = new Sim(new Picker(), { bpm: s.bpm, kit: s.kit, soft: s.soft });
+  const sim = new Sim(new Picker(), { bpm: s.bpm, kit: s.kit, soft: s.soft, lockAfter: s.lockAfter });
+  if (s.miss || s.jitter) {
+    // The kick detector misses some kicks and places others a little early or late.
+    const hear = sim.picker.hear.bind(sim.picker);
+    sim.picker.hear = (e) => {
+      if (e.type !== 'kick') return hear(e);
+      if (sim.random() < (s.miss ?? 0)) return undefined;
+      return hear({ ...e, time: e.time + (sim.random() - 0.5) * 2 * (s.jitter ?? 0) });
+    };
+  }
   sim.picker.setGenres({ artist: s.artist, song: s.song });
   const opts = { bpm: s.bpm, vocals: s.vocals, energy: s.energy };
   let last;
@@ -111,4 +128,13 @@ test('reason lines are short and name the deciding evidence', () => {
 test('one minor artist tag does not decide', () => {
   const s = { ...SONGS['Garry Sandhu: Punjabi pop at a medium groove'], artist: tags(['pop', 50], ['hip hop', 2]), kit: 'pop' };
   assert.notEqual(play(s).last.system, 'drums');
+});
+
+test('house with soft kicks is already Club at the first pick, about 10 s in', () => {
+  for (const name of Object.keys(SONGS).filter((n) => /Thandaza|Crazy For It|Be The One/.test(n))) {
+    const { sim } = play(SONGS[name]);
+    const first = sim.log.find((x) => x.kind === 'first');
+    assert.ok(first && first.t - sim.start < 25, name);
+    assert.equal(first.system, 'club', `${name}: ${first.system} ${first.reason}`);
+  }
 });

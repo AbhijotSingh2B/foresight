@@ -516,6 +516,7 @@ export class ShowLoop extends EventEmitter {
       };
     }
     const id = this.system.update(this.nowPlaying?.current ?? null, update);
+    if (this.system.pickNote) { this.emit('pick', this.system.pickNote); this.system.pickNote = null; }
     if (id === this.shownSystem || !this.systems.length) return;
     this.shownSystem = id;
     this.show.update({ system: id });

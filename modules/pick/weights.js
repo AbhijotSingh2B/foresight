@@ -34,6 +34,10 @@ export const WEIGHTS = {
   strongFrom: 0.35,    // average hit strength where drums start to count as strong
   strongSpan: 0.4,     // ...and reach full strength this far above
   clubTempo: [95, 120], // BPM where a club beat starts to fit, and fits fully (slow songs rarely are club)
+  houseBpm: [112, 132], // a locked beat in this range, in a groove, may count as house
+  looseFrom: 0.2,      // kick share on the beat where the loose house rule starts
+  looseSpan: 0.4,      // ...and reaches full
+  looseTrust: 0.9,     // how much a loose house beat counts against a strict steady kick
   softClub: 0.9,       // a steady club-pace kick counts as this strong for Club even when soft
   unlockedTrust: 0.6,  // rhythm evidence counts this much until the tempo locks
 };

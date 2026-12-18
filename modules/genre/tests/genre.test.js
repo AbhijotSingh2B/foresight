@@ -93,7 +93,7 @@ describe('lookups', () => {
     const artUrl = new URL(art.url);
     assert.equal(artUrl.searchParams.get('query'), `arid:${AID}`);
     for (const call of fetch.calls) {
-      assert.equal(call.options.headers['user-agent'], 'wled-light-show/0.1');
+      assert.match(call.options.headers['user-agent'], /^WLEDLightShow\/\d+\.\d+( \( [^()]+ \))?$/);
       assert.deepEqual(Object.keys(call.options).sort(), ['headers', 'signal']);
       assert.equal(call.url.includes('k1'), false);
     }
