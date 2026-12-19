@@ -1,0 +1,51 @@
+# server
+
+`node main.js` serves `http://127.0.0.1:4100`. Port and device live in `data/settings.json`.
+
+WebSocket `/live`, messages from server:
+- JSON `{ type: 'hello', settings, themes, presets, systems, auto, systemSliders, teachSongs, defaults, version, effects, strobePatterns, strobeShapes, phone, isPhone, log }`. `systems` is `[{ id, name, description, patterns, kind, sliders }]`, `auto` is `{ name, kind, sliders }`, `systemSliders` is `{ [systemId | 'auto']: { [sliderId]: number } }` (only values that were set; the rest are the slider's `default`). `defaults` is what each setting resets to: `{ show: { ...SHOW_DEFAULTS }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds }, powerLimit: 0 }`. `version` is `package.json` version plus the short git commit read once at start, e.g. `2.0.0+63bbdbc` (`+dirty` when files changed, `unknown` without git); the `---- Started` line of `data/event-log.txt` begins with it.
+- JSON `{ type: 'sliders', systemSliders }` when a slider changes
+- JSON `{ type: 'state', bpm, confidence, locked, beat, moment, build, levels, effect, strobing, song, wled, sim, audio, rate, phone }` 10 times a second
+- JSON `{ type: 'event', event }` for drops and hits; `{ type: 'settings', settings }` on change
+- Binary: byte 0 is the view (1 planned, 2 simulated, 3 real ESP32, 4 LedFx), then RGB bytes
+
+Messages from page, all JSON:
+- `{ type: 'set', settings }`, `{ type: 'pad', pad, on }`, `{ type: 'tap' }`, `{ type: 'notDrop' }`
+- `{ type: 'sim', typeId | null }` (null follows the device), `{ type: 'output', on }`, `{ type: 'watch', on }`
+- `{ type: 'slider', system, id, value }` sets one slider (`system` is a system id or `'auto'`); the server clamps it to the config's min and max, ignores unknown ids, saves it in `settings.json` as `systemSliders`, and broadcasts `sliders`
+- `{ type: 'teachSongs', on }`: when off (the default), pads (Drop, "that wasn't a drop") still play live but nothing is written to `data/songs.json`; automatic detection and the Remember button are unchanged. `state.teachSongs` is the current value
+- `{ type: 'phone', on }` (PC page only)
+- `{ type: 'media', action: 'toggle' | 'back' | 'next' }` and `{ type: 'media', action: 'seek', seconds }` (0 to 86400): play/pause, restart or previous track, next track, and seek, on the player that is playing. Phones may send them too. `state.song` carries `elapsed` (seconds now, null if unknown), `seekable`, `canNext`, `canPrev`; the page interpolates `elapsed` between states and hides the slider when `seekable` is false
+
+`phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
+
+- `{ type: 'delay', on, seconds }` (PC page only; `seconds` 0.5 to 3, anything else is ignored)
+
+`phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
+
+`state.delay` is `{ on, seconds, ready, active, input, output, problem }`; `active` is the delay in force (0 when off, not ready, or the helper died). The setting is saved in `settings.json` (`delay`, default off, 1.5 s) and sent to the audio at start. `hello` is unchanged.
+
+### Delayed mode (show side)
+
+The analyser hears the music `d` seconds before the listener does. `ShowLoop` feeds it at once but draws each frame for the moment being heard, `now - d`, so the show knows what is coming (`server/lookahead.js`):
+
+- `History` keeps what the analyser said each frame (levels, moment, build, tempo, beat) in a fixed ring of 512 entries (about 12 s, 40 KB, no allocation per frame). It records only while a delay is on or easing out. The show is rendered from it through a view shaped like the Analyser.
+- Events reach the chooser and the show at their heard time (`event.time + d`); the page's `event` message and drop recording go with them. `section` reaches the chooser at once. Memory positions are the heard ones: song position now minus the lag.
+- A drop the analyser has heard but the listener has not yet, and a drop in song memory, both feed `dropDueIn` and the chooser's `dropIn`; the nearer wins. A remembered drop plays when the listener reaches it.
+- `LagEase` moves the lag at most 0.9 s per second with soft starts and stops, so time never runs backwards, no more than 0.9 of a frame is skipped per frame, and the flash limiter and show are never reset. A change of 0.5 s takes about 1 s, 3 s about 4 s.
+- Delay 0 (off, or the helper not ready) takes the old code path unchanged. The event log gets one line when Delayed mode goes on or off, or its problem changes.
+
+`state.wled` is `WledDevice.status` plus `output: bool`. `state.sim` is `{ typeId, following, milliamps, limited, fps, count }`. `state.audio` is `{ ok, device, message }`. `state.song` is `NowPlaying.current` plus `{ drops, known }`.
+
+### Light timing and sync check
+- Setting `timing: { live, delayed }` in ms, -300 to 300, saved in `settings.json`; positive fires the lights later. Live is clamped to 0 or more ("Live mode can't run ahead of the sound"). `{ type: 'timing', mode: 'live'|'delayed', ms }` (whole ms). `defaults.timing` is `{ live: 0, delayed: 0 }`; `state.timing` is `{ live, delayed, mode }` (mode in force). The event log gets "Light timing delayed +40 ms".
+- It is applied as an extra lag target (delay + offset) in the show loop's `LagEase`/`History`, so it shifts which audio time a frame is drawn for; it works in both modes and the page preview shows the same frames.
+- `{ type: 'syncCheck', on }` (PC page only): `modules/server/sync-check.js` flashes the whole strip white 60 ms on a 120 BPM grid for 20 s, through the flash limiter, ignoring the music. `state.syncCheck` is `{ on, id, start, periodMs, flashMs, durationMs }`; `start` is on the server clock. It stops at 20 s, on the button, or when a song starts.
+- `{ type: 'ping', t }` is answered with `{ type: 'pong', t, server }` (server `Date.now()`); the page keeps the fastest sample as its clock offset and plays Web Audio clicks on the grid (`web/js/timing.js`).
+
+### LedFx comparison (testing only)
+
+- `modules/server/guest-strip.js` listens for DDP on 127.0.0.1:4048 and draws it with our simulator, using the same LED count, type and power limits as our strip. It never reaches the ESP32.
+- `state.ledfx` is `{ active, fps, milliamps }`. The page shows it under LedFx, and as a fourth strip in Compare while LedFx is sending.
+- LedFx 2.2.1 lives outside the project in `C:\Users\user\.tools\ledfx`, with its own config. Start it with `start-ledfx.bat` or the `ledfx` entry in `.claude/launch.json`; its page is http://127.0.0.1:8888.
+- LedFx has no flash limit. Do not add the real ESP32 to it without deciding on one.

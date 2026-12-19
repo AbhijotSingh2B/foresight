@@ -1,0 +1,25 @@
+# audio
+
+```js
+const c = new AudioCapture();   // EventEmitter: 'format' { rate, device }, 'samples' Float32Array, 'error' { message }, 'status', 'delay'
+c.start(); c.stop();
+c.setDelay({ on: true, seconds: 1.5 });   // seconds clamped to 0.5..3; takes effect at once, also across helper restarts
+c.on('delay', ({ on, seconds, ready, input, output, problem }) => {});
+```
+
+Runs `helper.py` (PyAudioWPatch, WASAPI). Sends real-time zeros while the PC is silent and follows a change of default speakers. The engine rate can change at any `format`. `samples` are never delayed.
+
+**Modes, chosen by the helper.**
+- No cable: loopback of the default speakers, exactly as before; `problem` is "VB-CABLE isn't installed".
+- VB-CABLE installed: the cable's sound ("CABLE Output") is always played on to the real speakers (the default output, or if that is a cable the first non-cable output; set `LIGHTSHOW_OUTPUT` to part of a name to choose), so nothing is ever lost. Both the cable and the speakers' loopback stay open, and the samples come from:
+  - delay off: the speakers' loopback, exactly as without the cable (it hears the cable's sound too). A user playing straight to the speakers is never deaf.
+  - delay on: the cable, which is ahead of the speakers. If the cable has been silent for max(3 s, delay + 0.5 s) while the speakers have sound, the loopback is used and `problem` is "Nothing is playing into CABLE Input, so lights aren't ahead of the music". As soon as the cable has sound it is used again. Switching opens nothing, keeps the sample clock running, and sends no `format` unless the rate differs.
+- A change of default speakers is noticed within 2 s, even while music plays (read from the Windows device API, which changes nothing); both streams are then reopened.
+
+**`delay` event.** Emitted on every change (and only then). `on`/`seconds` are what was asked for; `ready` is true only when the cable is found and playback to the speakers is running (delay on or off); `input`/`output` are the device names; `problem` is a short sentence or ''. Problems you can see: "VB-CABLE isn't installed"; "Couldn't play the cable's sound to the speakers (...); using the speakers' own sound" (playback failed, helper fell back to loopback);the "lights aren't ahead" sentence above; "The audio helper stopped; restarting it" / "The audio helper is not running" (from the Node side).
+
+**How the delay is timed.** The helper keeps the cable's frames in a first-in-first-out line; the delay is the frames waiting divided by the rate. With the delay off the target is 40 ms. The cable and the speakers run on separate clocks, so every 10 ms playback callback compares a smoothed fill (about 1 s time constant) with the target and, if it is more than 3 ms off, drops or repeats one frame. That corrects up to 2000 ppm, ten times real drift. A change of seconds skips ahead (shorter) or goes quiet while the line refills (longer). Held sound is only in memory; nothing is stored or printed. Commands go to the helper as JSON lines on stdin: `{"type":"delay","on":true,"seconds":1.5}`.
+
+**Measured.** A simulated hour with the two clocks 400 ppm apart in each direction and 2 ms callback jitter keeps the delay within about 5 ms (limit 20 ms); `tests/helper.test.js` runs five simulated minutes of this.
+
+**Limits.** The speakers must run at the cable's sample rate (both 48000 Hz by default); otherwise the helper falls back to loopback and says so. With delay on, the loopback also hears the delayed playback, so the fallback waits for the cable to be silent longer than the delay.
