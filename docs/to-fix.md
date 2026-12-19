@@ -84,7 +84,7 @@ Flow looks like a solid gradient. Wanted: small sparkles like LedFx, on top of a
 ## Auto picks Flow for deep/afro house (owner, 2026-12-18)
 Be The One (Adam Port), Thandaza (&ME), Crazy For It (Rampa): all "Auto: soft groove" to Flow. Fix in progress on fix/pick-house-2. MusicBrainz returns 503 on every lookup.
 
-## Auto holds too much; long build-ups look bland (owner, 2026-12-19)
+## Auto holds too much; long build-ups look bland (owner, 2026-12-19) - DONE on feat/build-looks (hold cap in Concert, six growing build looks in modules/show/builds; Club, Drums and Flow builds unchanged)
 - In Auto, the "hold" look is used too often. Find what picks it (system choice or effect fit) and use it less.
 - Long build-ups look too bland: the look stays the same for the whole rise. It should grow over time (more motion, faster pulses, brighter, colour shifts each bar or every 4 bars) so a 30 s build keeps getting more intense.
 - Owner: the current looks are still very good. Keep them; change only how often hold is used and add growth to long build-ups, without restyling the rest.

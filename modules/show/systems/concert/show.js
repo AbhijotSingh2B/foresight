@@ -1,3 +1,4 @@
+import { BuildRun } from '../../builds/index.js';
 import { Director } from '../../director.js';
 import { createEffects } from '../../effects.js';
 import { ladderBeats, ladderWhite } from '../../ladder.js';
@@ -10,6 +11,9 @@ const ACCENT_EVERY = 1.35;
 const PICKED_EFFECT_GAIN = 0.35;
 const FLASH_ON = 0.05;
 const BIG_HIT = 0.75;
+const HOLD_CAP = 6; // seconds of plain hold in groove or a drop before another effect takes over
+const RELIEF_LENGTH = 14; // seconds the other effect stays before hold may come back
+const RELIEF_FADE = 1.5;
 const PULSE_TYPES = { hit: false, kick: false, snare: true, clap: true };
 
 /**
@@ -27,6 +31,14 @@ export class ConcertShow extends BaseSystem {
     this.lastAccent = -Infinity;
     this.accentBar = NaN;
     this.ladderTurn = true;
+    this.builds = new BuildRun();
+    this.buildOn = false;
+    this.buildWeight = 0;
+    this.holdFor = 0; // seconds of plain hold in a row while music plays (calm and silence may rest)
+    this.reliefFor = 0; // seconds the relief effect has been on
+    this.relief = 0; // 0..1 weight of the relief effect
+    this.reliefBuf = new Float32Array(0);
+    this.buildBuf = new Float32Array(0);
   }
 
   // Concert is limited as a whole strip only, as it always was, until it flashes part of the strip:
@@ -37,6 +49,7 @@ export class ConcertShow extends BaseSystem {
 
   onResize(n) {
     this.director.resize(n);
+    this.reliefBuf = new Float32Array(n * 3);
   }
 
   onEvent(e, t) {
@@ -149,10 +162,14 @@ export class ConcertShow extends BaseSystem {
     const speed = fillTarget > this.fill ? 8 : 3;
     this.fill += clamp(fillTarget - this.fill, -speed * dt, speed * dt);
 
-    if (effect !== 'auto') {
+    const auto = effect === 'auto';
+    if (!auto) {
       this.director.render(base, c, effect, this.moment);
       for (let i = 0; i < count * 3; i++) base[i] *= gain * PICKED_EFFECT_GAIN;
     }
+    const classic = this.slider('buildVariety', 1) < 0.5;
+    this.stepBuild(t, dt, left, classic);
+    const relieving = auto && this.stepRelief(dt);
 
     const breathe = 0.5 + 0.5 * Math.sin((TAU * c.beat) / 8);
     const depth = 0.1 + 0.25 * energy;
@@ -163,7 +180,7 @@ export class ConcertShow extends BaseSystem {
     const moves = { silence: 0.08 * breathe, calm: 0.12 * breathe + 0.08 * pulse, build: 0.5 * depth * pulse, drop: 0.75 * depth * pulse };
     const hold = this.holdLevel + (moves[this.moment] ?? depth * pulse);
 
-    const filling = this.fill > 0.01;
+    const filling = classic && this.fill > 0.01;
     const edge = this.fill * 1.1;
     const inside = Math.max(hold, 0.45 + 0.3 * this.fill);
     for (let i = 0; i < count; i++) {
@@ -178,12 +195,63 @@ export class ConcertShow extends BaseSystem {
       }
       const k = i * 3;
       const L = toLinear(level) * gain;
-      const keep = effect === 'auto' ? 0 : 1;
+      const keep = auto ? 0 : 1;
       for (let ch = 0; ch < 3; ch++) {
         const colour = keep && !filling ? base[k + ch] : this.main[ch] * L;
         base[k + ch] = colour * (1 - rim) + this.accent[ch] * rim * gain;
       }
     }
+    if (relieving) {
+      const w = this.relief;
+      const buf = this.reliefBuf;
+      for (let i = 0; i < count * 3; i++) base[i] = base[i] * (1 - w) + buf[i] * gain * PICKED_EFFECT_GAIN * w;
+    }
+    if (this.buildWeight > 0.005) {
+      const w = this.buildWeight;
+      const buf = this.buildBuf;
+      this.builds.render(buf, { ...c, n: count, t }, { left, main: this.main, accent: this.accent });
+      for (let i = 0; i < count * 3; i++) base[i] = base[i] * (1 - w) + buf[i] * gain * w;
+    }
+  }
+
+  // The build-up look: starts with the build, ends when it does, fades in and out.
+  stepBuild(t, dt, left, classic) {
+    const building = this.moment === 'build' || (Boolean(this.lead) && left !== null);
+    if (building && !this.buildOn) this.builds.start(t, this.music?.song?.key ?? null);
+    if (!building && this.buildOn) this.builds.stop();
+    this.buildOn = building;
+    const aim = building && !classic ? 1 : 0;
+    this.buildWeight += (aim - this.buildWeight) * Math.min(1, dt * (aim ? 8 : 4));
+    if (this.buildBuf.length !== this.count * 3) this.buildBuf = new Float32Array(this.count * 3);
+  }
+
+  // Hold may not fill a whole groove: after HOLD_CAP seconds of plain hold in a row another effect (the next
+  // best fit from the director) takes the strip for RELIEF_LENGTH seconds. Calm and silence may rest.
+  // Returns true while the other effect is on. The director is fed every groove frame so its pick is current.
+  stepRelief(dt) {
+    const music = this.moment === 'groove' || this.moment === 'drop';
+    if (music) this.director.render(this.reliefBuf, this.ctx, 'auto', this.moment);
+    let aim = 0;
+    if (!music) {
+      this.holdFor = 0;
+      this.reliefFor = 0;
+    } else if (this.reliefFor > 0) {
+      this.reliefFor += dt;
+      aim = 1;
+      if (this.reliefFor > RELIEF_LENGTH) {
+        this.reliefFor = 0;
+        this.holdFor = 0;
+        aim = 0;
+      }
+    } else if (this.fill <= 0.05 && !this.hit) {
+      this.holdFor += dt;
+      if (this.holdFor > this.slider('holdCap', HOLD_CAP)) {
+        this.reliefFor = dt;
+        aim = 1;
+      }
+    }
+    this.relief += clamp(aim - this.relief, -dt / RELIEF_FADE, dt / RELIEF_FADE);
+    return this.relief > 0.001;
   }
 
   // Draws a bloom or flame over the base and returns its white level.
@@ -213,7 +281,10 @@ export class ConcertShow extends BaseSystem {
   effectName(t, left, flash) {
     if (flash !== null) return 'ladder';
     if (this.hit?.landing && t - this.hit.start < 0.6) return this.hit.kind;
-    if (this.fill > 0.05) return 'fill-up';
-    return this.settings.effect === 'auto' ? 'hold' : this.settings.effect;
+    if (this.slider('buildVariety', 1) < 0.5) {
+      if (this.fill > 0.05) return 'fill-up';
+    } else if (this.buildWeight > 0.3) return `build-${this.builds.look.id}`;
+    if (this.settings.effect !== 'auto') return this.settings.effect;
+    return this.relief > 0.5 ? this.director.current : 'hold';
   }
 }
