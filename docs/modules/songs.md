@@ -1,7 +1,7 @@
 # songs
 
 ```js
-const n = new NowPlaying();     // EventEmitter 'change'; n.current = { key, title, artist, duration, position, playing } | null
+const n = new NowPlaying();     // EventEmitter 'change'; n.current = { key, title, artist, album, source, art, duration, position, playing, ... } | null
 n.positionAt(Date.now())        // seconds, or null if unknown
 n.control('toggle' | 'next' | 'back' | 'seek', seconds)  // line sent to the player, or null
 ```
@@ -18,3 +18,8 @@ m.nextDrop(key, position)       // { in: seconds } | null, including drops up to
 Song data stays on this PC in `data/`.
 
 `m.saveMap(key, map)` stores a song map from `refine`. `m.get(key).map` returns it. When a map exists, `nextDrop` uses the map's drops plus manual drops, minus rejected ones, instead of live-detected drops. A map only replaces an older one if its `coverage` is at least 90% of the old map's.
+
+## Sources and cover art
+`song.album` is a string or null, `song.source` is `'pc'` or `'airplay'`, `song.art` is `'/art/<hash>'` or null (in `state` and `hello`). `new NowPlaying({ source, external })`: `external: true` starts no watcher; `feed(info | null)` hands in snapshots (AirPlay), `setArt(Buffer | null)` sets the cover. `artFor(hash)` gives `{ type, bytes }`.
+`NowSource({ pc, air })` (`source.js`) has the NowPlaying interface and picks the player: AirPlay while its song plays; the Windows session when AirPlay has no song, or its song is paused while the PC player plays (a paused AirPlay song with nothing else playing stays shown). `change` is emitted when the shown song changes; `seek` only from the shown player; `control` and `positionAt` go to it. The server builds it when AirPlay and `NowSource` exist.
+`art.js`: `ArtStore` keeps one image in memory (never on disk): JPEG or PNG by first bytes only, at most 1 MB, address `/art/` plus 16 hex of its SHA-256. `watch.ps1` reads the media session thumbnail only when the song changes, without waiting (it checks each second whether the open finished, gives up after 8 s, reads at most 1 MB) and sends one extra line `{ art: base64, title, artist }`; `NowPlaying` keeps it only if title and artist still match the current song. Not tested on a real session here (nothing was playing).

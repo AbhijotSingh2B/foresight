@@ -49,3 +49,6 @@ The analyser hears the music `d` seconds before the listener does. `ShowLoop` fe
 - `state.ledfx` is `{ active, fps, milliamps }`. The page shows it under LedFx, and as a fourth strip in Compare while LedFx is sending.
 - LedFx 2.2.1 lives outside the project in `C:\Users\user\.tools\ledfx`, with its own config. Start it with `start-ledfx.bat` or the `ledfx` entry in `.claude/launch.json`; its page is http://127.0.0.1:8888.
 - LedFx has no flash limit. Do not add the real ESP32 to it without deciding on one.
+
+## Cover art route
+`GET /art/<16 hex>` serves the current cover image of the shown player (`nowPlaying.artFor(hash)`), after the same checks as every other page file (loopback, or a paired phone's cookie; host check; GET/HEAD only). Content type is from the image's first bytes, `nosniff`, `Cache-Control: private, max-age=3600` (the address is a hash of the bytes), a sandbox CSP. Unknown or malformed hashes give 404.

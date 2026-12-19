@@ -7,6 +7,8 @@ $managerType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionM
 $boolType = [bool]
 $propertiesType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
 $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+$streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
+$maxArt = 1000000
 $stdout = [Console]::OpenStandardOutput()
 $utf8 = New-Object System.Text.UTF8Encoding $false
 
@@ -33,9 +35,11 @@ function Get-Snapshot($session) {
     $timeline = $session.GetTimelineProperties()
     $updated = $timeline.LastUpdatedTime
     $controls = $session.GetPlaybackInfo().Controls
+    $script:thumbnail = $properties.Thumbnail
     [pscustomobject]@{
         title = [string]$properties.Title
         artist = [string]$properties.Artist
+        album = [string]$properties.AlbumTitle
         playing = ($session.GetPlaybackInfo().PlaybackStatus -eq 'Playing')
         position = $timeline.Position.TotalSeconds
         duration = $timeline.EndTime.TotalSeconds
@@ -44,6 +48,47 @@ function Get-Snapshot($session) {
         canPrev = [bool]$controls.IsPreviousEnabled
         updatedAt = if ($updated.Year -ge 2000) { $updated.ToUnixTimeMilliseconds() } else { $null }
     }
+}
+
+# Cover image: asked for once when the song changes, never waited for. Each tick only checks whether the
+# open has finished (about 8 ticks at most), then reads at most $maxArt bytes and sends one { art, title, artist } line.
+function Start-Art($snapshot) {
+    $script:artTask = $null
+    if ($null -eq $script:thumbnail) { return }
+    try {
+        $script:artTask = $asTask.MakeGenericMethod($streamType).Invoke($null, @($script:thumbnail.OpenReadAsync()))
+        $script:artTitle = $snapshot.title
+        $script:artArtist = $snapshot.artist
+        $script:artTicks = 8
+    } catch { $script:artTask = $null }
+}
+
+function Step-Art {
+    if ($null -eq $script:artTask) { return }
+    if (-not $script:artTask.IsCompleted) {
+        $script:artTicks--
+        if ($script:artTicks -le 0) { $script:artTask = $null }
+        return
+    }
+    $task = $script:artTask
+    $script:artTask = $null
+    try {
+        if ($task.IsFaulted -or $task.IsCanceled) { return }
+        $stream = $task.Result
+        if ($stream.Size -le 0 -or $stream.Size -gt $maxArt) { $stream.Dispose(); return }
+        $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
+        $buffer = New-Object byte[] ([int]$stream.Size)
+        $got = 0
+        while ($got -lt $buffer.Length) {
+            $n = $net.Read($buffer, $got, $buffer.Length - $got)
+            if ($n -le 0) { break }
+            $got += $n
+        }
+        $net.Dispose()
+        if ($got -gt 0) {
+            Write-Line ([pscustomobject]@{ art = [Convert]::ToBase64String($buffer, 0, $got); title = $script:artTitle; artist = $script:artArtist } | ConvertTo-Json -Compress)
+        }
+    } catch { }
 }
 
 # One command per stdin line: toggle | next | prev | seek <100 ns ticks>.
@@ -66,11 +111,17 @@ while (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) {
     try {
         if ($null -eq $manager) { $manager = Wait-WinRT ($managerType::RequestAsync()) $managerType }
         $session = Get-Session $manager
-        if ($session) { $line = Get-Snapshot $session | ConvertTo-Json -Compress }
+        if ($session) {
+            $snapshot = Get-Snapshot $session
+            $line = $snapshot | ConvertTo-Json -Compress
+            $artKey = "$($snapshot.title)|$($snapshot.artist)|$([math]::Round($snapshot.duration))"
+            if ($artKey -ne $script:lastArtKey) { $script:lastArtKey = $artKey; Start-Art $snapshot }
+        }
     } catch {
         $manager = $null
     }
     Write-Line $line
+    Step-Art
     # Wait up to a second for a command; a command is run at once and answered with a fresh snapshot.
     if ($reader.Wait(1000)) {
         $command = $reader.Result

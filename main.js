@@ -42,6 +42,7 @@ const app = createApp({
     WledDevice: wled?.WledDevice,
     AudioCapture: audio?.AudioCapture,
     NowPlaying: songs?.NowPlaying,
+    NowSource: songs?.NowSource,
     SongMemory: songs?.SongMemory,
     Picker: pick?.Picker,
     autoConfig: pick?.AUTO_CONFIG,
