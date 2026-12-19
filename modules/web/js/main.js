@@ -3,6 +3,7 @@ import { LiveSocket } from './socket.js';
 import { createPreview } from './preview.js';
 import { createPads } from './pads.js';
 import { createControls } from './controls.js';
+import { createTiming } from './timing.js';
 import { createStatusView } from './statusview.js';
 import { createTransport } from './transport.js';
 import { createEventLog } from './eventlog.js';
@@ -30,6 +31,7 @@ const status = createStatusView();
 const transport = createTransport({ send });
 const eventLog = createEventLog();
 const controls = createControls({ send });
+const timing = createTiming({ send, resets: controls.resets, isPhone: () => document.body.dataset.phone === 'true' });
 const pads = createPads({ send, isOnline: () => connection === 'live', onHold: paintOverride });
 const accentPicker = createAccentPicker($('accent-picker'), { onChange: () => controls.resets.refresh() });
 controls.resets.add({
@@ -159,6 +161,7 @@ function handleMessage(message) {
     case 'hello':
       document.body.dataset.phone = message.isPhone ? 'true' : 'false';
       controls.applyHello(message);
+      timing.applyHello(message);
       paintVersion(message.version);
       eventLog.reset(message.log);
       break;
@@ -170,7 +173,11 @@ function handleMessage(message) {
       transport.apply(message);
       preview.setLedfx(status.ledfxActive);
       controls.applyState(message);
+      timing.applyState(message);
       paintPreviewNote();
+      break;
+    case 'pong':
+      timing.applyPong(message);
       break;
     case 'sliders':
       controls.applySliders(message.systemSliders);

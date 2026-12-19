@@ -4,6 +4,12 @@
 export const DELAY_RANGE = { min: 0.5, max: 3 };
 export const DELAY_DEFAULT = 1.5;
 
+// Light timing in milliseconds: positive fires the lights later. Live mode can only go later, so it starts at 0.
+export const TIMING_RANGE = { min: -300, max: 300 };
+export const TIMING_MODES = ['live', 'delayed'];
+export const validTiming = (v) => Number.isInteger(v) && v >= TIMING_RANGE.min && v <= TIMING_RANGE.max;
+export const clampTiming = (mode, ms) => Math.max(mode === 'live' ? 0 : TIMING_RANGE.min, Math.min(TIMING_RANGE.max, ms));
+
 const LEVELS = ['bass', 'low', 'mid', 'high', 'air'];
 const FIELDS = LEVELS.length + 8; // levels, vocals, sub, build, bpm, period, confidence, locked, beat
 const VOCALS = 5;
