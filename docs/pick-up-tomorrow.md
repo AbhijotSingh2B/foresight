@@ -1,5 +1,10 @@
 # Pick up next (updated 19 Dec 2026, evening)
 
+## Light timing slider fix (19 Dec, branch `fix/timing-slider`)
+- Done and committed on `fix/timing-slider` (worktree `../WLED-timing-slider`), rebased on main after the AirPlay merge. 161 server and page tests pass; checked on a test server on port 4111 (34 messages for a 0 to 300 drag, one log line).
+- Not merged: merging restarts the live show, so it waits for your go-ahead.
+- The other 7 review findings are in `docs/to-fix.md` under "Light timing and sync check". Not started.
+
 Live on main: playback controls (slider, back, play/pause, next), now-playing watcher fix, Delayed mode dropout fix, Live/Delayed pill + top-bar delay indicator, Light timing (-300..+300 ms, live/delayed) + Sync check, small drops, build-length fix, auto themes, ambient looks. 718 tests pass.
 
 In progress (branches, not live):

@@ -15,7 +15,6 @@ Open items only. Remove an item once it's fixed and checked.
 
 ### Light timing and sync check (review of 19 Dec 2026)
 Found in a review of the light timing change (`e677493`). Tests pass (718); these are gaps the tests don't cover.
-- **Slider floods the log and disk:** `web/js/timing.js` sends a `timing` message on every 1 ms step while dragging. Each one saves `settings.json` and adds an event log line, so one drag can add hundreds. Use `BatchSender` like the Delayed slider (`controls.js`).
 - **Sync check can't set the Delayed offset:** the flashes ignore the delay, but the clicks come from the browser. If the browser goes through CABLE, the clicks are late by the whole delay; at 0.5, 1.0, 1.5 s that is a whole number of beats, so it looks right by chance. If the clicks go straight to the speakers, the check can't see the cable-path error the offset should fix. Fix: in Delayed mode draw the flashes `d` later and play the clicks through the same path as the music.
 - **Catch-up jump after a sync check:** for its 20 s the loop skips `#stepDelay`, song hints and Auto. Afterwards the lag jumps, the history has a 20 s gap and held-back music events are delivered together. Short glitch, worst in Delayed mode.
 - **Stops on pause:** the check stops on any now-playing `change`, which also fires on play/pause and when playback disappears, not only when a song starts.
