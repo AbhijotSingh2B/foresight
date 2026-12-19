@@ -29,3 +29,12 @@ AirPlay is LIVE and works from the owner's iPhone (19 Dec). Next, in order:
 - Roadmap ideas: Pi/Radxa always-on box (Radxa Zero 3W 2 GB budget pick), ESP-served remote page, cheaper box options, pre-planned showcase shows (one file per song; first Trust Issues and STT, maybe later Petrol and Be The One).
 - Answered: GPU processing not worth it (frame cost 0.2-0.6 ms; the page preview is the real cost); a browser can't send DDP (UDP), but can drive WLED over its websocket from a page on the home network.
 - Watch: Delay audio log showed 7,000-32,000 samples dropped per 10 s in Delayed mode (possible small skips).
+
+## Evening of 19 Dec 2026 (stopped at the usage limit)
+Live on main: page redesign, AirPlay song info + artwork (`/art/<hash>`, `song.art/album/source`), sync check fixes, docs split per module.
+Not live, in order:
+1. `join/evening` (worktree ../WLED-join-listen): speaker picker merged with AirPlay info; airplay/songs/server/web/audio tests pass; UxPlay -> CABLE Input checked with silence. Fast-forward main to it when no music plays (restart drops AirPlay). Needs a real two-speaker check.
+2. `feat/build-looks` (../WLED-builds): last commit is WIP and unreviewed. Finish: keep build colours saturated (they washed out to beige), classic look in the rotation, saturation test, look at Sunset/Neon pictures, show tests. Hold went 76% -> 41% in a scripted Concert run.
+3. `feat/now-playing-ui` (../WLED-usepage): last commit is WIP and unreviewed; server part of the strip size (30/60/96/144 per m, 1-5 m) is done. Left: page wiring in main.js, artwork Use page, overflow at 1213 px, tests, screenshots.
+Owner's page choices: keep the live phone layout (only add artwork); on the PC, Setup on one page (phone keeps groups); preview buttons always visible; a description on every light style.
+AirPlay can't control the iPhone (UxPlay only exports keys). Wi-Fi is set to Public in Windows; AirPlay works anyway.
