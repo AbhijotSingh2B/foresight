@@ -80,4 +80,4 @@ Run the whole app on a Raspberry Pi: the phone sends music by AirPlay 2 (shairpo
 Hand-planned light shows for 2-3 showcase songs, played instead of the live analysis when that song is recognised (title + artist, and position from now playing).
 - Modular, like ambient looks: one file per song in `modules/show/planned/<song-id>.js` exporting `{ id, title, artist, durationS, cues: [{ at, effect, theme, strobe, ... }] }`, listed in `planned/index.js`. Adding a song is one new file plus one line.
 - Cues are timed to the song position (seek-safe); flashes still go through the limiter; a Setup switch turns showcases on or off.
-- Songs: to be picked by the owner. Candidates already used for testing: Trust Issues (Drake), STT (Navaan Sandhu), Petrol (Arjan Dhillon), Be The One (Adam Port).
+- Songs (owner, 2026-12-19): build first: Trust Issues (Drake), STT (Navaan Sandhu). Maybe later: Petrol (Arjan Dhillon), Be The One (Adam Port).
