@@ -1,4 +1,4 @@
-import { paintStrips, diodeRadius, packageSide } from './strip-art.js';
+import { paintStrips, diodeRadius, packageSide, isSimple } from './strip-art.js';
 import { COMPARE, joinFrames, layoutStacked, toDisplay, VIEW } from './frames.js';
 
 const MAX_PIXEL_RATIO = 2;
@@ -265,6 +265,7 @@ StripView.prototype.drawDiodes = function drawDiodes(rgb, count, scale) {
   const dot = diodeRadius(radius) * scale;
   this.sprite ??= coreSprite();
   const pkg = packageSide(radius) * scale;
+  const flat = isSimple(radius);
   for (let i = 0; i < count; i++) {
     const o = i * 3;
     const r = rgb ? rgb[o] : 0;
@@ -274,6 +275,11 @@ StripView.prototype.drawDiodes = function drawDiodes(rgb, count, scale) {
     const x = xs[i] * scale;
     const y = ys[i] * scale;
     const lift = Math.max(r, g, b) / 255;
+    if (flat) {
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x - dot, y - dot, dot * 2, dot * 2);
+      continue;
+    }
     ctx.fillStyle = `rgba(${r},${g},${b},${(0.18 + lift * 0.3).toFixed(2)})`;
     ctx.fillRect(x - pkg / 2, y - pkg / 2, pkg, pkg);
     ctx.fillStyle = `rgb(${r},${g},${b})`;

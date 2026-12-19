@@ -17,6 +17,8 @@
 <script type="module" src="js/main.js"></script>
 </head>
 <body data-waiting data-offline>
+<!-- Soft colour from the artwork (or the light theme) behind the top of the page; drawn once per song at 32 by 32 and scaled up. -->
+<div class="backdrop" aria-hidden="true"><canvas class="bd on" id="backdrop-a" width="32" height="32"></canvas><canvas class="bd" id="backdrop-b" width="32" height="32"></canvas></div>
 <noscript><p class="banner-line error">This page needs JavaScript.</p></noscript>
 <p class="sr" id="override-live" aria-live="polite"></p>
 <div class="app" id="app">
@@ -37,9 +39,14 @@
 
   <!-- Now playing: what is on, and the controls for it. -->
   <div class="now">
+    <div class="art" id="art" aria-hidden="true">
+      <div class="art-ph" id="art-ph"><svg viewBox="0 0 24 24" width="48" height="48" focusable="false"><path d="M9 17.5V6.2l9-2v11.3"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="16" cy="15.5" r="2.5"/></svg></div>
+      <img class="art-img on" id="art-a" alt="" decoding="async" hidden>
+      <img class="art-img" id="art-b" alt="" decoding="async" hidden>
+    </div>
     <div class="song">
       <h1 class="song-title" id="song-title">Waiting for the show</h1>
-      <p class="meta"><span class="song-artist" id="song-artist"></span><span id="moment">--</span><span id="effect-name"></span><span id="song-learning"></span></p>
+      <p class="meta"><span class="song-artist" id="song-artist"></span><span id="song-album"></span><span id="song-source"></span><span id="moment">--</span><span id="effect-name"></span><span id="song-learning"></span></p>
       <div class="build idle" id="build" role="progressbar" aria-label="Build-up" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="build-fill" id="build-fill"></div></div>
       <div class="transport" id="transport" hidden>
         <div class="scrub" id="scrub">
@@ -84,13 +91,17 @@
         <span class="ovr" id="override" hidden></span>
         <span class="preview-note" id="preview-note" role="status" hidden></span>
       </p>
-      <details class="view-opts">
-        <summary>Preview options</summary>
-        <div class="view-opts-body">
-          <div class="vo-row"><span class="tb-label">Look</span><div class="seg-group pill look-quick" data-n="4" id="look-switch-use"></div></div>
-          <div class="vo-row"><span class="tb-label">Show</span><div class="seg-group pill flow" id="view-switch"></div></div>
+      <div class="view-opts">
+        <div class="vo-row"><span class="tb-label">Look</span><div class="seg-group pill look-quick" data-n="4" id="look-switch-use"></div></div>
+        <div class="vo-row"><span class="tb-label">Show</span><div class="seg-group pill flow" id="view-switch"></div></div>
+        <div class="vo-row vo-strip" role="group" aria-labelledby="strip-label">
+          <span class="tb-label" id="strip-label">Strip</span>
+          <label class="pick"><span class="pick-label">LEDs per metre</span><span class="pick-box"><select id="strip-per-metre"></select></span></label>
+          <label class="pick"><span class="pick-label">Length</span><span class="pick-box"><select id="strip-metres"></select></span></label>
+          <output class="strip-total" id="strip-total" aria-live="polite"></output>
         </div>
-      </details>
+        <p class="hint strip-hint" id="strip-hint"></p>
+      </div>
     </div>
   </section>
 
@@ -150,7 +161,7 @@
 
       <div class="sg-body">
         <div class="sg" id="sg-lights" role="tabpanel" aria-labelledby="sgtab-lights">
-          <header class="sg-head"><h2 class="sg-title">Lights</h2><p class="hint">How the show looks. Quick looks set several things at once.</p></header>
+          <header class="sg-head"><h2 class="sg-title" id="sgh-lights" tabindex="-1">Lights</h2><p class="hint">How the show looks. Quick looks set several things at once.</p></header>
           <div class="sg-cols">
             <section aria-labelledby="h-looks">
               <h3 class="h" id="h-looks">Quick looks</h3>
@@ -186,7 +197,7 @@
         </div>
 
         <div class="sg" id="sg-sound" role="tabpanel" aria-labelledby="sgtab-sound" hidden>
-          <header class="sg-head"><h2 class="sg-title">Sound</h2><p class="hint">How the show hears the music, and when the lights fire.</p></header>
+          <header class="sg-head"><h2 class="sg-title" id="sgh-sound" tabindex="-1">Sound</h2><p class="hint">How the show hears the music, and when the lights fire.</p></header>
           <section aria-labelledby="h-heard">
             <h3 class="h" id="h-heard">What it hears</h3>
             <dl class="facts"><div><dt>Sound</dt><dd id="sound-status">--</dd></div></dl>
@@ -222,7 +233,7 @@
         </div>
 
         <div class="sg" id="sg-music" role="tabpanel" aria-labelledby="sgtab-music" hidden>
-          <header class="sg-head"><h2 class="sg-title">Music sources</h2><p class="hint">Where the music comes from, and what the show learns about it.</p></header>
+          <header class="sg-head"><h2 class="sg-title" id="sgh-music" tabindex="-1">Music sources</h2><p class="hint">Where the music comes from, and what the show learns about it.</p></header>
           <!-- Slot: the AirPlay receiver card goes here. -->
           <section class="slot" id="slot-airplay" aria-label="AirPlay">
             <section class="rows" id="airplay-box" aria-labelledby="h-airplay" hidden>
@@ -251,7 +262,7 @@
         </div>
 
         <div class="sg" id="sg-device" role="tabpanel" aria-labelledby="sgtab-device" hidden>
-          <header class="sg-head"><h2 class="sg-title">Device</h2><p class="hint">The LED strip, its power, and the phone remote.</p></header>
+          <header class="sg-head"><h2 class="sg-title" id="sgh-device" tabindex="-1">Device</h2><p class="hint">The LED strip, its power, and the phone remote.</p></header>
           <section class="rows" aria-labelledby="h-output">
             <h3 class="h" id="h-output">Strip</h3>
             <label class="switch"><span class="switch-text">Send the show to the strip</span><input type="checkbox" role="switch" id="output-switch"><span class="switch-track" aria-hidden="true"></span></label>
@@ -285,7 +296,7 @@
         </div>
 
         <div class="sg" id="sg-advanced" role="tabpanel" aria-labelledby="sgtab-advanced" hidden>
-          <header class="sg-head"><h2 class="sg-title">Advanced</h2><p class="hint">The look of this page, and troubleshooting.</p></header>
+          <header class="sg-head"><h2 class="sg-title" id="sgh-advanced" tabindex="-1">Advanced</h2><p class="hint">The look of this page, and troubleshooting.</p></header>
           <section id="sec-accent" aria-labelledby="h-accent">
             <div class="hrow"><h3 class="h" id="h-accent">Page accent colour</h3><span class="rhost" id="rh-accent"></span></div>
             <div class="seg-group accents" id="accent-picker"></div>

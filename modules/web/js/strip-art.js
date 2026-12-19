@@ -6,6 +6,9 @@ const GOLD_SOFT = 'rgba(201, 162, 74, 0.34)';
 const TAU = Math.PI * 2;
 
 export const packageSide = (radius) => Math.max(2, radius * 1.45);
+// Above this density the details (bevel, bezel, gradients) are under about 4 px: draw flat shapes, nothing per-LED that is costly.
+export const SIMPLE_BELOW = 4;
+export const isSimple = (radius) => packageSide(radius) < SIMPLE_BELOW;
 export const diodeRadius = (radius) => Math.max(0.8, packageSide(radius) * 0.3);
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -128,6 +131,14 @@ function drawCutEnd(ctx, { edge, y, h, pitch, dir }) {
   ctx.fillRect(dir > 0 ? edge - 0.5 : edge - 0.25, y - h * 0.46, 0.75, h * 0.92);
 }
 
+// Dense strips: one flat square per LED, no gradient, bevel or rounded corners.
+function drawFlatPackage(ctx, x, y, pkg) {
+  ctx.fillStyle = '#d6d6cd';
+  ctx.fillRect(x - pkg / 2, y - pkg / 2, pkg, pkg);
+  ctx.fillStyle = '#34353a';
+  ctx.fillRect(x - pkg * 0.2, y - pkg * 0.2, pkg * 0.4, pkg * 0.4);
+}
+
 function drawPackage(ctx, x, y, pkg, window) {
   const radius = Math.min(1.8, pkg * 0.14);
   ctx.fillStyle = vertical(ctx, y - pkg / 2, y + pkg / 2, [[0, '#fbfbf5'], [0.5, '#ececE4'], [1, '#c4c4ba']]);
@@ -157,6 +168,7 @@ export function paintStrips(ctx, { width, height, xs, ys, radius, counts, wall =
   const pkg = packageSide(radius);
   const stripH = pkg * 1.95;
   const window = diodeRadius(radius);
+  const flat = isSimple(radius);
   let offset = 0;
   for (const count of counts) {
     const rows = rowsOf(xs, ys, offset, offset + count);
@@ -198,7 +210,7 @@ export function paintStrips(ctx, { width, height, xs, ys, radius, counts, wall =
       ctx.fillRect(left + 1.5, y + stripH * 0.36, right - left - 3, trace);
       for (let i = row.from; i < row.to; i++) {
         const edge = xs[i] + pitch / 2;
-        if ((i - offset) % cut === cut - 1 && i + 1 < row.to) {
+        if (!flat && (i - offset) % cut === cut - 1 && i + 1 < row.to) {
           ctx.fillStyle = GOLD_SOFT;
           const pw = Math.max(0.8, pitch * 0.06);
           const ph = Math.max(0.8, stripH * 0.13);
@@ -206,7 +218,8 @@ export function paintStrips(ctx, { width, height, xs, ys, radius, counts, wall =
           ctx.fillStyle = 'rgba(0,0,0,0.7)';
           ctx.fillRect(edge - 0.25, y - stripH * 0.46, 0.5, stripH * 0.92);
         }
-        drawPackage(ctx, xs[i], y, pkg, window);
+        if (flat) drawFlatPackage(ctx, xs[i], y, pkg);
+        else drawPackage(ctx, xs[i], y, pkg, window);
       }
       if (r === 0) {
         const bodyW = Math.min(stripH * 1.5, Math.max(6, left * 0.6));

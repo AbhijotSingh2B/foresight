@@ -32,6 +32,9 @@ export function createStatusView() {
     title.title = song.title;
     title.dataset.size = song.title.length > 34 ? 'long' : song.title.length > 18 ? 'mid' : '';
     setText($('song-artist'), song.artist);
+    setText($('song-album'), song.album);
+    setText($('song-source'), song.source);
+    document.body.dataset.song = state.song ? 'yes' : 'none';
     setText($('song-learning'), song.learning);
     const bpm = bpmText(state);
     setText($('bpm'), bpm.value);

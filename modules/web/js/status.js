@@ -20,7 +20,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function songText(state) {
   const song = state.song;
-  if (!song) return { title: 'No song information', artist: '', learning: state.refining ? 'Studying the last song' : '' };
+  if (!song) return { title: 'Nothing playing', artist: 'Play something, or connect your iPhone by AirPlay.', album: '', source: '', learning: state.refining ? 'Studying the last song' : '' };
   const drops = Array.isArray(song.drops) ? song.drops.length : Number(song.drops) || 0;
   let learning;
   if (state.refining) learning = 'Studying the last song';
@@ -29,7 +29,9 @@ export function songText(state) {
   else if (song.known) learning = drops ? `Remembers ${plural(drops, 'drop')}` : 'Remembers this song';
   else learning = 'New song, learning it now';
   const artist = [song.artist, song.playing === false ? 'paused' : ''].filter(Boolean).join(' · ');
-  return { title: song.title || 'Unknown title', artist, learning };
+  const album = typeof song.album === 'string' ? song.album : '';
+  const source = song.source === 'airplay' ? 'AirPlay' : '';
+  return { title: song.title || 'Unknown title', artist, album, source, learning };
 }
 
 export function espText(wled) {
