@@ -75,3 +75,9 @@ Run the whole app on a Raspberry Pi: the phone sends music by AirPlay 2 (shairpo
 - Cheaper remote-only option: an ESP32 (or WLED itself, if it still serves custom files) hosting the page and relaying websocket to DDP. Mic listening there needs https, which is awkward on an ESP.
 - Cheaper than a Pi 4 kit: Pi Zero 2 W board alone (own charger, SD, USB audio); a used thin client or mini PC (Dell Wyse, HP t-series, Lenovo Tiny), which can run the app on Windows as is; an old laptop; a used Pi 4.
 - Budget pick: Radxa Zero 3W (Wi-Fi) or 3E (Ethernet, no Wi-Fi), 2 GB, RK3566 4x A55, Debian/Ubuntu arm64; add a USB audio dongle (no jack). Smaller community than Pi.
+
+## Idea: pre-planned showcase shows (owner, 2026-12-19)
+Hand-planned light shows for 2-3 showcase songs, played instead of the live analysis when that song is recognised (title + artist, and position from now playing).
+- Modular, like ambient looks: one file per song in `modules/show/planned/<song-id>.js` exporting `{ id, title, artist, durationS, cues: [{ at, effect, theme, strobe, ... }] }`, listed in `planned/index.js`. Adding a song is one new file plus one line.
+- Cues are timed to the song position (seek-safe); flashes still go through the limiter; a Setup switch turns showcases on or off.
+- Songs: to be picked by the owner. Candidates already used for testing: Trust Issues (Drake), STT (Navaan Sandhu), Petrol (Arjan Dhillon), Be The One (Adam Port).
