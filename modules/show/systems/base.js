@@ -1,4 +1,4 @@
-import { AmbientLayer } from '../ambient/index.js';
+import { AMBIENT_TIMING, AmbientLayer } from '../ambient/index.js';
 import { EFFECT_LIST } from '../effects.js';
 import { flashesPerBeat } from '../ladder.js';
 import { FLASH_LIMITS, FlashLimiter } from '../limiter.js';
@@ -23,6 +23,10 @@ const MIN_CONTRAST = 0.6;
 const MIN_PULSE = 0.12;
 const MAX_PULSES = 6;
 const PULSE_LIFE = { off: 0.5, soft: 0.11, full: 0.09 };
+const SMALL_TIMING = { ...AMBIENT_TIMING, fadeIn: 0.5, fadeOut: 0.7 }; // the ambient layer of a small drop
+const SMALL_DIM = 0.65; // how far a small drop dims the system's own picture (at full weight)
+const SMALL_MIX = 0.55; // how much of the ambient look is mixed in (at full weight)
+const SMALL_STRONG = 0.7; // from this strength a small drop lasts 2 bars
 
 const linear = (hex) => {
   const palette = new Palette();
@@ -70,6 +74,8 @@ export class BaseSystem {
     this.lastTime = -Infinity;
     this.inbox = [];
     this.ambient = new AmbientLayer(); // gentle looks for silence; mixed over the system's own picture
+    this.smallAmbient = new AmbientLayer({ timing: SMALL_TIMING, seed: 20261222 }); // the same looks, under a small drop
+    this.small = null; // The small drop now playing: { start, end, bars, quarters, beat, flashes }, or null.
     this.holdPad = false;
     this.blackoutPad = false;
     this.pendingBurst = false;
@@ -295,6 +301,7 @@ export class BaseSystem {
     this.handlePads(t);
     const left = this.watchDrop(t);
     this.step(t, dt, left);
+    this.stepSmallDrop(t);
     this.strobe.step(t, this.settings.strobeMode, c.period);
 
     const strobeWhite = this.strobeWhite(t);
@@ -313,6 +320,7 @@ export class BaseSystem {
       const amb = this.ambient.out;
       for (let i = 0; i < n3; i++) own[i] += (amb[i] - own[i]) * wet;
     }
+    this.mixSmallDrop(t, n3);
     const rgb = new Float32Array(n3);
     const limit = FLASH_LIMITS[strobeMode];
     this.limitOptions.zones = this.zones;
@@ -403,6 +411,7 @@ export class BaseSystem {
 
   handleEvent(e, t) {
     if (e.type === 'drop') {
+      if (e.size === 'small' && this.smallDrop(t, clamp01(finiteOr(e.strength, 0.5)))) return;
       this.drop(t, clamp01(finiteOr(e.strength, 0.5)), 'biggest' in e ? e.biggest : this.lead?.biggest);
       return;
     }
@@ -427,6 +436,7 @@ export class BaseSystem {
     this.lead = null;
     this.dueAt = NaN;
     this.lastLanding = t;
+    this.small = null; // a big drop takes over
     this.nextPart(t, true);
     if (withStrobe) {
       const { strobeMode: mode, energy } = this.settings;
@@ -545,7 +555,7 @@ export class BaseSystem {
    */
   pulse(t, strength, { accent = false, zones = null, gap = 0 } = {}) {
     const s = clamp01(finiteOr(strength, 0));
-    if (!this.mayPulse || s < MIN_PULSE || this.moment === 'silence') return false;
+    if (!this.mayPulse || s < MIN_PULSE || this.moment === 'silence' || this.small) return false;
     if (this.strobe.active || this.lead || this.holdPad || this.blackoutPad) return false;
     const mode = this.settings.strobeMode;
     if (t - this.lastPulse < Math.max(fastestFlash(mode), gap)) return false;
@@ -582,6 +592,56 @@ export class BaseSystem {
     }
     this.pulses.length = kept;
     return any;
+  }
+
+  // ---- A small drop (an 808, a low bass moment, a beat cut or switch): the look keeps running, dimmed to an
+  // ambient level, and halves (or quarters, from strength 0.5) flash in turn on the beat for 1 bar (2 if strong).
+  // No mood or theme change and no whole-strip white. With strobe Off the flashes are soft swells.
+
+  // Starts a small drop. Returns false when it cannot play (then the event is handled as a normal drop).
+  smallDrop(t, strength) {
+    if (this.strobe.active || this.holdPad || this.blackoutPad || this.moment === 'silence') return true; // nothing to add: ignored
+    if (this.small && t < this.small.end) return true;
+    const { period } = this.ctx;
+    const bars = strength >= SMALL_STRONG ? 2 : 1;
+    this.small = { start: t, end: t + 4 * period * bars, quarters: strength >= 0.5, beat: -Infinity, flashes: 0 };
+    this.partialUntil = t + 4 * period * bars + 1.2;
+    return true;
+  }
+
+  stepSmallDrop(t) {
+    const s = this.small;
+    if (!s) return;
+    if (t >= s.end + 1.5) {
+      this.small = null;
+      return;
+    }
+    if (t >= s.end || !this.mayPulse) return;
+    const { beat, period } = this.ctx;
+    const mode = this.settings.strobeMode;
+    // One flash per beat, on the beat grid when the tempo is trusted; a flash needs the limiter's gap since the last.
+    const index = this.locked ? Math.floor(beat + 1e-6) : Math.floor((t - s.start) / period);
+    if (s.flashes > 0 && index === s.beat) return;
+    if (t - this.lastPulse < fastestFlash(mode)) return;
+    s.beat = index;
+    const k = s.flashes++;
+    const bits = s.quarters ? 1 << (k % 4) : k % 2 === 0 ? 0b0011 : 0b1100;
+    this.lastPulse = t;
+    this.partialUntil = s.end + 1.2;
+    if (this.pulses.length >= MAX_PULSES) this.pulses.shift();
+    const soft = mode === 'off';
+    this.pulses.push({ start: t, bits, size: s.quarters ? 'small' : 'medium', amp: soft ? 0.5 : 0.8, accent: false, life: PULSE_LIFE[mode], attack: soft ? 0.15 : 0 });
+  }
+
+  // Dims the system's own picture and mixes the ambient look under the flashes of a small drop.
+  mixSmallDrop(t, n3) {
+    const s = this.small;
+    const w = this.smallAmbient.step(this.ctx, Boolean(s) && t < s.end);
+    if (!(w > 0)) return;
+    const { base } = this;
+    const amb = this.smallAmbient.out;
+    const dim = 1 - SMALL_DIM * w;
+    for (let i = 0; i < n3; i++) base[i] = base[i] * dim + amb[i] * SMALL_MIX * w;
   }
 
   // ---- The run-up to a drop we know is coming. Returns the seconds left, or null.
