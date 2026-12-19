@@ -25,6 +25,12 @@ test('helper logic: devices, fallbacks, reports', { skip }, () => {
   assert.ok(result.passed >= 15);
 });
 
+test('speakers: several outputs, own lines, missing ones skipped, devices coming and going', { skip }, () => {
+  const result = runChecks(['speakers']);
+  assert.deepEqual(result.failed, []);
+  assert.ok(result.passed >= 25);
+});
+
 test('delay line: exact delay, priming, resizing, underrun, no feedback of old audio', { skip }, () => {
   const result = runChecks(['line']);
   assert.deepEqual(result.failed, []);

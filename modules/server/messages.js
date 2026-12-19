@@ -1,5 +1,6 @@
 import { DELAY_RANGE, TIMING_MODES, validTiming } from './lookahead.js';
 import { POWER_LIMIT_RANGE } from './power.js';
+import { cleanSpeakers, validSpeakerList } from './speakers.js';
 
 export const MAX_MESSAGE_BYTES = 4096;
 
@@ -95,6 +96,8 @@ export function parseMessage(data, ledTypes) {
       }
       return ['toggle', 'back', 'next'].includes(msg.action) ? { type: 'media', action: msg.action } : null;
     }
+    case 'speakers':
+      return validSpeakerList(msg.list) ? { type: 'speakers', list: cleanSpeakers(msg.list) } : null;
     case 'system':
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
     case 'remember':

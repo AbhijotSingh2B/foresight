@@ -540,3 +540,8 @@ section > .b.reset-all { display: flex; }
 .version { margin: 0; font-size: 0.6875rem; color: var(--muted); user-select: none; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Speakers card */
+.speaker-list { display: grid; gap: var(--s1); }
+.speaker-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: 0.875rem; }
+.speaker-state { margin-inline-start: auto; }

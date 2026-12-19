@@ -39,6 +39,7 @@ CABLE_RECHECK = 10.0
 CABLE_SILENT_AFTER = 3.0   # delay on: this long without sound on the cable, and sound on the speakers -> use the speakers
 LOOP_AUDIBLE_WITHIN = 0.5
 DEFAULT_CHECK_EVERY = 2.0
+NO_CABLE_SPEAKERS = 'Needs VB-CABLE to play to chosen speakers'
 NOT_AHEAD = "Nothing is playing into CABLE Input, so lights aren't ahead of the music"
 PASSTHROUGH_SECONDS = 0.04
 MIN_SECONDS, MAX_SECONDS = 0.5, 3.0
@@ -53,6 +54,9 @@ FAST_ERROR_SECONDS = 0.02   # further off than this: correct up to FAST_FRAMES p
 FAST_FRAMES = 8
 OUTPUT_CHUNK_SECONDS = 0.03   # the speakers' buffer: bigger than the capture's, since the sound is late anyway
 HEALTH_EVERY = 10.0
+MAX_SPEAKERS = 4
+MAX_SPEAKER_MS = 500
+DEVICE_CHECK_EVERY = 2.0
 PA_INPUT_OVERFLOW, PA_OUTPUT_UNDERFLOW = 2, 4
 
 stop = threading.Event()
@@ -76,6 +80,29 @@ class Settings:
         self.on = False
         self.seconds = 1.0
         self.listeners = []
+        self.speakers = []   # [{'name', 'delayMs'}]; empty means the Windows default speakers
+        self.speaker_listeners = []
+
+    def via_cable(self):
+        """True when the show should listen to the cable: Delayed mode, or chosen speakers."""
+        with self.lock:
+            return self.on or bool(self.speakers)
+
+    def delay_ms(self, name):
+        with self.lock:
+            for item in self.speakers:
+                if item['name'].lower() == name.lower():
+                    return item['delayMs']
+        return 0
+
+    def set_speakers(self, raw):
+        clean = clean_speakers(raw)
+        with self.lock:
+            changed = clean != self.speakers
+            self.speakers = clean
+        if changed:
+            for listener in list(self.speaker_listeners):
+                listener()
 
     def target(self):
         with self.lock:
@@ -97,13 +124,36 @@ class Settings:
             listener(target)
 
 
+def clean_speakers(raw):
+    """[{'name', 'delayMs'}] from whatever came in: up to MAX_SPEAKERS, no repeats, delay 0 to MAX_SPEAKER_MS."""
+    result = []
+    if not isinstance(raw, list):
+        return result
+    for item in raw:
+        if not isinstance(item, dict) or not isinstance(item.get('name'), str):
+            continue
+        name = item['name'].strip()[:200]
+        if not name or is_cable(name) or any(r['name'].lower() == name.lower() for r in result):
+            continue
+        ms = item.get('delayMs', 0)
+        ms = int(min(MAX_SPEAKER_MS, max(0, ms))) if isinstance(ms, (int, float)) and ms == ms else 0
+        result.append({'name': name, 'delayMs': ms})
+        if len(result) >= MAX_SPEAKERS:
+            break
+    return result
+
+
 def handle_command(line, settings):
     try:
         command = json.loads(line)
     except ValueError:
         return
-    if isinstance(command, dict) and command.get('type') == 'delay':
+    if not isinstance(command, dict):
+        return
+    if command.get('type') == 'delay':
         settings.apply(command.get('on'), command.get('seconds'))
+    elif command.get('type') == 'speakers':
+        settings.set_speakers(command.get('list'))
 
 
 def watch_parent(settings=None):
@@ -338,6 +388,99 @@ def default_render_id():
         return ''
 
 
+def render_endpoints():
+    """[(id, friendly name)] of the active speakers/outputs Windows knows, or None if it cannot be read.
+    Read-only; changes nothing. Used to list devices and to notice one coming or going."""
+    try:
+        import ctypes
+        import uuid
+        ole = ctypes.OleDLL('ole32')
+        ole.CoInitializeEx(None, 0)
+
+        class GUID(ctypes.Structure):
+            _fields_ = [('a', ctypes.c_uint32), ('b', ctypes.c_uint16), ('c', ctypes.c_uint16), ('d', ctypes.c_ubyte * 8)]
+
+        def guid(text):
+            u = uuid.UUID(text)
+            g = GUID()
+            g.a, g.b, g.c = u.time_low, u.time_mid, u.time_hi_version
+            for i, byte in enumerate(u.bytes[8:]):
+                g.d[i] = byte
+            return g
+
+        class KEY(ctypes.Structure):
+            _fields_ = [('fmtid', GUID), ('pid', ctypes.c_uint32)]
+
+        def method(obj, index, *argtypes):
+            vtable = ctypes.cast(ctypes.cast(obj, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+            return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argtypes)(vtable[index])
+
+        def release(obj):
+            method(obj, 2)(obj)
+
+        enumerator = ctypes.c_void_p()
+        ole.CoCreateInstance(ctypes.byref(guid('BCDE0395-E52F-467C-8E3D-C4579291692E')), None, 1,
+                             ctypes.byref(guid('A95664D2-9614-4F35-A746-DE8DB63617E6')), ctypes.byref(enumerator))
+        collection = ctypes.c_void_p()
+        found = []
+        try:
+            # eRender = 0, DEVICE_STATE_ACTIVE = 1
+            if method(enumerator, 3, ctypes.c_int, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))(enumerator, 0, 1, ctypes.byref(collection)) != 0:
+                return None
+            count = ctypes.c_uint()
+            method(collection, 3, ctypes.POINTER(ctypes.c_uint))(collection, ctypes.byref(count))
+            key = KEY(guid('A45C254E-DF1C-4EFD-8020-67D146A850E0'), 14)   # PKEY_Device_FriendlyName
+            for index in range(count.value):
+                device = ctypes.c_void_p()
+                method(collection, 4, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))(collection, index, ctypes.byref(device))
+                try:
+                    text = ctypes.c_wchar_p()
+                    method(device, 5, ctypes.POINTER(ctypes.c_wchar_p))(device, ctypes.byref(text))
+                    ident = text.value or ''
+                    ole.CoTaskMemFree(ctypes.cast(text, ctypes.c_void_p))
+                    name = ''
+                    store = ctypes.c_void_p()
+                    if method(device, 4, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))(device, 0, ctypes.byref(store)) == 0:
+                        try:
+                            value = (ctypes.c_byte * 24)()
+                            if method(store, 5, ctypes.POINTER(KEY), ctypes.c_void_p)(store, ctypes.byref(key), ctypes.addressof(value)) == 0:
+                                vt = ctypes.c_ushort.from_buffer(value).value
+                                if vt == 31:   # VT_LPWSTR
+                                    name = ctypes.c_wchar_p.from_buffer(value, 8).value or ''
+                                ole.PropVariantClear(ctypes.byref(value))
+                        finally:
+                            release(store)
+                    if ident:
+                        found.append((ident, name))
+                finally:
+                    release(device)
+        finally:
+            if collection:
+                release(collection)
+            release(enumerator)
+        return found
+    except Exception:
+        return None
+
+
+def clean_endpoints(found):
+    """Real outputs only (never a cable), as [{'name', 'id'}]."""
+    return [{'id': i, 'name': n} for i, n in (found or []) if n and not is_cable(n)]
+
+
+def cable_endpoint_id(found):
+    """The id of CABLE Input (what an app plays into to reach the cable), or ''."""
+    for ident, name in found or []:
+        if name.upper().startswith('CABLE INPUT'):
+            return ident
+    return ''
+
+
+def same_device(wanted, name):
+    wanted, name = wanted.lower(), name.lower()
+    return wanted == name or (len(wanted) >= 12 and name.startswith(wanted)) or (len(name) >= 12 and wanted.startswith(name))
+
+
 class Loopback:
     def __init__(self, pyaudio):
         self.pyaudio = pyaudio
@@ -422,26 +565,56 @@ class Loopback:
                 break
 
 
+class Output:
+    """One real speaker the cable's sound is played to: its own DelayLine (so its own clock-drift correction)."""
+
+    def __init__(self, cable, info, delay_ms, chosen):
+        self.cable = cable
+        self.name = info['name']
+        self.index = info['index']
+        self.delay_ms = delay_ms
+        self.chosen = chosen   # picked by the owner, as opposed to the Windows default
+        self.line = None
+        self.stream = None
+
+    def target(self):
+        return self.cable.settings.target() + self.delay_ms / 1000.0
+
+    def play(self, in_data, frames, time_info, status):
+        if status & PA_OUTPUT_UNDERFLOW:
+            self.cable.underflows += 1
+        line = self.line
+        data = line.read(frames) if line is not None else bytes(frames * self.cable.channels * 4)
+        return (data, self.cable.pyaudio.paContinue)
+
+    def close(self):
+        stream, self.stream = self.stream, None
+        try:
+            if stream is not None:
+                stream.close()
+        except OSError:
+            pass
+
+
 class Cable(Loopback):
-    """Captures CABLE Output; plays the same sound to the real speakers through a DelayLine."""
+    """Captures CABLE Output; plays the same sound to the real speakers (one or several) through DelayLines."""
 
     def __init__(self, pyaudio, settings):
         super().__init__(pyaudio)
         self.settings = settings
-        self.line = None
-        self.out_stream = None
+        self.outputs = []
+        self.states = []    # [{'name', 'state': playing|missing|error, 'detail'}] for each chosen speaker
+        self.using_default = False
+
+    @property
+    def line(self):
+        return self.outputs[0].line if self.outputs else None
 
     def feed(self, data):
-        line = self.line
-        if line is not None:
-            line.write(data)
-
-    def play(self, in_data, frames, time_info, status):
-        if status & PA_OUTPUT_UNDERFLOW:
-            self.underflows += 1
-        line = self.line
-        data = line.read(frames) if line is not None else bytes(frames * self.channels * 4)
-        return (data, self.pyaudio.paContinue)
+        for output in self.outputs:
+            line = output.line
+            if line is not None:
+                line.write(data)
 
     def open(self):
         self.close()
@@ -451,62 +624,112 @@ class Cable(Loopback):
             cable = find_cable_capture(devices)
             if cable is None:
                 raise CableMissing()
-            speakers = find_speakers(host, devices, os.environ.get('LIGHTSHOW_OUTPUT', ''))
-            if speakers is None:
-                raise RuntimeError('no speakers other than the cable were found')
             rate = int(cable['defaultSampleRate'])
             channels = int(cable['maxInputChannels'])
-            if channels > int(speakers['maxOutputChannels']):
-                raise RuntimeError(f"the speakers have fewer channels than the cable ({channels})")
-            try:
-                pa.is_format_supported(
-                    rate, output_device=speakers['index'], output_channels=channels, output_format=self.pyaudio.paFloat32)
-            except ValueError:
-                raise RuntimeError(f"the speakers can't run at the cable's {rate} Hz; set both to the same rate in Windows sound settings")
-            self.line = DelayLine(rate, channels * 4, self.settings.target())
+            chosen = list(self.settings.speakers)
+            plan = []     # (device info, delay ms, chosen)
+            states = []
+            reals = [d for d in devices if d['maxOutputChannels'] > 0 and not is_cable(d['name'])]
+            for item in chosen:
+                info = next((d for d in reals if same_device(item['name'], d['name'])), None)
+                if info is None:
+                    states.append({'name': item['name'], 'state': 'missing', 'detail': 'Not connected or switched off'})
+                elif any(p[0]['index'] == info['index'] for p in plan):
+                    states.append({'name': item['name'], 'state': 'error', 'detail': 'Same device as another one in the list'})
+                else:
+                    plan.append((info, item['delayMs'], True))
+                    states.append({'name': item['name'], 'state': 'playing', 'detail': ''})
+            using_default = not plan
+            if using_default:
+                speakers = find_speakers(host, devices, os.environ.get('LIGHTSHOW_OUTPUT', ''))
+                if speakers is None:
+                    raise RuntimeError('no speakers other than the cable were found')
+                plan.append((speakers, 0, False))
+            outputs = []
+            for info, delay_ms, picked in plan:
+                problem = None
+                if channels > int(info['maxOutputChannels']):
+                    problem = f"it has fewer channels than the cable ({channels})"
+                else:
+                    try:
+                        pa.is_format_supported(
+                            rate, output_device=info['index'], output_channels=channels, output_format=self.pyaudio.paFloat32)
+                    except ValueError:
+                        problem = f"it can't run at the cable's {rate} Hz; set both to the same rate in Windows sound settings"
+                if problem:
+                    if not picked:   # the old single-speaker behaviour: a failure is a failure
+                        raise RuntimeError(f"the speakers: {problem}")
+                    self._mark(states, info['name'], chosen, 'error', problem)
+                    continue
+                outputs.append(Output(self, info, delay_ms, picked))
+            if not outputs:
+                raise RuntimeError('none of the chosen speakers can play the cable\'s sound')
+            self.rate, self.channels = rate, channels
+            self.outputs = outputs
+            self.states = states
+            self.using_default = using_default
             self.settings.listeners.append(self.line_target)
-            frames = int(rate * CHUNK_SECONDS)
+            self.settings.speaker_listeners.append(self.retarget)
             out_frames = int(rate * OUTPUT_CHUNK_SECONDS)
-            self.out_stream = pa.open(
-                format=self.pyaudio.paFloat32, channels=channels, rate=rate, output=True,
-                output_device_index=speakers['index'], frames_per_buffer=out_frames, stream_callback=self.play)
+            for output in outputs:
+                output.line = DelayLine(rate, channels * 4, output.target())
+                try:
+                    output.stream = pa.open(
+                        format=self.pyaudio.paFloat32, channels=channels, rate=rate, output=True,
+                        output_device_index=output.index, frames_per_buffer=out_frames, stream_callback=output.play)
+                except OSError as error:
+                    if not output.chosen:
+                        raise
+                    self._mark(states, output.name, chosen, 'error', f"couldn't open it ({error})")
+                    output.line = None
+            self.outputs = [o for o in outputs if o.stream is not None]
+            if not self.outputs:
+                raise RuntimeError('none of the chosen speakers could be opened')
             self.stream = pa.open(
                 format=self.pyaudio.paFloat32, channels=channels, rate=rate, input=True,
-                input_device_index=cable['index'], frames_per_buffer=frames, stream_callback=self.callback)
+                input_device_index=cable['index'], frames_per_buffer=int(rate * CHUNK_SECONDS), stream_callback=self.callback)
         except BaseException:
             self.close()
             pa.terminate()
             raise
         self.pa = pa
-        self.rate = rate
-        self.channels = channels
         self.device = cable['name']
-        self.output = speakers['name']
+        self.output = ', '.join(o.name for o in self.outputs)
 
-    def line_target(self, seconds):
-        line = self.line
-        if line is not None:
-            line.set_target(seconds)
+    @staticmethod
+    def _mark(states, device_name, chosen, state, detail):
+        for entry in states:
+            if same_device(entry['name'], device_name) and entry['state'] == 'playing':
+                entry.update(state=state, detail=detail)
+
+    def line_target(self, _seconds=None):
+        self.retarget()
+
+    def retarget(self):
+        for output in self.outputs:
+            line = output.line
+            if line is None:
+                continue
+            output.delay_ms = self.settings.delay_ms(output.name) if output.chosen else 0
+            line.set_target(output.target())
 
     def is_active(self):
         try:
             return (self.stream is not None and self.stream.is_active()
-                    and self.out_stream is not None and self.out_stream.is_active())
+                    and all(o.stream is not None and o.stream.is_active() for o in self.outputs))
         except OSError:
             return False
 
     def close(self):
-        if self.line_target in self.settings.listeners:
-            self.settings.listeners.remove(self.line_target)
-        out_stream = self.out_stream
-        self.out_stream = None
-        try:
-            if out_stream is not None:
-                out_stream.close()
-        except OSError:
-            pass
+        for listeners, fn in ((self.settings.listeners, self.line_target), (self.settings.speaker_listeners, self.retarget)):
+            if fn in listeners:
+                listeners.remove(fn)
+        outputs, self.outputs = self.outputs, []
+        for output in outputs:
+            output.close()
         super().close()  # closes the capture stream, and PortAudio
-        self.line = None
+        for output in outputs:
+            output.line = None
 
 
 class Session:
@@ -516,11 +739,17 @@ class Session:
     With no cable only loop exists. With the cable both run, so switching never opens a device.
     """
 
-    def __init__(self, make_cable, make_loopback, settings, default_id=default_render_id):
+    def __init__(self, make_cable, make_loopback, settings, default_id=default_render_id, endpoints=None):
         self.make_cable = make_cable
         self.make_loopback = make_loopback
         self.settings = settings
         self.default_id = default_id
+        self.endpoints = endpoints   # () -> [(id, name)] or None; None here means no device list is kept
+        self.found = None
+        self.opened_ids = None
+        self.opened_names = ()
+        self.next_device_check = 0.0
+        self.outputs_reported = None
         self.cable = None
         self.loop = None
         self.active = None
@@ -562,7 +791,56 @@ class Session:
         if state != self.reported:
             self.reported = state
             send_json(type='delay', ready=state[0], input=state[1], output=state[2], problem=state[3])
+        self.report_outputs()
 
+    def speaker_names(self):
+        return tuple(s['name'].lower() for s in self.settings.speakers)
+
+    def report_outputs(self):
+        """The real outputs Windows has, and how each chosen speaker is doing; only when something changed."""
+        if self.endpoints is None or self.found is None:
+            return
+        devices = clean_endpoints(self.found)
+        current = self.default_id()
+        chosen = list(self.settings.speakers)
+        cable = self.cable
+        states = {s['name'].lower(): s for s in (cable.states if cable else [])}
+        speakers = []
+        for item in chosen:
+            known = states.get(item['name'].lower())
+            if known is None:
+                here = any(same_device(item['name'], d['name']) for d in devices)
+                known = {'state': 'waiting' if here else 'missing',
+                         'detail': NO_CABLE_SPEAKERS if here else 'Not connected or switched off'}
+            speakers.append({'name': item['name'], 'delayMs': item['delayMs'], 'state': known['state'], 'detail': known['detail']})
+        state = {'devices': [{'name': d['name'], 'default': d['id'] == current} for d in devices],
+                 'cableId': cable_endpoint_id(self.found) if cable else '', 'cable': cable is not None,
+                 'speakers': speakers, 'usingDefault': True if cable is None else cable.using_default}
+        if state != self.outputs_reported:
+            self.outputs_reported = state
+            send_json(type='outputs', **state)
+
+    def relevant_ids(self, found):
+        """Ids of the present outputs that match a chosen speaker; None if the list could not be read."""
+        if found is None:
+            return None
+        names = [s['name'] for s in self.settings.speakers]
+        return frozenset(i for i, n in found if any(same_device(c, n) for c in names))
+
+    def refresh_devices(self, now):
+        """Look at the list of outputs every few seconds. True when a chosen speaker came or went."""
+        if self.endpoints is None or now < self.next_device_check:
+            return False
+        self.next_device_check = now + DEVICE_CHECK_EVERY
+        found = self.endpoints()
+        if found is None:
+            return False
+        self.found = found
+        ids = self.relevant_ids(found)
+        changed = bool(self.settings.speakers) and self.opened_ids is not None and ids != self.opened_ids
+        if self.opened_ids is None:
+            self.opened_ids = ids
+        return changed
     def report_health(self, now):
         """Every HEALTH_EVERY seconds, tell node about any gaps in the played sound since the last report."""
         if now < self.health_at:
@@ -591,6 +869,11 @@ class Session:
         self.close_all()
         self.problem = ''
         self.opened_default = self.default_id()
+        self.opened_names = self.speaker_names()
+        if self.endpoints is not None:
+            self.found = self.endpoints()
+            self.next_device_check = time.monotonic() + DEVICE_CHECK_EVERY
+            self.opened_ids = self.relevant_ids(self.found)
         try:
             cable = self.make_cable(self.settings)
             cable.open()
@@ -649,7 +932,7 @@ class Session:
             want, fallback = 'loop', False
         elif self.loop is None:
             want, fallback = 'cable', False
-        elif not self.settings.on:
+        elif not self.settings.via_cable():
             want, fallback = 'loop', False
         else:
             limit = max(CABLE_SILENT_AFTER, self.settings.seconds + 0.5)
@@ -718,14 +1001,16 @@ class Session:
             self.next_retry = now
             return
         else:
-            due = False
+            due = self.opened_names != self.speaker_names()
+            if self.refresh_devices(now):
+                due = True
             silent = now - self.last_audible >= SILENCE_BEFORE_RECHECK
             if silent and not self.reported_silent:
                 self.reported_silent = True
                 send_json(type='status', state='silent')
             if self.cable is None or self.loop is None:
                 # One side is missing: look again in silence (a new cable or speakers), as before.
-                due = silent and now >= self.next_retry
+                due = due or (silent and now >= self.next_retry)
             if now >= self.next_default_check:
                 self.next_default_check = now + DEFAULT_CHECK_EVERY
                 current = self.default_id()
@@ -757,7 +1042,7 @@ def main():
     settings = Settings()
     threading.Thread(target=watch_parent, args=(settings,), daemon=True).start()
     session = Session(
-        lambda s: Cable(pyaudio, s), lambda: Loopback(pyaudio), settings)
+        lambda s: Cable(pyaudio, s), lambda: Loopback(pyaudio), settings, endpoints=render_endpoints)
     try:
         session.run()
     except OSError:

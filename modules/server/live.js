@@ -8,13 +8,14 @@ const MAX_MESSAGES_PER_SECOND = 100;
 
 /** Web socket clients: pages and phones. */
 export class LiveHub {
-  constructor({ loop, phone, ledTypes, guest = null, airplay = null, eventLog = null, log = () => {}, maxClients = 16, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
+  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, eventLog = null, log = () => {}, maxClients = 16, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
     this.version = version;
     this.loop = loop;
     this.phone = phone;
     this.ledTypes = ledTypes;
     this.guest = guest;
     this.airplay = airplay;
+    this.speakers = speakers;
     this.log = log;
     this.eventLog = eventLog;
     if (eventLog) eventLog.onLine = (line) => this.#broadcastJson({ type: 'log', line });
@@ -65,6 +66,7 @@ export class LiveHub {
       strobeShapes: this.loop.strobeShapes,
       phone: this.phone.info(client.local),
       airplay: client.local ? this.airplay?.info() ?? null : null,
+      speakers: client.local ? this.speakers?.info() ?? null : null,
       isPhone: !client.local,
       log: this.eventLog?.lines ?? [],
     });
@@ -74,7 +76,7 @@ export class LiveHub {
   broadcastState() {
     const state = { ...this.loop.state(), ledfx: this.guest?.info() ?? { active: false, fps: 0, milliamps: 0 } };
     this.eventLog?.state(state);
-    const forLocal = JSON.stringify({ ...state, phone: this.phone.info(true), airplay: this.airplay?.info() ?? null });
+    const forLocal = JSON.stringify({ ...state, phone: this.phone.info(true), airplay: this.airplay?.info() ?? null, speakers: this.speakers?.info() ?? null });
     const forPhone = JSON.stringify({ ...state, phone: this.phone.info(false) });
     for (const client of this.clients) this.#sendIfFree(client, client.local ? forLocal : forPhone);
   }
@@ -133,6 +135,7 @@ export class LiveHub {
       case 'syncCheck': if (client.local) this.loop.setSyncCheck(msg.on); break;
       case 'ping': this.#send(client, { type: 'pong', t: msg.t, server: Date.now() }); break;
       case 'airplay': if (client.local && this.airplay) this.airplay.setOn(msg.on); break;
+      case 'speakers': if (client.local && this.speakers) this.speakers.set(msg.list); break;
       case 'output': this.loop.setOutput(msg.on); break;
       case 'watch':
         client.watching = msg.on;

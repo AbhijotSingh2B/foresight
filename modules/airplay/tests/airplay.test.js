@@ -142,3 +142,30 @@ test('saved on setting starts at start()', () => {
   ap.start();
   assert.equal(uxplays().length, 1);
 });
+
+test('route: the sound goes into the cable only when asked, and only a real change restarts', () => {
+  const id = '{0.0.0.00000000}.{42efeb85-679f-4fae-9312-8c448dd55975}';
+  assert.deepEqual(uxplayArgs('X').slice(4, 6), ['-as', 'wasapisink']);
+  assert.equal(uxplayArgs('X', { deviceId: id })[5], `wasapisink device="${id}"`);
+  assert.equal(uxplayArgs('X', { deviceId: 'x" ! filesink' })[5], 'wasapisink');
+  const { ap, uxplays } = rig({ on: true });
+  ap.start();
+  assert.equal(ap.setRoute(null), false);
+  assert.equal(uxplays().length, 1);
+  assert.equal(ap.setRoute({ deviceId: id }), true);
+  assert.equal(uxplays().length, 2);
+  assert.ok(uxplays()[1].args.includes(`wasapisink device="${id}"`));
+  assert.equal(ap.setRoute({ deviceId: id }), false);
+  assert.equal(uxplays().length, 2);
+  assert.equal(ap.info().route, 'cable');
+  ap.setRoute(null);
+  assert.equal(uxplays().length, 3);
+});
+
+test('route: set while off just remembers it', () => {
+  const { ap, uxplays } = rig();
+  ap.setRoute({ deviceId: '{0.0.0.00000000}.{42efeb85-679f-4fae-9312-8c448dd55975}' });
+  assert.equal(uxplays().length, 0);
+  ap.setOn(true);
+  assert.ok(uxplays()[0].args.some((a) => a.includes('device=')));
+});
