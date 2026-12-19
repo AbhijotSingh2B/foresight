@@ -1,4 +1,4 @@
-import { DELAY_RANGE } from './lookahead.js';
+import { DELAY_RANGE, TIMING_MODES, validTiming } from './lookahead.js';
 import { POWER_LIMIT_RANGE } from './power.js';
 
 export const MAX_MESSAGE_BYTES = 4096;
@@ -80,6 +80,10 @@ export function parseMessage(data, ledTypes) {
       const fits = typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= DELAY_RANGE.min && seconds <= DELAY_RANGE.max;
       return typeof on === 'boolean' && fits ? { type: 'delay', on, seconds } : null;
     }
+    case 'timing':
+      return TIMING_MODES.includes(msg.mode) && validTiming(msg.ms) ? { type: 'timing', mode: msg.mode, ms: msg.ms } : null;
+    case 'ping':
+      return typeof msg.t === 'number' && Number.isFinite(msg.t) ? { type: 'ping', t: msg.t } : null;
     case 'slider': {
       const { system, id, value } = msg;
       return name(system) && name(id) && typeof value === 'number' && Number.isFinite(value) ? { type: 'slider', system, id, value } : null;
@@ -97,6 +101,7 @@ export function parseMessage(data, ledTypes) {
     case 'genreLookup':
     case 'teachSongs':
     case 'output':
+    case 'syncCheck':
     case 'watch':
     case 'phone':
       return typeof msg.on === 'boolean' ? { type: msg.type, on: msg.on } : null;

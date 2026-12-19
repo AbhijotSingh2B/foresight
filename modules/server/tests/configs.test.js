@@ -99,7 +99,7 @@ test('defaults cover every setting the page can reset', () => {
   ctx.loop.stop();
   assert.equal(defaults.show.theme, 'neon');
   assert.equal(defaults.show.strobeShape, 'auto');
-  assert.deepEqual(Object.keys(defaults).sort(), ['delay', 'powerLimit', 'sensitivity', 'show', 'teachSongs']);
+  assert.deepEqual(Object.keys(defaults).sort(), ['delay', 'powerLimit', 'sensitivity', 'show', 'teachSongs', 'timing']);
   assert.equal(defaults.sensitivity, 0.5);
   assert.equal(defaults.teachSongs, false);
   assert.ok(defaults.delay.seconds > 0);

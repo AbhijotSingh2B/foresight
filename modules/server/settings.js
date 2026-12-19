@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { sanitiseSettings } from './messages.js';
-import { DELAY_DEFAULT, DELAY_RANGE } from './lookahead.js';
+import { DELAY_DEFAULT, DELAY_RANGE, clampTiming, validTiming } from './lookahead.js';
 import { POWER_LIMIT_RANGE } from './power.js';
 
 export const SHOW_DEFAULTS = {
@@ -60,6 +60,10 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
     delay: {
       on: saved.delay?.on === true,
       seconds: Number.isFinite(saved.delay?.seconds) && saved.delay.seconds >= DELAY_RANGE.min && saved.delay.seconds <= DELAY_RANGE.max ? saved.delay.seconds : DELAY_DEFAULT,
+    },
+    timing: {
+      live: validTiming(saved.timing?.live) ? clampTiming('live', saved.timing.live) : 0,
+      delayed: validTiming(saved.timing?.delayed) ? saved.timing.delayed : 0,
     },
     teachSongs: saved.teachSongs === true,
     systemSliders: cleanShape(saved.systemSliders),
