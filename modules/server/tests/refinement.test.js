@@ -201,3 +201,35 @@ test('an advert in the middle of a song does not split its recording', () => {
   finishJobs(refiner);
   assert.deepEqual(memory.maps, [{ key: 'a', map: { version: 1, duration: 200, frames: 2 } }]);
 });
+
+test('a seek throws away the partial recording so positions stay consistent', () => {
+  const memory = new FakeMemory();
+  const refiner = new SongRefiner({ refine: makeRefine(), memory });
+  refiner.track(song('a'));
+  refiner.add({}, 1);
+  refiner.add({}, 2);
+  refiner.seeked();
+  refiner.add({}, 50);
+  refiner.track(song('b'));
+  finishJobs(refiner);
+  assert.deepEqual(memory.maps, [{ key: 'a', map: { version: 1, duration: 200, frames: 1 } }]);
+});
+
+test('a seek in the loop lets a remembered drop play again, logs it, and media commands reach the player', () => {
+  const nowPlaying = new FakeNowPlaying();
+  nowPlaying.current = song('a');
+  const refiner = new SongRefiner({ refine: makeRefine(), memory: new FakeMemory() });
+  let seeks = 0;
+  let seeked = 0;
+  refiner.seeked = () => seeked++;
+  const ctx = makeLoop({ memory: new FakeMemory(), nowPlaying, refiner });
+  ctx.loop.on('seek', () => seeks++);
+  ctx.loop.dropPlayed = true;
+  nowPlaying.emit('seek', { position: 5, manual: true });
+  assert.equal(ctx.loop.dropPlayed, false);
+  assert.deepEqual([seeks, seeked], [1, 1]);
+  ctx.loop.media('back');
+  ctx.loop.media('seek', 42);
+  assert.deepEqual(nowPlaying.commands, [{ action: 'back', seconds: undefined }, { action: 'seek', seconds: 42 }]);
+  ctx.loop.stop();
+});

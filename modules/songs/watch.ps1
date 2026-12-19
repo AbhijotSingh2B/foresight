@@ -4,6 +4,7 @@ Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
 
 $managerType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$boolType = [bool]
 $propertiesType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
 $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
 $stdout = [Console]::OpenStandardOutput()
@@ -31,17 +32,33 @@ function Get-Snapshot($session) {
     $properties = Wait-WinRT ($session.TryGetMediaPropertiesAsync()) $propertiesType
     $timeline = $session.GetTimelineProperties()
     $updated = $timeline.LastUpdatedTime
+    $controls = $session.GetPlaybackInfo().Controls
     [pscustomobject]@{
         title = [string]$properties.Title
         artist = [string]$properties.Artist
         playing = ($session.GetPlaybackInfo().PlaybackStatus -eq 'Playing')
         position = $timeline.Position.TotalSeconds
         duration = $timeline.EndTime.TotalSeconds
+        seekable = [bool]$controls.IsPlaybackPositionEnabled
+        canNext = [bool]$controls.IsNextEnabled
+        canPrev = [bool]$controls.IsPreviousEnabled
         updatedAt = if ($updated.Year -ge 2000) { $updated.ToUnixTimeMilliseconds() } else { $null }
     }
 }
 
+# One command per stdin line: toggle | next | prev | seek <100 ns ticks>.
+function Send-Control($session, $line) {
+    $parts = $line.Trim().Split(' ')
+    switch ($parts[0]) {
+        'toggle' { $null = Wait-WinRT ($session.TryTogglePlayPauseAsync()) $boolType }
+        'next' { $null = Wait-WinRT ($session.TrySkipNextAsync()) $boolType }
+        'prev' { $null = Wait-WinRT ($session.TrySkipPreviousAsync()) $boolType }
+        'seek' { $null = Wait-WinRT ($session.TryChangePlaybackPositionAsync([long]$parts[1])) $boolType }
+    }
+}
+
 $manager = $null
+$reader = [Console]::In.ReadLineAsync()
 while (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) {
     $line = 'null'
     try {
@@ -52,5 +69,11 @@ while (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) {
         $manager = $null
     }
     Write-Line $line
-    Start-Sleep -Seconds 1
+    # Wait up to a second for a command; a command is run at once and answered with a fresh snapshot.
+    if ($reader.Wait(1000)) {
+        $command = $reader.Result
+        if ($null -eq $command) { exit }
+        $reader = [Console]::In.ReadLineAsync()
+        try { if ($session) { Send-Control $session $command; Start-Sleep -Milliseconds 60 } } catch { }
+    }
 }

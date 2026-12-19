@@ -4,6 +4,7 @@ import { createPreview } from './preview.js';
 import { createPads } from './pads.js';
 import { createControls } from './controls.js';
 import { createStatusView } from './statusview.js';
+import { createTransport } from './transport.js';
 import { createEventLog } from './eventlog.js';
 import { segmented } from './segmented.js';
 import { COMPARE, decodeFrame, VIEW } from './frames.js';
@@ -25,6 +26,7 @@ const socket = new LiveSocket({
 });
 const send = (message) => socket.send(message);
 const status = createStatusView();
+const transport = createTransport({ send });
 const eventLog = createEventLog();
 const controls = createControls({ send });
 const pads = createPads({ send, isOnline: () => connection === 'live', onHold: paintOverride });
@@ -163,6 +165,7 @@ function handleMessage(message) {
       break;
     case 'state':
       status.apply(message);
+      transport.apply(message);
       preview.setLedfx(status.ledfxActive);
       controls.applyState(message);
       paintPreviewNote();
@@ -220,6 +223,7 @@ window.addEventListener('pagehide', () => pads.releaseAll());
 
 function beatLoop(now) {
   status.beat(now);
+  transport.tick(now);
   requestAnimationFrame(beatLoop);
 }
 requestAnimationFrame(beatLoop);
