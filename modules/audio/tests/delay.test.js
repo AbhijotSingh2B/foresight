@@ -117,3 +117,9 @@ test('the helper\'s glitch report is passed on as a glitches event', async () =>
   assert.equal(seen[0].dropped, 5);
   c.stop();
 });
+
+test('cleanSpeakers: up to 4, unique, never a cable, delay 0 to 500', async () => {
+  const { cleanSpeakers } = await import('../index.js');
+  const got = cleanSpeakers([{ name: 'A', delayMs: 800 }, { name: 'a' }, { name: 'CABLE Input' }, { name: 'B', delayMs: 12.4 }, 3]);
+  assert.deepEqual(got, [{ name: 'A', delayMs: 500 }, { name: 'B', delayMs: 12 }]);
+});

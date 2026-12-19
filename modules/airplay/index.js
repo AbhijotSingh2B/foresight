@@ -10,8 +10,11 @@ const BACKOFF = [2000, 5000, 15000, 30000];
 const STABLE_MS = 30_000;
 
 /** Audio-only flags: no video window, play to the default Windows device, accept a new sender without asking. */
-export function uxplayArgs(name) {
-  return ['-n', name, '-vs', '0', '-as', 'wasapisink', '-nohold'];
+export const DEVICE_ID = /^\{[0-9.]+\}\.\{[0-9a-f-]+\}$/i;
+export function uxplayArgs(name, route = null) {
+  // route.deviceId: play into that Windows output (the VB-CABLE input) instead of the default one.
+  const sink = route && DEVICE_ID.test(route.deviceId ?? '') ? `wasapisink device="${route.deviceId}"` : 'wasapisink';
+  return ['-n', name, '-vs', '0', '-as', sink, '-nohold'];
 }
 
 /**
@@ -32,6 +35,7 @@ export class AirPlay extends EventEmitter {
     this.retry = null;
     this.failures = 0;
     this.startedAt = 0;
+    this.route = null;
   }
 
   get enabled() {
@@ -39,7 +43,7 @@ export class AirPlay extends EventEmitter {
   }
 
   info() {
-    return { on: this.on_, name: this.name, status: this.status, device: this.device, problem: this.problem, exe: this.exe, installed: this.status !== 'missing' };
+    return { on: this.on_, name: this.name, status: this.status, device: this.device, problem: this.problem, route: this.route ? 'cable' : 'default', exe: this.exe, installed: this.status !== 'missing' };
   }
 
   /** Call once after the app is up; starts the receiver if the saved setting says on. */
@@ -58,6 +62,20 @@ export class AirPlay extends EventEmitter {
       this.#set('off');
       this.emit('log', 'AirPlay receiver off');
     }
+  }
+
+  /** Where the sound goes: null for the Windows default, or { deviceId } for the cable. A restart (which drops the phone) only if that really changes. */
+  setRoute(route) {
+    const next = route && DEVICE_ID.test(route.deviceId ?? '') ? { deviceId: route.deviceId } : null;
+    if ((next?.deviceId ?? '') === (this.route?.deviceId ?? '')) return false;
+    this.route = next;
+    this.emit('log', `AirPlay sound goes ${next ? 'through the cable to the chosen speakers' : 'to the Windows default speakers'}`);
+    if (this.on_ && this.child) {
+      this.#halt();
+      this.#launch();
+    }
+    this.emit('status', this.info());
+    return true;
   }
 
   setName(name) {
@@ -96,7 +114,7 @@ export class AirPlay extends EventEmitter {
     let child;
     try {
       const feedArgs = this.#openFeed();
-      child = this.spawn(this.exe, [...uxplayArgs(this.name), ...feedArgs], {
+      child = this.spawn(this.exe, [...uxplayArgs(this.name, this.route), ...feedArgs], {
         env: { ...process.env, PATH: `${this.binDir};${process.env.PATH ?? ''}` },
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],

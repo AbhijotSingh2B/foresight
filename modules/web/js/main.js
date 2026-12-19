@@ -3,6 +3,7 @@ import { LiveSocket } from './socket.js';
 import { createPreview } from './preview.js';
 import { createPads } from './pads.js';
 import { createControls } from './controls.js';
+import { createSpeakers } from './speakers.js';
 import { createTiming } from './timing.js';
 import { createStatusView } from './statusview.js';
 import { createTransport } from './transport.js';
@@ -28,6 +29,7 @@ const socket = new LiveSocket({
 });
 const send = (message) => socket.send(message);
 const status = createStatusView();
+const speakers = createSpeakers({ send, isPhone: () => document.body.dataset.phone === 'true' });
 const transport = createTransport({ send });
 const eventLog = createEventLog();
 const controls = createControls({ send });
@@ -161,6 +163,7 @@ function handleMessage(message) {
     case 'hello':
       document.body.dataset.phone = message.isPhone ? 'true' : 'false';
       controls.applyHello(message);
+      speakers.apply(message.speakers);
       timing.applyHello(message);
       paintVersion(message.version);
       eventLog.reset(message.log);
@@ -173,6 +176,7 @@ function handleMessage(message) {
       transport.apply(message);
       preview.setLedfx(status.ledfxActive);
       controls.applyState(message);
+      speakers.apply(message.speakers);
       timing.applyState(message);
       paintPreviewNote();
       break;

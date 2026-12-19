@@ -454,12 +454,176 @@ def stalls():
             check(f'hiccups {name}: silence no longer than the lost sound', silent_ms <= 6 * hiccup * 1000 + 1, report[name])
     return report
 
+def speakers():
+    import queue as _q
+    sent = []
+    helper.send_json = lambda **f: sent.append(f)
+
+    class Stream:
+        def __init__(self, kind, index, cb):
+            self.kind, self.index, self.cb, self.live, self.closed = kind, index, cb, True, False
+
+        def is_active(self):
+            return self.live
+
+        def close(self):
+            self.closed = True
+
+    class FakePA:
+        devices = []
+        opened = []
+        unsupported = set()
+
+        def __init__(self):
+            self.terminated = False
+
+        get_host_api_info_by_type = lambda self, k: {'index': 2, 'defaultOutputDevice': 0}
+        get_device_count = lambda self: len(FakePA.devices)
+        get_device_info_by_index = lambda self, i: FakePA.devices[i]
+
+        def is_format_supported(self, rate, output_device=None, output_channels=None, output_format=None):
+            if output_device in FakePA.unsupported:
+                raise ValueError('nope')
+            return True
+
+        def open(self, **kw):
+            stream = Stream('out' if kw.get('output') else 'in', kw.get('output_device_index', kw.get('input_device_index')), kw['stream_callback'])
+            FakePA.opened.append(stream)
+            return stream
+
+        def terminate(self):
+            self.terminated = True
+
+    class FakeLib:
+        paWASAPI, paFloat32, paContinue = 13, 1, 0
+        PyAudio = FakePA
+
+    BT = dev(7, 'Bluetooth Speaker (Hands-Free)', 0, 2)
+    USB = dev(8, 'USB Headset', 0, 2)
+
+    def open_cable(chosen, devices):
+        FakePA.devices = devices
+        FakePA.opened = []
+        st = helper.Settings()
+        st.set_speakers(chosen)
+        cable = helper.Cable(FakeLib, st)
+        cable.open()
+        return cable, st
+
+    # sanitising
+    got = helper.clean_speakers([{'name': 'A', 'delayMs': 900}, {'name': 'a'}, {'name': 'CABLE Input'}, {'name': 'B', 'delayMs': -5},
+                                 {'name': 'C', 'delayMs': 'x'}, 5, {'name': 'D'}, {'name': 'E'}])
+    check('speaker list: clamped, unique, no cable, max 4', [(g['name'], g['delayMs']) for g in got] == [('A', 500), ('B', 0), ('C', 0), ('D', 0)], got)
+    st = helper.Settings()
+    heard = []
+    st.speaker_listeners.append(lambda: heard.append(1))
+    helper.handle_command(b'{"type":"speakers","list":[{"name":"X","delayMs":40}]}\n', st)
+    helper.handle_command(b'{"type":"speakers","list":[{"name":"X","delayMs":40}]}\n', st)
+    check('speakers command applies once', st.speakers == [{'name': 'X', 'delayMs': 40}] and len(heard) == 1)
+    check('speakers make the show listen to the cable', st.via_cable() and not st.on)
+    st.set_speakers([])
+    check('no speakers, no delay: listen to the speakers', not st.via_cable())
+
+    # no choice: exactly the old behaviour, one stream to the default
+    cable, st = open_cable([], REAL)
+    outs = [s for s in FakePA.opened if s.kind == 'out']
+    check('default: one output, on the default speakers', len(outs) == 1 and outs[0].index == 0 and cable.using_default and cable.output == 'Speakers (Realtek(R) Audio)', cable.output)
+
+    # two speakers, each with its own line and delay
+    cable, st = open_cable([{'name': 'Speakers (Realtek(R) Audio)', 'delayMs': 0}, {'name': 'Bluetooth Speaker (Hands-Free)', 'delayMs': 180}], REAL + [BT])
+    outs = [s for s in FakePA.opened if s.kind == 'out']
+    check('two outputs opened', sorted(o.index for o in outs) == [0, 7] and not cable.using_default)
+    check('each has its own line', len({id(o.line) for o in cable.outputs}) == 2)
+    rate = 48000
+    lines = {o.name: o.line for o in cable.outputs}
+    check('delay is added to the base', lines['Bluetooth Speaker (Hands-Free)'].target - lines['Speakers (Realtek(R) Audio)'].target == int(0.18 * rate), [l.target for l in lines.values()])
+    cable.feed(bytes(960 * 8))
+    check('sound is fed to every line once', all(l.written == 960 for l in lines.values()))
+    st.set_speakers([{'name': 'Speakers (Realtek(R) Audio)', 'delayMs': 0}, {'name': 'Bluetooth Speaker (Hands-Free)', 'delayMs': 300}])
+    check('alignment changes live', lines['Bluetooth Speaker (Hands-Free)'].target == int((0.04 + 0.3) * rate) or abs(lines['Bluetooth Speaker (Hands-Free)'].target - (0.04 + 0.3) * rate) < 2, lines['Bluetooth Speaker (Hands-Free)'].target)
+    st.apply(True, 1.5)
+    check('delayed mode adds to every line', abs(lines['Speakers (Realtek(R) Audio)'].target - 1.5 * rate) < 2 and abs(lines['Bluetooth Speaker (Hands-Free)'].target - 1.8 * rate) < 2)
+    check('statuses', [s['state'] for s in cable.states] == ['playing', 'playing'])
+    cable.close()
+    check('close ends every stream and the listeners', all(s.closed for s in FakePA.opened) and not st.speaker_listeners and not st.listeners)
+
+    # one chosen speaker is off: skipped, the other plays
+    cable, st = open_cable([{'name': 'Bluetooth Speaker (Hands-Free)', 'delayMs': 0}, {'name': 'Speakers (Realtek(R) Audio)', 'delayMs': 0}], REAL)
+    check('missing speaker is skipped and named', [(s['name'], s['state']) for s in cable.states] == [('Bluetooth Speaker (Hands-Free)', 'missing'), ('Speakers (Realtek(R) Audio)', 'playing')], cable.states)
+    check('the rest still plays', [o.index for o in cable.outputs] == [0] and not cable.using_default)
+    # all missing: the default plays
+    cable, st = open_cable([{'name': 'Gone', 'delayMs': 0}], REAL)
+    check('none available -> default', cable.using_default and [o.index for o in cable.outputs] == [0] and cable.states[0]['state'] == 'missing')
+    # a speaker that cannot run at the cable's rate
+    FakePA.unsupported = {7}
+    cable, st = open_cable([{'name': 'Bluetooth Speaker (Hands-Free)', 'delayMs': 0}, {'name': 'USB Headset', 'delayMs': 0}], REAL + [BT, USB])
+    check('unsupported speaker reports a problem, other plays', [s['state'] for s in cable.states] == ['error', 'playing'] and [o.index for o in cable.outputs] == [8], cable.states)
+    FakePA.unsupported = set()
+    # a stream that dies makes the cable inactive (so the session reopens)
+    cable, st = open_cable([{'name': 'USB Headset', 'delayMs': 0}], REAL + [USB])
+    check('active while streams run', cable.is_active())
+    cable.outputs[0].stream.live = False
+    check('inactive when an output stream dies', not cable.is_active())
+
+    # session: reopen when a chosen speaker comes back, report outputs
+    found = [('id-main', 'Speakers (Realtek(R) Audio)'), ('id-cable', 'CABLE Input (VB-Audio Virtual Cable)')]
+    sent.clear()
+    st = helper.Settings()
+    st.set_speakers([{'name': 'USB Headset', 'delayMs': 20}])
+
+    class FakeCable:
+        def __init__(self, settings):
+            self.settings, self.device, self.output, self.rate, self.channels = settings, 'CABLE Output', 'Speakers', 48000, 2
+            self.chunks, self.using_default = _q.Queue(), True
+            self.states = [{'name': 'USB Headset', 'state': 'missing', 'detail': 'Not connected or switched off'}]
+
+        open = lambda self: None
+        close = lambda self: None
+        is_active = lambda self: True
+
+    class FakeLoop(FakeCable):
+        def __init__(self):
+            self.device, self.rate, self.channels, self.chunks = 'Loop', 48000, 2, _q.Queue()
+
+    state = {'found': list(found)}
+    sess = helper.Session(lambda s: FakeCable(s), FakeLoop, st, default_id=lambda: 'id-main', endpoints=lambda: list(state['found']))
+    sess.reopen(0.0)
+    out = [m for m in sent if m.get('type') == 'outputs'][-1]
+    check('outputs: real devices only, default marked', out['devices'] == [{'name': 'Speakers (Realtek(R) Audio)', 'default': True}], out['devices'])
+    check('outputs: cable id given', out['cableId'] == 'id-cable' and out['cable'])
+    check('outputs: chosen speaker is missing', out['speakers'][0]['state'] == 'missing' and out['speakers'][0]['delayMs'] == 20)
+    check('speakers chosen: the show listens to the cable even with delay off', sess.active == 'cable')
+    count = len([m for m in sent if m.get('type') == 'outputs'])
+    sess.report()
+    check('outputs not repeated', len([m for m in sent if m.get('type') == 'outputs']) == count)
+    opened = []
+    sess.reopen = lambda now: opened.append(now)
+    sess.next_device_check = 0.0
+    sess.check_recovery(1.0)
+    check('nothing changed -> no reopen', not opened)
+    state['found'] = found + [('id-usb', 'USB Headset')]
+    sess.check_recovery(10.0)
+    check('chosen speaker plugged in -> reopen', len(opened) == 1)
+    state['found'] = found + [('id-usb', 'USB Headset'), ('id-x', 'Other thing')]
+    sess.opened_ids = sess.relevant_ids(state['found'])
+    state['found'] = found + [('id-usb', 'USB Headset')]
+    sess.check_recovery(20.0)
+    check('unrelated device coming or going -> no reopen', len(opened) == 1)
+    st.set_speakers([])
+    sess.check_recovery(30.0)
+    check('speaker choice changed -> reopen', len(opened) == 2)
+    # choosing the source
+    sess2, cable2, loop2, st2, ident2 = (None,) * 5
+
+
 
 if __name__ == '__main__':
     mode = sys.argv[1]
     extra = {}
     if mode == 'logic':
         logic()
+    elif mode == 'speakers':
+        speakers()
     elif mode == 'line':
         line()
     elif mode == 'stalls':

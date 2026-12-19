@@ -10,6 +10,7 @@ import { LiveHub, createUpgradeHandler } from './live.js';
 import { Phone } from './phone.js';
 import { SongRefiner } from './refinement.js';
 import { loadStore } from './settings.js';
+import { Speakers } from './speakers.js';
 import { settled } from './settle.js';
 import { ShowLoop } from './show-loop.js';
 import { readVersion } from './version.js';
@@ -74,6 +75,8 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, autoConfig: modules.autoConfig, FlashLimiter: modules.FlashLimiter, FLASH_LIMITS: modules.FLASH_LIMITS, genres, log,
   });
 
+  const speakers = new Speakers({ store, audio, airplay, loop, log });
+
   eventLog = new EventLog({
     file: join(dataDir, 'event-log.txt'),
     version,
@@ -120,7 +123,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     log,
   });
   const guest = guestPort === null ? null : new GuestStrip({ Simulator: modules.leds.Simulator, settings: () => loop.stripSettings, port: guestPort, log });
-  hub = new LiveHub({ loop, phone, guest, airplay, ledTypes: modules.leds.LED_TYPES, eventLog, log, version });
+  hub = new LiveHub({ loop, phone, guest, airplay, speakers, ledTypes: modules.leds.LED_TYPES, eventLog, log, version });
   const server = makeServer('loopback', loopbackHosts);
 
   async function connectDevice() {
@@ -148,6 +151,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     phone,
     guest,
     airplay,
+    speakers,
     get port() {
       return boundPort;
     },
@@ -166,6 +170,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
       loop.start();
       await guest?.start();
       connectDevice();
+      speakers.start();
       airplay?.start();
       return `http://127.0.0.1:${boundPort}`;
     },

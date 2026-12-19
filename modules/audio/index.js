@@ -25,6 +25,35 @@ export function pythonCandidates({ env = process.env, home = os.homedir(), exist
   return candidates;
 }
 
+export const MAX_SPEAKERS = 4;
+export const MAX_SPEAKER_MS = 500;
+
+/** Validates a speaker list: up to 4 unique names, delay a whole number of ms from 0 to 500. */
+export function cleanSpeakers(list) {
+  const result = [];
+  if (!Array.isArray(list)) return result;
+  for (const item of list) {
+    const name = typeof item?.name === 'string' ? item.name.trim().slice(0, 200) : '';
+    if (!name || /cable/i.test(name) || result.some((r) => r.name.toLowerCase() === name.toLowerCase())) continue;
+    const ms = Number.isFinite(item.delayMs) ? Math.round(Math.min(MAX_SPEAKER_MS, Math.max(0, item.delayMs))) : 0;
+    result.push({ name, delayMs: ms });
+    if (result.length >= MAX_SPEAKERS) break;
+  }
+  return result;
+}
+
+const str = (v) => (typeof v === 'string' ? v : '');
+function cleanOutputs(json) {
+  return {
+    devices: (Array.isArray(json.devices) ? json.devices : []).filter((d) => d && typeof d.name === 'string').map((d) => ({ name: d.name, default: d.default === true })),
+    cableId: str(json.cableId),
+    cable: json.cable === true,
+    usingDefault: json.usingDefault !== false,
+    speakers: (Array.isArray(json.speakers) ? json.speakers : []).filter((x) => x && typeof x.name === 'string')
+      .map((x) => ({ name: x.name, delayMs: Number.isFinite(x.delayMs) ? x.delayMs : 0, state: str(x.state), detail: str(x.detail) })),
+  };
+}
+
 export class AudioCapture extends EventEmitter {
   #candidates;
   #helperPath;
@@ -37,6 +66,7 @@ export class AudioCapture extends EventEmitter {
   #running = false;
   #delay = { on: false, seconds: 1, ready: false, input: '', output: '', problem: '' };
   #lastDelay = '';
+  #speakers = [];
 
   constructor({ candidates, helperPath = HELPER_PATH, env = {}, backoff = {} } = {}) {
     super();
@@ -63,6 +93,18 @@ export class AudioCapture extends EventEmitter {
     this.#delay = next;
     this.#sendDelay();
     this.#emitDelay();
+  }
+
+  /** Which speakers to play to: [{ name, delayMs }], up to 4, delay 0 to 500 ms. Empty means the Windows default. */
+  setSpeakers(list) {
+    this.#speakers = cleanSpeakers(list);
+    this.#sendSpeakers();
+  }
+
+  #sendSpeakers() {
+    const child = this.#child;
+    if (!child || child.stdin.destroyed) return;
+    child.stdin.write(`${JSON.stringify({ type: 'speakers', list: this.#speakers })}\n`);
   }
 
   #sendDelay() {
@@ -104,6 +146,7 @@ export class AudioCapture extends EventEmitter {
     });
     this.#child = child;
     this.#sendDelay();
+    this.#sendSpeakers();
     const startedAt = Date.now();
     const parser = new MessageParser();
     let received = false;
@@ -185,6 +228,7 @@ export class AudioCapture extends EventEmitter {
     else if (json.type === 'delay') {
       this.#emitDelay({ ready: json.ready === true, input: json.input ?? '', output: json.output ?? '', problem: json.problem ?? '' });
     } else if (json.type === 'status') this.emit('status', json);
+    else if (json.type === 'outputs') this.emit('outputs', cleanOutputs(json));
     else if (json.type === 'glitches') this.emit('glitches', json);
     else if (json.type === 'error') this.#report(json.message);
   }
