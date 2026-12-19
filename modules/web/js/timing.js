@@ -1,5 +1,6 @@
 import { $, setText } from './dom.js';
 import { sameValue } from './resets.js';
+import { BatchSender } from './sync.js';
 
 const RANGE = { min: -300, max: 300 };
 const LIVE_NOTE = "Live mode can't run ahead of the sound.";
@@ -63,16 +64,26 @@ export function createTiming({ send, resets, isPhone = () => false }) {
     resets.refresh();
   }
 
+  // Throttled while dragging and exact on release, like the other sliders.
+  const sender = new BatchSender((patch) => {
+    for (const [m, ms] of Object.entries(patch)) send({ type: 'timing', mode: m, ms });
+  });
+
   function set(ms) {
     value[mode] = clamp(ms);
     editedAt = performance.now();
     paint();
-    send({ type: 'timing', mode, ms: value[mode] });
+    sender.push({ [mode]: value[mode] });
   }
 
   input.addEventListener('input', () => set(Number(input.value)));
-  $('timing-minus').addEventListener('click', () => set(value[mode] - 10));
-  $('timing-plus').addEventListener('click', () => set(value[mode] + 10));
+  input.addEventListener('change', () => sender.flush());
+  for (const [id, step] of [['timing-minus', -10], ['timing-plus', 10]]) {
+    $(id).addEventListener('click', () => {
+      set(value[mode] + step);
+      sender.flush();
+    });
+  }
 
   function ping() {
     send({ type: 'ping', t: Date.now() });
@@ -115,10 +126,9 @@ export function createTiming({ send, resets, isPhone = () => false }) {
     host: $('rh-timing'),
     differs: () => !sameValue(value.live, defaults.live) || !sameValue(value.delayed, defaults.delayed),
     reset: () => {
-      for (const m of ['live', 'delayed']) {
-        value[m] = defaults[m];
-        send({ type: 'timing', mode: m, ms: defaults[m] });
-      }
+      for (const m of ['live', 'delayed']) value[m] = defaults[m];
+      sender.push({ ...defaults });
+      sender.flush();
       editedAt = performance.now();
       paint();
     },

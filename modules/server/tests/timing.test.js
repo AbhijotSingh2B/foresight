@@ -152,3 +152,19 @@ test('sync check: the timing offset moves the flashes; song start and the button
   assert.equal(ctx.loop.sync.on, false);
   ctx.loop.stop();
 });
+
+test('a dragged timing slider logs one line, with its final value', async () => {
+  const { settled } = await import('../settle.js');
+  const timers = new Map();
+  let id = 0;
+  const lines = [];
+  const log = settled((line) => lines.push(line), {
+    setTimer: (fn) => (timers.set(++id, fn), id),
+    clearTimer: (t) => timers.delete(t),
+  });
+  for (let ms = 1; ms <= 300; ms++) log('live', `live ${ms}`);
+  log('delayed', 'delayed -40');
+  assert.equal(timers.size, 2);
+  for (const fn of [...timers.values()]) fn();
+  assert.deepEqual(lines, ['live 300', 'delayed -40']);
+});
