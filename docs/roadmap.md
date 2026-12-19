@@ -66,3 +66,10 @@ The page already controls the PC's player (Windows media session) from the PC or
 - Spotify Connect through the Spotify Web API: control playback on any device, and read exact position and track tempo for preparing lights ahead. Needs a one-time Spotify sign-in and a developer app key.
 - Chromecast / YouTube casting over the home network: needs a Cast library (new dependency).
 - Apple Music on the iPhone itself can't be controlled from a web page; it needs a native app.
+
+## Idea: a small always-on box, no PC (owner, 2026-12-19)
+Run the whole app on a Raspberry Pi: the phone sends music by AirPlay 2 (shairport-sync) or Spotify Connect (raspotify/librespot), the Pi plays it to speakers, runs the lights and serves the page.
+- Board: Pi Zero 2 W (~$15, 4 cores, 512 MB, Wi-Fi) plus a USB audio dongle or I2S DAC board (no audio jack). Pi 4/5 for headroom. Milk-V (RISC-V) not recommended: Node support experimental, weak Duo models.
+- Needs Linux versions of the Windows-only parts: sound capture (PipeWire/PulseAudio monitor), now playing and controls (MPRIS), Delayed mode (PipeWire routing, no VB-CABLE). Move them behind a small platform interface first.
+- Check CPU on the Zero 2 W: analyser at 93.75 frames/s plus the 40 fps loop.
+- Cheaper remote-only option: an ESP32 (or WLED itself, if it still serves custom files) hosting the page and relaying websocket to DDP. Mic listening there needs https, which is awkward on an ESP.
