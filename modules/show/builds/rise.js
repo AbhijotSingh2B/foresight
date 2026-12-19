@@ -8,7 +8,7 @@ export default {
   render(out, c) {
     const kick = Math.pow(1 - c.beatPhase, 3);
     const edge = c.p * 1.06 + 0.025 * kick * c.p;
-    const col = colourAt(c, 0.15 + 0.6 * c.p, 0.3 * c.p * c.p);
+    const col = colourAt(c, 0.15 * c.p);
     const rim = colourAt(c, 1, 0.4);
     const lit = 0.36 + 0.4 * c.p + (0.04 + 0.2 * c.p) * kick;
     for (let i = 0; i < c.n; i++) {

@@ -13,7 +13,7 @@ export default {
       s.lap = 4 / 2 ** Math.floor(c.p * 3.99);
     }
     s.phase = (s.phase + c.dBeat / s.lap) % 1;
-    const col = colourAt(c, 0.2 + 0.6 * c.p, 0.25 * c.p * c.p);
+    const col = colourAt(c, 0.15 * c.p);
     const floor = 0.12 + 0.2 * c.p;
     const peak = 0.5 + 0.45 * c.p;
     const width = 0.07 + 0.03 * (1 - c.p);

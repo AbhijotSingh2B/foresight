@@ -11,7 +11,7 @@ export default {
       s.bar = c.bar;
       s.lit = Math.max(s.lit ?? 1, Math.min(BLOCKS, Math.ceil(c.p * BLOCKS + 0.2)));
     }
-    const col = colourAt(c, 0.15 + 0.7 * c.p, 0.25 * c.p * c.p);
+    const col = colourAt(c, 0.15 * c.p);
     const kick = Math.pow(1 - c.beatPhase, 2.5);
     const lit = 0.34 + 0.34 * c.p;
     for (let i = 0; i < c.n; i++) {

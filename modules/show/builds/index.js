@@ -1,4 +1,5 @@
 import chase from './chase.js';
+import classic from './classic.js';
 import converge from './converge.js';
 import heat from './heat.js';
 import pulse from './pulse.js';
@@ -10,7 +11,7 @@ import { clamp, clamp01, finiteOr } from '../util.js';
 // for one frame of a build. `c.p` (0..1) is how far into the build we are and only ever grows; `c.bar` counts
 // bars, `c.beatPhase` and `c.dBeat` follow the beat. Motion advances by beats, never by seconds.
 // Add a look by adding a file and listing it here.
-export const BUILD_LOOKS = [rise, chase, pulse, heat, converge, stack];
+export const BUILD_LOOKS = [classic, rise, chase, pulse, heat, converge, stack];
 
 const BAR_BEATS = 4;
 const BAR_TIME = 10; // bars for the elapsed-time estimate to reach 63%

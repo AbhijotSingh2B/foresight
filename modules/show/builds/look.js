@@ -1,7 +1,8 @@
 import { clamp01, lerp, toLinear } from '../util.js';
 
 // Shared by the build looks. Levels are perceived brightness 0..1; colours come from the part's main colour
-// and its accent, mixed by `m` (0 main, 1 accent), then `white` (0..0.5) toward a warm white.
+// and its accent, mixed by `m` (0 main, 1 accent), then `white` toward white. Bodies stay in the theme's
+// saturated colours (no white); white is only for small accents such as leading edges.
 export function colourAt(c, m, white = 0) {
   const { main, accent } = c;
   const k = clamp01(m);

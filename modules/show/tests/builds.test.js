@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BUILD_LOOKS, BuildRun, ConcertShow, pickBuildLook } from '../index.js';
+import { BUILD_LOOKS, BuildRun, ConcertShow, THEMES, pickBuildLook } from '../index.js';
 import { FPS, fakeMusic, flashTimes, quarterMean, rgbMean, worstWindow } from './helpers.js';
 
 const BPM = 128;
@@ -149,6 +149,50 @@ for (const [index, look] of BUILD_LOOKS.entries()) {
         const limit = limits[strobeMode];
         assert.ok(worstWindow(flashTimes(times, means), () => limit) <= 0, `${look.id} ${strobeMode} ${count} whole strip`);
         for (let z = 0; z < 4; z++) assert.ok(worstWindow(flashTimes(times, quarters[z]), () => limit) <= 0, `${look.id} ${strobeMode} ${count} quarter ${z}`);
+      }
+    }
+  });
+}
+
+// The body of a build stays in the theme's saturated colours; white is for small accents only.
+const linear = (hex) => [1, 3, 5].map((k) => Math.pow(parseInt(hex.slice(k, k + 2), 16) / 255, 2.2));
+const FLAME = linear('#ff5a00');
+for (const theme of THEMES.filter((t) => !['ice', 'mono', 'auto'].includes(t.id))) {
+  test(`${theme.id}: the body of every build look stays saturated until the last bar`, () => {
+    const raw = linear(theme.colors[0]);
+    const peak = Math.max(...raw);
+    const main = raw.map((v) => v / peak);
+    for (const [index, look] of BUILD_LOOKS.entries()) {
+      for (const seconds of [16, 30]) {
+        const run = new BuildRun();
+        run.force = index;
+        run.start(0, 'song');
+        const { pos, dist } = strip(60);
+        const out = new Float32Array(180);
+        let worst = 1;
+        let whitest = 0;
+        for (let f = 0; f < seconds * FPS; f++) {
+          const t = f / FPS;
+          run.render(out, { t, dt: 1 / FPS, n: 60, pos, dist, beat: t / PERIOD, beatPhase: (t / PERIOD) % 1, build: t / seconds }, { left: seconds - t, main, accent: FLAME });
+          if (t > seconds - BAR) break;
+          let sat = 0;
+          let lit = 0;
+          let white = 0;
+          for (let i = 0; i < 60; i++) {
+            const r = out[i * 3];
+            const g = out[i * 3 + 1];
+            const b = out[i * 3 + 2];
+            const top = Math.max(r, g, b);
+            if (top < 0.005) continue;
+            lit++;
+            sat += (top - Math.min(r, g, b)) / top;
+            if ((top - Math.min(r, g, b)) / top < 0.5) white++;
+          }
+          if (lit) worst = Math.min(worst, sat / lit);
+          whitest = Math.max(whitest, white / 60);
+        }
+        assert.ok(worst >= 0.75, `${theme.id} ${look.id} ${seconds} s: mean saturation ${worst.toFixed(2)}`);
+        assert.ok(whitest <= 0.15, `${theme.id} ${look.id} ${seconds} s: ${(whitest * 100).toFixed(0)}% of the strip pale`);
       }
     }
   });

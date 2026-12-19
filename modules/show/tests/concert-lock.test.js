@@ -112,7 +112,7 @@ function playConcert(sliders) {
 const CLASSIC_FINGERPRINT = '5907a32e43c15ed7bcfc499f6b190bf4b4fe2d618a9339940a00a5c4e6af6875';
 // Changed on 19 December 2026 on purpose: build-up frames now use the build looks (modules/show/builds). The
 // only difference is in build frames: with the slider "buildVariety" at 0 the hash above still matches.
-const CONCERT_FINGERPRINT = 'c5b3a3a2d5c97c7f951407a9702eeb0dd018505aa71953181fa3f4c5af907936';
+const CONCERT_FINGERPRINT = 'b641911e123c8d40c5f809f2790c267523816286e8b7122a1677fb202b7dd733';
 
 // The long run is made once and shared; the determinism test makes one more to compare against it.
 let firstRun;

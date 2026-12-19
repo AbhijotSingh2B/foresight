@@ -1,7 +1,7 @@
 import { colourAt, put } from './look.js';
 
 // Colour sweep that heats up: a colour wave rolls along the strip, quicker and tighter with progress, and the
-// colour climbs from the main colour through the accent toward a warm white.
+// colour climbs from the main colour toward the accent, never toward white.
 export default {
   id: 'heat',
   name: 'Heating sweep',
@@ -14,7 +14,7 @@ export default {
     for (let i = 0; i < c.n; i++) {
       const w = 0.5 + 0.5 * Math.sin(2 * Math.PI * (c.pos[i] * waves - s.phase));
       const heat = Math.min(1, c.p * (0.75 + 0.5 * w));
-      const col = colourAt(c, Math.min(1, heat * 1.6), Math.max(0, heat - 0.55) * 1.1);
+      const col = colourAt(c, 0.2 * heat);
       put(out, i, base + depth * (w - 0.5) * 2 + 0.1 * c.p * Math.pow(1 - c.beatPhase, 3), col);
     }
   },
