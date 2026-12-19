@@ -78,10 +78,10 @@ function savedLook() {
   }
 }
 const lookOptions = [{ value: 'diffused', label: 'Diffused' }, { value: 'simple', label: 'Simple' }, { value: 'realistic', label: 'Realistic' }, { value: 'compare', label: 'Compare' }];
-// Two copies of the same switch (under the preview and in Setup); choosing in one moves the other.
+// The look switch sits under the preview; `lookSwitch.set` keeps every copy in step.
 const lookSwitches = [];
 const lookSwitch = { set: (value) => lookSwitches.forEach((sw) => sw.set(value)) };
-for (const [id, name] of [['look-switch-use', 'previewLookUse'], ['look-switch', 'previewLook']]) {
+for (const [id, name] of [['look-switch-use', 'previewLookUse']]) {
   lookSwitches.push(segmented($(id), {
     name,
     label: 'Preview look',
