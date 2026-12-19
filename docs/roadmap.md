@@ -60,3 +60,9 @@ Save each song's analyser measurements so tuning can replay real songs without a
 - All frames are needed: onset peaks are picked over 3 frames of 10.7 ms, so decimating to 25 a second changes the events. Expect about 56 000 frames and roughly 300 to 450 KB gzipped for 10 minutes.
 - Setting `saveTraces` (default on) in `store.data`, and a line in `docs/modules.md`.
 - `node modules/listen/tools/replay.js <trace>`: decode, make `new Analyser(rate)`, call `feedFrame(loud * Math.SQRT2, [bass, low, mid, high, air].map((v) => v * Math.SQRT2))` for every frame, and print events, mood changes and tempo changes. `feedFrame` already exists and reproduces the decisions (hits, drops, sections, moods, tempo) from those values.
+
+## Remote control of other devices (owner, 2026-12-19)
+The page already controls the PC's player (Windows media session) from the PC or the paired phone. Later, with the owner's OK:
+- Spotify Connect through the Spotify Web API: control playback on any device, and read exact position and track tempo for preparing lights ahead. Needs a one-time Spotify sign-in and a developer app key.
+- Chromecast / YouTube casting over the home network: needs a Cast library (new dependency).
+- Apple Music on the iPhone itself can't be controlled from a web page; it needs a native app.
