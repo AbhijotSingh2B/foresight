@@ -144,11 +144,12 @@ test('a mood holds for 2 bars before it changes, except silence and drops', () =
   assert.equal(tracker.moment, 'silence', 'silence is never held back');
 });
 
-slow('a cut to silence and straight back in is a drop, in a song with no EDM drop', () => {
-  const track = makeTrack({ bpm: 128, rate: RATE, sections: [['groove', 8], ['silence', 0.5], ['groove', 4]] });
-  const { events } = analyse(track.samples);
-  const drops = of(events, 'drop');
+slow('a cut to silence and back in is a small drop, in a song with no EDM drop', () => {
+  const steady = makeTrack({ bpm: 128, rate: RATE, sections: [['groove', 8], ['silence', 0.5], ['groove', 4]] });
+  const found = of(analyse(steady.samples).events, 'drop');
   const back = 8 * 1.875 + 0.9375;
-  assert.equal(drops.length, 1);
-  assert.ok(Math.abs(drops[0].time - back) <= 0.3, `${drops[0].time} vs ${back}`);
+  assert.equal(found.length, 1);
+  assert.ok(Math.abs(found[0].time - back) <= 0.3, `${found[0].time} vs ${back}`);
+  assert.equal(found[0].size, 'small', 'a cut in a steady groove is a small drop');
+  assert.ok(found[0].strength <= 0.6);
 });

@@ -7,9 +7,18 @@ const GAP_COST = 2;
 const BASS_PRESENT = 0.2;
 const BASS_HOLD_SECONDS = 0.5;
 const ARM_WINDOW = 0.25;
-// One drop per 16 s, unless song memory says another is due now.
-const MIN_DROP_GAP = 16;
+// Small drops (a cut, an 808, a switch) may be 4 s apart; big ones 8 bars apart, or sooner after a build of their own that is at least as strong.
+const SMALL_SPACING = 4;
+const SMALL_STRENGTH = 0.6;
+const BIG_BARS = 8;
+const BIG_MIN_SECONDS = 8;
 const MIN_DROP_GAP_KNOWN = 6;
+const LATER_STRONGER = 0.9;
+// Nothing but a gap in the bass is a drop in the first 10 s of a song unless a build led up to it.
+const FIRST_DROP_SECONDS = 10;
+const LEAD_IN_BARS = 4;
+const LEAD_IN_AGE = 8;
+const FULLER = 1.1;
 // A drop needs real contrast with the last 8 s: a build, a bass gap clearly longer than the usual ones, or much more energy.
 const CONTRAST_SECONDS = 8;
 const CONTRAST_LOUDER = 1.5;
@@ -28,7 +37,7 @@ const CUT_MIN = 0.3;
 const CUT_MAX = 2.4;
 const CUT_RUN = 6;
 const CUT_WINDOW = 0.6;
-const QUIET_PART = 4;
+const QUIET_PART = 8;
 const BIG_BASS = 0.5;
 const BIG_LOUDER = 1.8;
 const BIG_CONFIRM = 0.15;
@@ -43,6 +52,20 @@ const SWITCH_STEADY = 0.5;
 const SLOW_TICKS = 40;
 const SLOW_NO_BASS_GAP = 0.55;
 const BUILD_FALL = 0.6;
+const RISE_WINDOW = 30;
+const RISE_STEP = 1.08;
+const RISE_BRIGHT = 0.05;
+const RISE_DENSITY = 0.12;
+const RISER_CUT = 0.1;
+const RISER_CONFIRM = 0.3;
+const RISER_KEEPS = 0.85;
+const BUILD_MAX_BARS = 16;
+const BUILD_MAX_SECONDS = 30;
+const STALL_BARS = 2;
+const DEFAULT_BAR_SECONDS = 2;
+// After a long build the drop is only a little above the build's own level.
+const HELD_SURGE = 0.55;
+const HELD_LOUDER = 1.1;
 const FALL_WINDOW = 10;
 const DEFAULT_BAR_TICKS = 40;
 // While a pattern keeps repeating accents, a build must also be clearly above the bars before it.
@@ -132,6 +155,18 @@ export class MomentTracker {
     this.bigTimes = [];
     this.switched = null;
     this.buildHeld = false;
+    this.soundTotal = 0;
+    this.cutFuller = false;
+    this.lastBuildEndAt = -Infinity;
+    this.lastBuildLength = 0;
+    this.lastDropStrength = 0;
+    this.lastBigDrop = -Infinity;
+    this.needReset = false;
+    this.buildStartedAt = 0;
+    this.riseAt = 0;
+    this.peakBright = 0;
+    this.peakDensity = 0;
+    this.riserCut = null;
     this.buildPeakLoud = 0;
     this.fallTicks = 0;
     this.risingTicks = 0;
@@ -149,6 +184,7 @@ export class MomentTracker {
     let strongBass = 0.5 * (1 + 0.4 * bias);
     let surgeRatio = 2.2 * (1 + 0.5 * bias);
     let soundNeeded = 3;
+    if (this.buildHeld) surgeRatio *= HELD_SURGE;
     if (expectDrop) {
       absentNeeded *= 0.5;
       strongBass *= 0.8;
@@ -157,15 +193,18 @@ export class MomentTracker {
     }
 
     if (f.sound) {
-      if (this.silentTime >= CUT_MIN && this.silentTime <= CUT_MAX && this.runSeconds >= CUT_RUN) {
+      if (this.silentTime >= Math.max(CUT_MIN, f.beatSeconds) && this.silentTime <= CUT_MAX && this.runSeconds >= CUT_RUN) {
         this.cutUntil = f.time + CUT_WINDOW;
         this.runSeconds = 0;
       } else if (this.silentTime > CUT_MAX) this.runSeconds = 0;
       this.runSeconds += this.dt;
+      this.soundTotal += this.dt;
       this.silentTime = 0;
       this.soundSeconds = Math.min(SOUND_CAP, this.soundSeconds + this.dt);
     } else {
+      if (this.silentTime === 0) this.markCutStart();
       this.silentTime += this.dt;
+      if (this.silentTime >= GAP_FORGIVEN) this.soundTotal = 0;
       this.soundSeconds =
         this.silentTime >= GAP_FORGIVEN ? 0 : Math.max(0, this.soundSeconds - GAP_COST * this.dt);
     }
@@ -181,16 +220,16 @@ export class MomentTracker {
     this.quietNow = quietNow;
 
     let drop = null;
-    // A second drop inside 16 s needs a build of its own in between.
-    const spaced = f.time - this.lastDrop >= MIN_DROP_GAP || (f.time - this.lastDrop >= MIN_DROP_GAP_KNOWN && (expectDrop || this.lastBuildAt > this.lastDrop));
+    // Any drop event needs 4 s since the last one (and a big drop's 8 s hold to be over); whether it is big or small is decided below.
+    const spaced = (f.time - this.lastDrop >= SMALL_SPACING && f.time >= this.dropUntil) || (expectDrop && f.time - this.lastDrop >= MIN_DROP_GAP_KNOWN);
     const ready = spaced && this.soundSeconds >= soundNeeded;
-    const readyKnown = f.time - this.lastDrop >= MIN_DROP_GAP_KNOWN && this.soundSeconds >= soundNeeded;
+    const readyKnown = f.time - this.lastDrop >= SMALL_SPACING && this.soundSeconds >= soundNeeded;
     const history = this.loudTicks.length >= MIN_HISTORY_TICKS;
     // A louder part with no gap before it is only trusted once the song has played long enough to have a pattern to break.
     const settled = this.loudTicks.length >= SETTLED_TICKS;
     // A loud accent that keeps coming back at the same level is never a drop.
     const near = (t) => t - f.repeatAt >= -REPEAT_BEFORE && t - f.repeatAt <= REPEAT_AFTER;
-    const louder = this.priorMean > 0 && this.fastLoud >= CONTRAST_LOUDER * this.priorMean;
+    const louder = this.priorMean > 0 && this.fastLoud >= (this.buildHeld ? HELD_LOUDER : CONTRAST_LOUDER) * this.priorMean;
     const inTail = f.time < this.tailUntil;
     if (f.bass >= BASS_PRESENT) {
       if (this.bassAbsent >= absentNeeded && !this.pending && (!inTail || f.kickStrength > 0)) {
@@ -234,18 +273,24 @@ export class MomentTracker {
     const before = drop;
     if (!drop) drop = this.otherBigMoments(f, readyKnown, ready, history, near);
     if (drop) {
+      const big = this.isBig(f, drop, expectDrop);
+      drop = { ...drop, size: big ? 'big' : 'small', strength: big ? drop.strength : Math.min(drop.strength, SMALL_STRENGTH) };
       this.lastDrop = f.time;
       this.bigPending = null;
       this.cutUntil = -Infinity;
-      this.dropUntil = f.time + DROP_HOLD;
       this.armedUntil = -Infinity;
       this.pending = null;
       this.stepSince = null;
       this.stepStart = null;
       this.stepBody = 0;
-      this.build = 0;
-      this.buildTarget = 0;
-      this.buildHeld = false;
+      if (big) {
+        this.lastBigDrop = f.time;
+        this.lastDropStrength = drop.strength;
+        this.dropUntil = f.time + DROP_HOLD;
+        this.build = 0;
+        this.buildTarget = 0;
+        this.endBuild(f.time);
+      }
     }
 
     const smoothing = this.buildTarget > this.build ? this.attack : this.release;
@@ -257,7 +302,7 @@ export class MomentTracker {
       target = 'silence';
       this.build = 0;
       this.buildTarget = 0;
-      this.buildHeld = false;
+      this.endBuild(f.time);
     } else if (f.time < this.dropUntil) {
       target = 'drop';
     } else if (this.build >= (this.moment === 'build' ? BUILD_LEAVE : BUILD_ENTER)) {
@@ -278,6 +323,39 @@ export class MomentTracker {
     return drop;
   }
 
+  // A big drop follows a real build or a full-section change, is clearly louder or fuller, comes 8 bars after the last big one
+  // (or sooner after a build of its own, at least as strong) and not in the first 10 s without a build. Anything else is small:
+  // a beat cut and return, an 808 or low-bass moment, a beat switch without a big lift, a repeat of a big one.
+  isBig(f, drop, expectDrop) {
+    const bar = f.barSeconds > 0 ? f.barSeconds : DEFAULT_BAR_SECONDS;
+    const lead = this.leadIn(f);
+    const bigKind = ['pending-gap', 'pending-sustained', 'step', 'surge', 'riser'].includes(this.path) || lead || (this.path === 'cut' && this.cutFuller);
+    const early = this.soundTotal < FIRST_DROP_SECONDS && this.path !== 'pending-gap' && !lead;
+    const sinceBig = f.time - this.lastBigDrop;
+    const spaced = expectDrop || sinceBig >= Math.max(BIG_MIN_SECONDS, BIG_BARS * bar) || (sinceBig >= MIN_DROP_GAP_KNOWN && this.lastBuildAt > this.lastBigDrop && drop.strength >= LATER_STRONGER * this.lastDropStrength);
+    return bigKind && !early && spaced;
+  }
+
+  endBuild(time) {
+    if (!this.buildHeld) return;
+    this.lastBuildLength = time - this.buildStartedAt;
+    this.lastBuildEndAt = time;
+    this.buildHeld = false;
+  }
+
+  // Was there a build of at least 4 bars just before now (or is one running)?
+  leadIn(f) {
+    const need = LEAD_IN_BARS * (f.barSeconds > 0 ? f.barSeconds : DEFAULT_BAR_SECONDS);
+    if (this.buildHeld && f.time - this.buildStartedAt >= need) return true;
+    return f.time - this.lastBuildEndAt <= LEAD_IN_AGE && this.lastBuildLength >= need;
+  }
+
+  // When the sound stops: was the part before fuller (louder) than the stretch before that?
+  markCutStart() {
+    const n = this.loudTicks.length;
+    this.cutFuller = n >= 120 && mean(this.loudTicks, n - 40, n) >= FULLER * mean(this.loudTicks, n - 120, n - 40);
+  }
+
   noteGap(time, length) {
     this.gaps.push({ t: time, len: length });
     while (this.gaps.length && time - this.gaps[0].t > GAPS_KEEP_SECONDS) this.gaps.shift();
@@ -296,14 +374,28 @@ export class MomentTracker {
 
   // Big moments in songs without EDM drops.
   otherBigMoments(f, readyKnown, ready, history, near) {
+    // The riser stopped: it is the drop only if the kick carries on at the same level for half a second (a lone deep hit does not).
+    const cut = this.riserCut;
+    if (cut) {
+      if (f.kickStrength > 0 && f.time - cut.started > 0.05) cut.kicks++;
+      if (f.time - cut.started >= RISER_CONFIRM) {
+        this.riserCut = null;
+        const level = mean(this.loudTicks, this.loudTicks.length - 3, this.loudTicks.length);
+        if (ready && cut.kicks >= 1 && this.bassHold >= 0.4 && level >= RISER_KEEPS * this.buildPeakLoud) {
+          this.path = 'riser';
+          return { time: cut.time, strength: cut.strength };
+        }
+      }
+    }
     // A cut to silence and straight back in.
     if (f.time < this.cutUntil && readyKnown && f.bass >= BIG_BASS && f.kickStrength > 0) {
+      this.path = 'cut';
       return { time: f.onsetTime, strength: 0.85 };
     }
     // The first big bass note after a quiet part (not part of a pattern that keeps repeating, not the hit before a build's drop).
     const quietNow = this.quietNow;
     const wasQuiet = this.quietWas;
-    if (!quietNow && wasQuiet >= QUIET_PART && ready && f.bass >= BIG_BASS && f.kickStrength > 0 && this.build < 0.15 && this.buildTarget < 0.15 && !this.pending && f.time - this.lastBuildAt > 12 && !near(f.onsetTime)) {
+    if (!quietNow && wasQuiet >= Math.max(QUIET_PART, 4 * f.barSeconds) && ready && f.bass >= BIG_BASS && f.kickStrength > 0 && this.build < 0.15 && this.buildTarget < 0.15 && !this.pending && f.time - this.lastBuildAt > 12 && !near(f.onsetTime)) {
       this.bigPending = { time: f.onsetTime, started: f.time, base: Math.max(this.quietBase, 1e-6) };
     }
     const p = this.bigPending;
@@ -313,6 +405,7 @@ export class MomentTracker {
         this.bigPending = null;
         if (repeatRun(this.bigTimes, f.time, ratio, 3, f.barSeconds) < 2) {
           this.bigTimes.push({ t: f.time, size: ratio });
+          this.path = 'bass';
           return { time: p.time, strength: clamp01(0.5 + 0.2 * Math.log2(ratio / BIG_LOUDER + 1)) };
         }
         this.bigTimes.push({ t: f.time, size: ratio });
@@ -322,6 +415,7 @@ export class MomentTracker {
     if (ready && history && this.switched) {
       const found = this.switched;
       this.switched = null;
+      this.path = 'switch';
       return found;
     }
     return null;
@@ -407,17 +501,48 @@ export class MomentTracker {
     if (this.risingTicks < RISING_TICKS && this.build < BUILD_ENTER) target = 0;
     // Once a build is sensed it is held, and only ever rises, until the drop (or a cut) or until the energy has stayed clearly
     // below the build's peak for a whole bar. A dip such as a snare-roll gap or a filter sweep does not end it.
-    if (!this.buildHeld && target >= BUILD_ENTER && f.time >= this.dropUntil && this.silentTime < SILENCE_AFTER) {
+    if (target < BUILD_LEAVE) this.needReset = false;
+    // A song's first 10 s are an intro coming in, not a build.
+    const introOver = this.soundSeconds >= SOUND_CAP;
+    if (!introOver) target = 0;
+    if (!this.buildHeld && !this.needReset && introOver && target >= BUILD_ENTER && f.time >= this.dropUntil && this.silentTime < SILENCE_AFTER) {
       this.buildHeld = true;
       this.buildPeakLoud = 0;
       this.fallTicks = 0;
+      this.buildStartedAt = f.time;
+      this.riseAt = f.time;
+      this.peakBright = 0;
+      this.peakDensity = 0;
     }
     if (this.buildHeld) {
-      this.buildPeakLoud = Math.max(this.buildPeakLoud, mean(this.loudTicks, n - FALL_WINDOW, n));
-      this.fallTicks = mean(this.loudTicks, n - FALL_WINDOW, n) < BUILD_FALL * this.buildPeakLoud ? this.fallTicks + 1 : 0;
-      const barTicks = f.barSeconds > 0 ? Math.round(f.barSeconds / TICK_SECONDS) : DEFAULT_BAR_TICKS;
-      if (this.fallTicks >= barTicks) {
-        this.buildHeld = false;
+      const loudNow = mean(this.loudTicks, n - FALL_WINDOW, n);
+      const brightNow = mean(this.brightTicks, n - FALL_WINDOW, n);
+      const densityNow = mean(this.onsetTicks, n - FALL_WINDOW, n);
+      // Still rising: the last 2 s are above the 2 s that ended 2 s ago, in level, brightness or busyness.
+      const back = n - 2 * RISE_WINDOW;
+      if (back >= 0) {
+        const l = mean(this.loudTicks, n - RISE_WINDOW, n) > RISE_STEP * mean(this.loudTicks, back, back + RISE_WINDOW);
+        const b = mean(this.brightTicks, n - RISE_WINDOW, n) > RISE_BRIGHT + mean(this.brightTicks, back, back + RISE_WINDOW);
+        const d = mean(this.onsetTicks, n - RISE_WINDOW, n) > RISE_DENSITY + mean(this.onsetTicks, back, back + RISE_WINDOW);
+        if (l || b || d) this.riseAt = f.time;
+      }
+      this.buildPeakLoud = Math.max(this.buildPeakLoud, loudNow);
+      this.peakBright = Math.max(this.peakBright, brightNow);
+      this.peakDensity = Math.max(this.peakDensity, densityNow);
+      this.fallTicks = loudNow < BUILD_FALL * this.buildPeakLoud ? this.fallTicks + 1 : 0;
+      const bar = f.barSeconds > 0 ? f.barSeconds : DEFAULT_BAR_SECONDS;
+      const barTicks = Math.round(bar / TICK_SECONDS);
+      // A riser that stops while the groove carries on at its level is the drop arriving (the brightness falls away).
+      const cut = mean(this.brightTicks, n - 13, n - 3) - mean(this.brightTicks, n - 3, n);
+      if (cut >= RISER_CUT && mean(this.loudTicks, n - 3, n) >= RISER_KEEPS * this.buildPeakLoud) {
+        this.riserCut ??= { time: f.time - 0.15, started: f.time, kicks: 0, strength: 0.75 };
+      }
+      const tooLong = f.time - this.buildStartedAt > Math.min(BUILD_MAX_BARS * bar, BUILD_MAX_SECONDS);
+      const stalled = f.time - this.riseAt >= STALL_BARS * bar;
+      if (this.fallTicks >= barTicks || tooLong || stalled) {
+        // The build ended without a drop: back to the groove, and no new build until the rise has gone away.
+        this.endBuild(f.time);
+        this.needReset = true;
         target = 0;
       } else target = Math.max(target, this.buildTarget);
     }
@@ -459,8 +584,11 @@ export class MomentTracker {
     // Abrupt: the 1 s just before the new part still looked like the old one, and nothing was building.
     const lead = mean(this.brightTicks, from - 10, from) - mean(this.brightTicks, before, from - 10);
     if (Math.abs(lead) >= 0.5 * SWITCH_BRIGHT || this.trendSeen > 0.1 || this.build > 0.1 || f.time - this.lastBuildAt < CONTRAST_SECONDS) return;
+    // A new part holds its texture; something still sweeping (a riser coming in) is the start of a build.
+    const half = from + SWITCH_RECENT / 2;
+    if (Math.abs(mean(this.brightTicks, half, n) - mean(this.brightTicks, from, half)) > SWITCH_BRIGHT / 3) return;
     const steady = Math.abs(bright) >= SWITCH_BRIGHT && Math.abs(density) >= SWITCH_DENSITY && loud >= SWITCH_LOUD;
-    if (!steady || f.repeating || f.time - this.lastDrop < MIN_DROP_GAP) return;
+    if (!steady || f.repeating || f.time - this.lastDrop < BIG_MIN_SECONDS) return;
     this.switched = { time: f.time - SWITCH_RECENT * TICK_SECONDS, strength: clamp01(0.55 + 0.15 * Math.min(2, Math.abs(bright) / SWITCH_BRIGHT) + 0.1 * Math.min(2, loud - 1)) };
   }
 

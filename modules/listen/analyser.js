@@ -234,7 +234,7 @@ export class Analyser {
       this.expectDrop,
     );
     if (drop) {
-      events.push({ type: 'drop', time: drop.time, strength: drop.strength });
+      events.push({ type: 'drop', time: drop.time, strength: drop.strength, size: drop.size });
       this.tempo.alignBar(drop.time);
     }
     const part = this.sectionTracker.update(end, sound, this.amplitude);
