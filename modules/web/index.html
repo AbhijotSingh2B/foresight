@@ -27,7 +27,10 @@
       <button type="button" class="tab" role="tab" id="tab-use" aria-controls="panel-use" aria-selected="true">Use</button>
       <button type="button" class="tab" role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false" tabindex="-1">Setup</button>
     </nav>
-    <p class="conn"><span class="dot" id="conn-dot" data-level="info" aria-hidden="true"></span><span id="conn-text">Connecting</span></p>
+    <div class="top-end">
+      <p class="delay-ind" id="delay-ind" role="status" hidden><span class="dot" id="delay-dot" aria-hidden="true"></span><span id="delay-ind-text"></span></p>
+      <p class="conn"><span class="dot" id="conn-dot" data-level="info" aria-hidden="true"></span><span id="conn-text">Connecting</span></p>
+    </div>
   </header>
 
   <div class="banner" id="banner" role="status" aria-live="polite"></div>
@@ -69,6 +72,7 @@
     </div>
     <div class="toolbar">
       <div class="seg-group pill look-quick" data-n="4" id="look-switch-use"></div>
+      <div class="seg-group pill delay-quick" data-n="2" id="delay-pill" hidden></div>
       <p class="pline">
         <span id="preview-source">Preview: On the strip.</span>
         <span class="ovr" id="override" hidden></span>

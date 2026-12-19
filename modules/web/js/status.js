@@ -102,3 +102,13 @@ export function delayText(delay) {
   const route = [delay.input && `from ${delay.input}`, delay.output && `to ${delay.output}`].filter(Boolean).join(' ');
   return `Sound delayed by ${shown}${route ? `, ${route}` : ''}.`;
 }
+
+// The small top-bar indicator: null when Delayed mode is off, else { level, text, title }.
+export function delayIndicator(delay) {
+  if (!delay || typeof delay !== 'object' || !delay.on) return null;
+  if (delay.problem) return { level: 'error', text: 'Delay problem', title: String(delay.problem) };
+  const seconds = Number(delay.seconds);
+  if (!delay.ready || !(Number(delay.active) > 0)) return { level: 'warn', text: 'Filling\u2026', title: 'The delay line is filling' };
+  const shown = Number.isFinite(seconds) ? `${seconds.toFixed(1)} s` : '';
+  return { level: 'ok', text: `Delayed ${shown}`.trim(), title: delayText(delay) };
+}

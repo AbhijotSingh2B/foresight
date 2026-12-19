@@ -3,7 +3,7 @@ import { segmented } from './segmented.js';
 import { BatchSender, SettingSync } from './sync.js';
 import { isHex } from './color.js';
 import { editorHint, effectOptions, flashText, lookActive, patternSteps, powerView, systemView } from './format.js';
-import { delayText } from './status.js';
+import { delayIndicator, delayText } from './status.js';
 import { createSystemCards } from './system-cards.js';
 import { createResets, sameValue, showDefaults } from './resets.js';
 
@@ -277,10 +277,32 @@ export function createControls({ send }) {
     delayInput.style.setProperty('--fill', `${((seconds - DELAY_RANGE.min) / (DELAY_RANGE.max - DELAY_RANGE.min)) * 100}%`);
     setText($('o-delay-seconds'), `${seconds.toFixed(1)} s`);
   }
-  delaySwitch.addEventListener('change', () => {
-    delayOn = delaySwitch.checked;
+  // The Live / Delayed pill under the preview does the same as the Setup switch; each repaints the other.
+  const delayPill = segmented($('delay-pill'), {
+    name: 'delayPill',
+    label: 'Sound timing',
+    options: [{ value: 'live', label: 'Live' }, { value: 'delayed', label: 'Delayed' }],
+    onChange: (value) => setDelayOn(value === 'delayed'),
+  });
+  function setDelayOn(on) {
+    delayOn = on;
+    delaySwitch.checked = on;
+    delayPill.set(on ? 'delayed' : 'live');
     sync.edit('delayOn', delayOn);
     delaySender.push({ on: delayOn });
+  }
+  function paintDelayIndicator(delay) {
+    const view = delayIndicator(delay);
+    const ind = $('delay-ind');
+    ind.hidden = isPhone || !view;
+    if (!view) return;
+    $('delay-dot').dataset.level = view.level;
+    setText($('delay-ind-text'), view.text);
+    ind.title = view.title;
+    ind.setAttribute('aria-label', view.level === 'error' ? `${view.text}: ${view.title}` : view.text);
+  }
+  delaySwitch.addEventListener('change', () => {
+    setDelayOn(delaySwitch.checked);
   });
   delayInput.addEventListener('input', () => {
     delaySeconds = Math.round(Number(delayInput.value) * 10) / 10;
@@ -292,11 +314,14 @@ export function createControls({ send }) {
   function applyDelay(delay) {
     const box = $('delay-box');
     box.hidden = isPhone || !delay || typeof delay !== 'object';
+    $('delay-pill').hidden = box.hidden;
+    paintDelayIndicator(delay);
     if (box.hidden) return;
     const merged = sync.merge({ delayOn: Boolean(delay.on), delaySeconds: Number(delay.seconds) || DELAY_RANGE.fallback });
     if (merged.delayOn !== undefined) {
       delayOn = merged.delayOn;
       delaySwitch.checked = delayOn;
+      delayPill.set(delayOn ? 'delayed' : 'live');
     }
     if (merged.delaySeconds !== undefined) {
       delaySeconds = Math.min(DELAY_RANGE.max, Math.max(DELAY_RANGE.min, merged.delaySeconds));
@@ -375,10 +400,7 @@ export function createControls({ send }) {
     host: $('rh-delayOn'),
     differs: () => delayOn !== defaults.delayOn,
     reset: () => {
-      delayOn = defaults.delayOn;
-      delaySwitch.checked = delayOn;
-      sync.edit('delayOn', delayOn);
-      delaySender.push({ on: delayOn });
+      setDelayOn(defaults.delayOn);
     },
   });
   resets.add({
@@ -464,7 +486,11 @@ export function createControls({ send }) {
       cards.setSystems({ systems: message.systems, auto: message.auto });
       genreSwitch.disabled = isPhone;
       $('pc-only').hidden = isPhone;
-      if (isPhone) $('delay-box').hidden = true;
+      if (isPhone) {
+        $('delay-box').hidden = true;
+        $('delay-pill').hidden = true;
+        $('delay-ind').hidden = true;
+      }
       applySettings(message.settings ?? {});
       cards.setValues(message.systemSliders);
       if (typeof message.teachSongs === 'boolean') {

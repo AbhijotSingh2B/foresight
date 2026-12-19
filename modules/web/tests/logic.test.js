@@ -5,7 +5,7 @@ import { BatchSender, SettingSync } from '../js/sync.js';
 import { keyAction } from '../js/keys.js';
 import { accentFor, contrastOnDark, onAccent } from '../js/color.js';
 import { editorHint, flashText, patternSteps } from '../js/format.js';
-import { connectionText, delayText } from '../js/status.js';
+import { connectionText, delayIndicator, delayText } from '../js/status.js';
 import { beatPulse, bpmText, currentText, problems, songText } from '../js/status.js';
 import { effectOptions, lookActive, prettyName, reconnectDelay, wsUrl } from '../js/format.js';
 
@@ -247,4 +247,15 @@ test('connectionText and delayText', () => {
   assert.equal(delayText(undefined), '');
   assert.equal(delayText({ on: true, ready: true, active: true, seconds: 1.5, input: 'CABLE Output' }), 'Sound delayed by 1.5 s, from CABLE Output.');
   assert.equal(delayText({ on: true, problem: 'No cable', seconds: 1 }), '');
+});
+
+test('delayIndicator states', () => {
+  assert.equal(delayIndicator(undefined), null);
+  assert.equal(delayIndicator({ on: false, seconds: 1.5 }), null);
+  assert.deepEqual(delayIndicator({ on: true, ready: false, active: 0, seconds: 1.5 }), { level: 'warn', text: 'Filling\u2026', title: 'The delay line is filling' });
+  assert.equal(delayIndicator({ on: true, ready: true, active: 0, seconds: 1.5 }).level, 'warn');
+  const ok = delayIndicator({ on: true, ready: true, active: 1.5, seconds: 1.5 });
+  assert.equal(ok.level, 'ok');
+  assert.equal(ok.text, 'Delayed 1.5 s');
+  assert.deepEqual(delayIndicator({ on: true, problem: 'No cable', seconds: 1 }), { level: 'error', text: 'Delay problem', title: 'No cable' });
 });

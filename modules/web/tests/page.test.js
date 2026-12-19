@@ -239,6 +239,26 @@ test('page against the fake server', async (t) => {
     assert.equal(el('o-delay-seconds').textContent, '2.3 s');
   });
 
+  await t.test('delay pill and indicator stay in step with the Setup switch', async () => {
+    const radio = (id, index) => el(id).children[index].children[0];
+    assert.equal(el('delay-pill').hidden, false);
+    assert.equal(radio('delay-pill', 1).checked, true);
+    assert.equal(el('delay-ind').hidden, false);
+    assert.match(el('delay-ind-text').textContent, /^(Delayed 2\.3 s|Filling)/);
+    sent.length = 0;
+    const live = radio('delay-pill', 0);
+    live.checked = true;
+    live.dispatch('change');
+    assert.equal(el('delay-switch').checked, false);
+    await sleep(200);
+    assert.deepEqual(sent.filter((m) => m.type === 'delay').at(-1), { type: 'delay', on: false, seconds: 2.3 });
+    await sleep(300);
+    assert.equal(el('delay-ind').hidden, true);
+    el('delay-switch').checked = true;
+    el('delay-switch').dispatch('change');
+    assert.equal(radio('delay-pill', 1).checked, true);
+  });
+
   await t.test('accent is set from the picker and saved', () => {
     const radio = el('accent-picker').children[3].children[0];
     radio.checked = true;
