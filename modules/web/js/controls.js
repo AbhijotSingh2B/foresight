@@ -3,7 +3,7 @@ import { segmented } from './segmented.js';
 import { BatchSender, SettingSync } from './sync.js';
 import { isHex } from './color.js';
 import { editorHint, effectOptions, flashText, lookActive, patternSteps, powerView, systemView } from './format.js';
-import { delayIndicator, delayText } from './status.js';
+import { airplayText, delayIndicator, delayText } from './status.js';
 import { createSystemCards } from './system-cards.js';
 import { createResets, sameValue, showDefaults } from './resets.js';
 
@@ -333,6 +333,24 @@ export function createControls({ send }) {
     setText($('delay-state'), delayText(delay));
   }
 
+  // AirPlay receiver card: PC only, and only when this server has the module.
+  const airplaySwitch = $('airplay-switch');
+  airplaySwitch.addEventListener('change', () => {
+    sync.edit('airplayOn', airplaySwitch.checked);
+    send({ type: 'airplay', on: airplaySwitch.checked });
+  });
+  function applyAirplay(info) {
+    const box = $('airplay-box');
+    box.hidden = isPhone || !info || typeof info !== 'object';
+    if (box.hidden) return;
+    const { airplayOn: on } = sync.merge({ airplayOn: Boolean(info.on) });
+    if (on !== undefined) airplaySwitch.checked = on;
+    const problem = info.status === 'missing' ? '' : info.problem ? String(info.problem) : '';
+    setText($('airplay-problem'), problem);
+    $('airplay-problem').hidden = !problem;
+    setText($('airplay-state'), airplayText(info));
+  }
+
   // Reset buttons: one per setting, and a "Reset all" per section. Defaults come from hello (or a built-in copy).
   const afterReset = () => {
     paintWarning();
@@ -499,6 +517,7 @@ export function createControls({ send }) {
         resets.refresh();
       }
       applyPhone(message.phone);
+      applyAirplay(message.airplay);
     },
     applySettings,
     applySliders: (systemSliders) => cards.setValues(systemSliders),
@@ -507,6 +526,7 @@ export function createControls({ send }) {
       paintStep(state.beat);
       paintFlash();
       applyDelay(state.delay);
+      applyAirplay(state.airplay);
       if (state.wled) {
         const { output: on } = sync.merge({ output: Boolean(state.wled.output) });
         if (on !== undefined) output.checked = on;

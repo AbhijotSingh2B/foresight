@@ -5,7 +5,7 @@ import { BatchSender, SettingSync } from '../js/sync.js';
 import { keyAction } from '../js/keys.js';
 import { accentFor, contrastOnDark, onAccent } from '../js/color.js';
 import { editorHint, flashText, patternSteps } from '../js/format.js';
-import { connectionText, delayIndicator, delayText } from '../js/status.js';
+import { airplayText, connectionText, delayIndicator, delayText } from '../js/status.js';
 import { beatPulse, bpmText, currentText, problems, songText } from '../js/status.js';
 import { effectOptions, lookActive, prettyName, reconnectDelay, wsUrl } from '../js/format.js';
 
@@ -258,4 +258,14 @@ test('delayIndicator states', () => {
   assert.equal(ok.level, 'ok');
   assert.equal(ok.text, 'Delayed 1.5 s');
   assert.deepEqual(delayIndicator({ on: true, problem: 'No cable', seconds: 1 }), { level: 'error', text: 'Delay problem', title: 'No cable' });
+});
+
+test('airplayText states', () => {
+  const base = { on: true, name: 'Light show', device: '', problem: '', exe: 'C:\\x\\uxplay.exe' };
+  assert.equal(airplayText(null), '');
+  assert.equal(airplayText({ ...base, on: false, status: 'off' }), 'Off.');
+  assert.equal(airplayText({ ...base, status: 'starting' }), 'Starting.');
+  assert.match(airplayText({ ...base, status: 'ready' }), /Light show/);
+  assert.equal(airplayText({ ...base, status: 'playing', device: 'Abhi iPhone' }), 'Playing from Abhi iPhone.');
+  assert.match(airplayText({ ...base, status: 'missing' }), /Not installed.*uxplay\.exe/);
 });

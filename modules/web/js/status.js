@@ -112,3 +112,14 @@ export function delayIndicator(delay) {
   const shown = Number.isFinite(seconds) ? `${seconds.toFixed(1)} s` : '';
   return { level: 'ok', text: `Delayed ${shown}`.trim(), title: delayText(delay) };
 }
+
+// The AirPlay card's status line: off, starting, ready, playing from <device>, or what went wrong.
+export function airplayText(info) {
+  if (!info || typeof info !== 'object') return '';
+  if (info.status === 'missing') return `Not installed. Expected at ${info.exe}`;
+  if (!info.on || info.status === 'off') return 'Off.';
+  if (info.status === 'starting') return 'Starting.';
+  if (info.status === 'playing') return info.device ? `Playing from ${info.device}.` : 'Playing.';
+  if (info.status === 'error') return 'Not running.';
+  return `Ready. Look for ${info.name} in AirPlay on your iPhone.`;
+}

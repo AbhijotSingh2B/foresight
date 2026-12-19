@@ -67,6 +67,10 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
     },
     teachSongs: saved.teachSongs === true,
     systemSliders: cleanShape(saved.systemSliders),
+    airplay: {
+      on: saved.airplay?.on === true,
+      name: typeof saved.airplay?.name === 'string' && /^[\w .'-]{1,40}$/.test(saved.airplay.name) ? saved.airplay.name : 'Light show',
+    },
     powerLimit: isInt(saved.powerLimit, POWER_LIMIT_RANGE.min, POWER_LIMIT_RANGE.max) ? saved.powerLimit : 0,
   };
 

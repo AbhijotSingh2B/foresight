@@ -18,8 +18,8 @@ async function load(name) {
   }
 }
 
-const [listen, show, leds, wled, audio, songs, refine, pick, genre] = await Promise.all(
-  ['listen', 'show', 'leds', 'wled', 'audio', 'songs', 'refine', 'pick', 'genre'].map(load),
+const [listen, show, leds, wled, audio, songs, refine, pick, genre, airplay] = await Promise.all(
+  ['listen', 'show', 'leds', 'wled', 'audio', 'songs', 'refine', 'pick', 'genre', 'airplay'].map(load),
 );
 if (!listen || !show || !leds) {
   console.error('The light show cannot start without its listen, show and leds modules.');
@@ -44,6 +44,7 @@ const app = createApp({
     Picker: pick?.Picker,
     autoConfig: pick?.AUTO_CONFIG,
     GenreLookup: genre?.GenreLookup,
+    AirPlay: airplay?.AirPlay,
   },
 });
 
