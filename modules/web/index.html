@@ -215,6 +215,13 @@
           <p class="hint" id="delay-state" role="status"></p>
           <p class="hint" id="delay-hint">Send Spotify or your browser to CABLE Input in Windows sound settings.</p>
         </section>
+        <section class="rows" id="airplay-box" aria-labelledby="h-airplay" hidden>
+          <h3 class="h" id="h-airplay">AirPlay receiver</h3>
+          <div class="with-reset"><label class="switch"><span class="switch-text">Receive AirPlay audio</span><input type="checkbox" role="switch" id="airplay-switch" aria-describedby="airplay-hint airplay-state"><span class="switch-track" aria-hidden="true"></span></label></div>
+          <p class="problem" id="airplay-problem" role="alert" hidden></p>
+          <p class="hint" id="airplay-state" role="status"></p>
+          <p class="hint" id="airplay-hint">On iPhone: Control Center, AirPlay, Light show. If it doesn't appear, allow it in Windows Firewall and set Wi-Fi to Private.</p>
+        </section>
         <section aria-labelledby="h-log">
           <h3 class="h" id="h-log">Event log</h3>
           <textarea class="log-text" id="log-text" readonly spellcheck="false" aria-labelledby="h-log" wrap="off"></textarea>

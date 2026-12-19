@@ -54,3 +54,8 @@ test('rejects messages over 4 KB', () => {
   const justUnder = { type: 'tap', note: 'x'.repeat(4000) };
   assert.deepEqual(parse(justUnder), { type: 'tap' });
 });
+
+test('airplay switch message', () => {
+  assert.deepEqual(parse({ type: 'airplay', on: true }), { type: 'airplay', on: true });
+  assert.equal(parse({ type: 'airplay', on: 'yes' }), null);
+});

@@ -234,6 +234,10 @@ The analyser hears the music `d` seconds before the listener does. `ShowLoop` fe
 
 `state.wled` is `WledDevice.status` plus `output: bool`. `state.sim` is `{ typeId, following, milliamps, limited, fps, count }`. `state.audio` is `{ ok, device, message }`. `state.song` is `NowPlaying.current` plus `{ drops, known }`.
 
+## airplay
+
+`modules/airplay/index.js` runs UxPlay (an AirPlay audio receiver, built outside the repo under `C:\Users\user\.tools\uxplay`) as a child process. `paths.js` holds the exe and its DLL folder; the DLL folder goes on the child's PATH only. `new AirPlay({ on, name })`: `setOn(bool)`, `setName(name)`, `start()` (after the app is up), `stop()` (app exit, `taskkill /T`), `info()` = `{ on, name, status, device, problem, exe, installed }`. status is off, starting, ready, playing, error or missing. A crash restarts with backoff (2, 5, 15, 30 s). Events: `status`, `log` (lines for the event log). Saved as `airplay: { on, name }` in `settings.json`. Message `{ type: 'airplay', on }` (PC only); `airplay` is in `hello` and in each `state` for the PC page only. UxPlay prints nothing when a sender leaves, so "playing from <device>" stays until a lost-connection line or a restart.
+
 ## LedFx comparison (testing only)
 
 - `modules/server/guest-strip.js` listens for DDP on 127.0.0.1:4048 and draws it with our simulator, using the same LED count, type and power limits as our strip. It never reaches the ESP32.

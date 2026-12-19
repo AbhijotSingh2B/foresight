@@ -50,6 +50,14 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   const nowPlaying = modules.NowPlaying && tryCreate(log, 'Now playing', () => new modules.NowPlaying());
   const memory = modules.SongMemory && tryCreate(log, 'Song memory', () => new modules.SongMemory(join(dataDir, 'songs.json')));
   const device = modules.WledDevice && tryCreate(log, 'LED device', () => new modules.WledDevice(store.data.device));
+  const airplay = modules.AirPlay && tryCreate(log, 'AirPlay receiver', () => new modules.AirPlay(store.data.airplay));
+  airplay?.on('log', (message) => log(message));
+  airplay?.on('status', (info) => {
+    if (store.data.airplay.on !== info.on) {
+      store.data.airplay.on = info.on;
+      store.save();
+    }
+  });
   const refiner = modules.refine && memory ? new SongRefiner({ refine: modules.refine, memory, log }) : null;
 
   const genres = modules.GenreLookup && tryCreate(log, 'Genre lookup', () => new modules.GenreLookup({ file: join(dataDir, 'genres.json'), enabled: store.data.genreLookup }));
@@ -102,7 +110,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     log,
   });
   const guest = guestPort === null ? null : new GuestStrip({ Simulator: modules.leds.Simulator, settings: () => loop.stripSettings, port: guestPort, log });
-  hub = new LiveHub({ loop, phone, guest, ledTypes: modules.leds.LED_TYPES, eventLog, log, version });
+  hub = new LiveHub({ loop, phone, guest, airplay, ledTypes: modules.leds.LED_TYPES, eventLog, log, version });
   const server = makeServer('loopback', loopbackHosts);
 
   async function connectDevice() {
@@ -129,6 +137,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     hub,
     phone,
     guest,
+    airplay,
     get port() {
       return boundPort;
     },
@@ -147,11 +156,13 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
       loop.start();
       await guest?.start();
       connectDevice();
+      airplay?.start();
       return `http://127.0.0.1:${boundPort}`;
     },
     async stop() {
       await phone.set(false);
       guest?.stop();
+      airplay?.stop();
       hub.close();
       loop.stop();
       eventLog.stop();
