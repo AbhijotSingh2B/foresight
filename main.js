@@ -35,6 +35,8 @@ const app = createApp({
     Analyser: listen.Analyser,
     makeTrack: listen.makeTrack,
     Show: show.Show,
+    FlashLimiter: show.FlashLimiter,
+    FLASH_LIMITS: show.FLASH_LIMITS,
     leds,
     refine,
     WledDevice: wled?.WledDevice,

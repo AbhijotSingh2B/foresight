@@ -1,4 +1,5 @@
 import { WebSocketServer } from 'ws';
+import { TIMING_RANGE } from './lookahead.js';
 import { clientAddress, hostAllowed, originMatchesHost } from './access.js';
 import { MAX_MESSAGE_BYTES, parseMessage } from './messages.js';
 
@@ -57,6 +58,7 @@ export class LiveHub {
       systemSliders: this.loop.systemSliders,
       teachSongs: this.loop.store.data.teachSongs === true,
       defaults: this.loop.defaults,
+      timingRange: TIMING_RANGE,
       version: this.version,
       effects: this.loop.effects,
       strobePatterns: this.loop.strobePatterns,

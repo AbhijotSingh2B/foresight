@@ -65,7 +65,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   genres?.on('problem', (message) => log(`Genre lookup: ${message}`));
 
   const loop = new ShowLoop({
-    Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, autoConfig: modules.autoConfig, genres, log,
+    Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, autoConfig: modules.autoConfig, FlashLimiter: modules.FlashLimiter, FLASH_LIMITS: modules.FLASH_LIMITS, genres, log,
   });
 
   eventLog = new EventLog({

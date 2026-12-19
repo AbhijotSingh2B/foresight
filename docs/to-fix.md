@@ -14,14 +14,9 @@ Open items only. Remove an item once it's fixed and checked.
   - If it still hurts drop detection, show a tip on the control page or try a capture method that avoids it.
 
 ### Light timing and sync check (review of 19 Dec 2026)
-Found in a review of the light timing change (`e677493`). Tests pass (718); these are gaps the tests don't cover.
-- **Sync check can't set the Delayed offset:** the flashes ignore the delay, but the clicks come from the browser. If the browser goes through CABLE, the clicks are late by the whole delay; at 0.5, 1.0, 1.5 s that is a whole number of beats, so it looks right by chance. If the clicks go straight to the speakers, the check can't see the cable-path error the offset should fix. Fix: in Delayed mode draw the flashes `d` later and play the clicks through the same path as the music.
-- **Catch-up jump after a sync check:** for its 20 s the loop skips `#stepDelay`, song hints and Auto. Afterwards the lag jumps, the history has a 20 s gap and held-back music events are delivered together. Short glitch, worst in Delayed mode.
-- **Stops on pause:** the check stops on any now-playing `change`, which also fires on play/pause and when playback disappears, not only when a song starts.
-- **Server reaches into show:** `server/sync-check.js` imports `../show/limiter.js` directly, the only cross-module import in `modules/server`. Pass `FlashLimiter`/`FLASH_LIMITS` in from `main.js` like the other modules (or move the sync check look into `modules/show`).
-- **Copied constants:** `show-loop.js` writes `['live', 'delayed']` instead of `TIMING_MODES`; the page repeats the -300 to 300 range instead of getting it from the server; `LIVE_NOTE` in `timing.js` is unused.
-- **Page demo hides the section:** `web/dev/fake-server.js` sends no `defaults.timing`, so "Light timing" is hidden in `page-demo` and hasn't been checked at 1280 and 375.
-- **Line endings:** the commit turned `index.html` and `style.css` from CRLF to LF (about 1,460 diff lines for 15 real ones); the other page files are still CRLF. A `.gitattributes` would keep this consistent.
+- **Line endings are mixed:** about 60 files are CRLF and 175 LF, so some diffs look huge. Add a `.gitattributes` and convert everything in one commit, once the open branches (`proto/approachable-ui` first) are merged; before that it would conflict with all of them.
+- **Flash count where the sync check meets the show:** the check and the show each have their own flash limiter, so in the second around its start or end the two together could pass the limit. Share one limiter's history between them.
+- **To check by ear:** Sync check in Delayed mode, with the browser sent to CABLE Input: the flashes should land on the clicks.
 
 ## To check
 
