@@ -46,6 +46,14 @@ MIN_SECONDS, MAX_SECONDS = 0.5, 3.0
 TOLERANCE_SECONDS = 0.003
 JUMP_SECONDS = 0.05
 SMOOTHING = 0.01
+# A line that is this far (or less) under its target keeps playing and catches up (a short hiccup in capture);
+# further under it waits and refills (the delay was raised, or capture stopped for a while).
+KEEP_PLAYING_SECONDS = 0.25
+FAST_ERROR_SECONDS = 0.02   # further off than this: correct up to FAST_FRAMES per callback instead of 1
+FAST_FRAMES = 8
+OUTPUT_CHUNK_SECONDS = 0.03   # the speakers' buffer: bigger than the capture's, since the sound is late anyway
+HEALTH_EVERY = 10.0
+PA_INPUT_OVERFLOW, PA_OUTPUT_UNDERFLOW = 2, 4
 
 stop = threading.Event()
 out = sys.stdout.buffer
@@ -119,6 +127,21 @@ def to_mono(raw, channels):
     return array.array('f', [sum(frame) / channels for frame in zip(*columns)])
 
 
+def reshape(chunk, have, want, fb):
+    """`want` frames from `have` frames by repeating or dropping single frames, spread evenly along the chunk."""
+    n = abs(want - have)
+    if n == 0 or have < 2 * n:
+        return chunk[:want * fb] + (chunk[-fb:] * (want - have) if want > have and chunk else b'')
+    parts = []
+    start = 0
+    for i in range(n):
+        end = (i + 1) * have // n
+        segment = chunk[start * fb:end * fb]
+        parts.append(segment + segment[-fb:] if want > have else segment[:-fb])
+        start = end
+    return b''.join(parts)
+
+
 class DelayLine:
     """A first-in-first-out of audio frames that plays out `target` seconds behind what came in.
 
@@ -139,6 +162,8 @@ class DelayLine:
         self.capacity = int((MAX_SECONDS + 1.0) * rate) * frame_bytes
         self.tolerance = max(1, int(TOLERANCE_SECONDS * rate))
         self.jump = max(2, int(JUMP_SECONDS * rate))
+        self.keep = max(self.jump, int(KEEP_PLAYING_SECONDS * rate))
+        self.fast = max(1, int(FAST_ERROR_SECONDS * rate))
         self.primed = False
         self.smooth = 0.0
         self.written = 0   # frames ever written
@@ -146,6 +171,8 @@ class DelayLine:
         self.dropped = 0   # frames dropped or skipped to hold the delay
         self.repeated = 0
         self.underruns = 0
+        self.skipped = 0   # frames thrown away in one go (the delay was lowered, or capture ran far ahead)
+        self.refills = 0   # times output paused to refill the line
 
     def set_target(self, seconds):
         with self.lock:
@@ -181,39 +208,55 @@ class DelayLine:
             fresh = self.written != self.seen
             self.seen = self.written
             if fill < frames:
-                self.primed = False
                 self.underruns += 1
+                if self.target - fill <= self.keep:
+                    # Capture hiccuped: play what there is, silence for the rest, and carry on. Pausing to
+                    # refill would turn a few missing milliseconds into a longer break.
+                    chunk = bytes(self.buffer) + bytes((frames - fill) * fb)
+                    self.buffer.clear()
+                    self.smooth = 0.0
+                    return chunk
+                self.primed = False
+                self.refills += 1
                 self.buffer.clear()
                 return bytes(frames * fb)
             if fill - self.target > self.jump:
                 skip = fill - self.target
                 del self.buffer[:skip * fb]
                 self.dropped += skip
+                self.skipped += skip
                 fill = self.target
                 self.smooth = float(fill)
-            elif self.target - fill > self.jump and fresh:
-                # The delay was raised, or the input paused and came back: wait until the line has
-                # refilled. (With no new input the line just plays out what it has.)
+            elif self.target - fill > self.keep and fresh:
+                # The delay was raised, or capture stopped for a good while and came back: wait until the
+                # line has refilled. (With no new input the line just plays out what it has.)
                 self.primed = False
+                self.refills += 1
                 return bytes(frames * fb)
-            self.smooth += SMOOTHING * (fill - self.smooth)
-            error = self.smooth - self.target
-            take = frames
-            if error > self.tolerance and fill > frames:
-                take = frames + 1
-                self.smooth -= 1
-            elif error < -self.tolerance:
-                take = frames - 1
-                self.smooth += 1
+            raw_error = fill - self.target
+            if abs(raw_error) > self.fast:
+                # Well off (a hiccup took some of the delay): catch up quickly, a few frames per callback,
+                # spread along the chunk, rather than pausing the sound.
+                self.smooth = float(fill)
+                n = FAST_FRAMES if raw_error < 0 else min(FAST_FRAMES, max(0, fill - frames))
+                take = frames + n if raw_error > 0 else frames - n
+            else:
+                self.smooth += SMOOTHING * (fill - self.smooth)
+                error = self.smooth - self.target
+                take = frames
+                if error > self.tolerance and fill > frames:
+                    take = frames + 1
+                    self.smooth -= 1
+                elif error < -self.tolerance:
+                    take = frames - 1
+                    self.smooth += 1
             chunk = bytes(self.buffer[:take * fb])
             del self.buffer[:take * fb]
             if take > frames:
-                self.dropped += 1
-                chunk = chunk[:(frames - 1) * fb] + chunk[frames * fb:]
+                self.dropped += take - frames
             elif take < frames:
-                self.repeated += 1
-                chunk += chunk[-fb:] if chunk else bytes(fb)
-            return chunk
+                self.repeated += frames - take
+            return reshape(chunk, take, frames, fb) if take != frames else chunk
 
 
 class CableMissing(Exception):
@@ -305,11 +348,15 @@ class Loopback:
         self.device = ''
         self.output = ''
         self.chunks = queue.Queue(QUEUE_LIMIT)
+        self.overflows = 0     # capture callbacks PortAudio flagged as overflowed (sound lost before us)
+        self.underflows = 0    # playback callbacks flagged as underflowed (the speakers ran dry)
 
     def feed(self, data):
         pass
 
     def callback(self, data, frames, time_info, status):
+        if status & PA_INPUT_OVERFLOW:
+            self.overflows += 1
         self.feed(data)
         try:
             self.chunks.put_nowait(data)
@@ -390,6 +437,8 @@ class Cable(Loopback):
             line.write(data)
 
     def play(self, in_data, frames, time_info, status):
+        if status & PA_OUTPUT_UNDERFLOW:
+            self.underflows += 1
         line = self.line
         data = line.read(frames) if line is not None else bytes(frames * self.channels * 4)
         return (data, self.pyaudio.paContinue)
@@ -417,9 +466,10 @@ class Cable(Loopback):
             self.line = DelayLine(rate, channels * 4, self.settings.target())
             self.settings.listeners.append(self.line_target)
             frames = int(rate * CHUNK_SECONDS)
+            out_frames = int(rate * OUTPUT_CHUNK_SECONDS)
             self.out_stream = pa.open(
                 format=self.pyaudio.paFloat32, channels=channels, rate=rate, output=True,
-                output_device_index=speakers['index'], frames_per_buffer=frames, stream_callback=self.play)
+                output_device_index=speakers['index'], frames_per_buffer=out_frames, stream_callback=self.play)
             self.stream = pa.open(
                 format=self.pyaudio.paFloat32, channels=channels, rate=rate, input=True,
                 input_device_index=cable['index'], frames_per_buffer=frames, stream_callback=self.callback)
@@ -489,6 +539,8 @@ class Session:
         self.failed = False
         self.reported_silent = False
         self.last_error = None
+        self.health_at = 0.0
+        self.health_seen = (0, 0, 0, 0)
 
     def source(self):
         return self.cable if self.active == 'cable' else self.loop if self.active == 'loop' else None
@@ -510,6 +562,23 @@ class Session:
         if state != self.reported:
             self.reported = state
             send_json(type='delay', ready=state[0], input=state[1], output=state[2], problem=state[3])
+
+    def report_health(self, now):
+        """Every HEALTH_EVERY seconds, tell node about any gaps in the played sound since the last report."""
+        if now < self.health_at:
+            return
+        self.health_at = now + HEALTH_EVERY
+        cable = self.cable
+        line = cable.line if cable else None
+        if line is None:
+            return
+        total = (line.underruns, line.skipped, cable.underflows, cable.overflows)
+        before = self.health_seen
+        self.health_seen = total
+        delta = [max(0, a - b) for a, b in zip(total, before)]
+        if any(delta):
+            send_json(type='glitches', seconds=HEALTH_EVERY, underruns=delta[0], dropped=delta[1],
+                      deviceUnderflows=delta[2], inputOverflows=delta[3])
 
     # -- opening
     def close_all(self):
@@ -673,6 +742,7 @@ class Session:
             self.fill_silence(time.monotonic())
             self.check_recovery(time.monotonic())
             self.report()
+            self.report_health(time.monotonic())
             if not got:
                 time.sleep(0.004)
 

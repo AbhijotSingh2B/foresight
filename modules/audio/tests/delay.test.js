@@ -106,3 +106,14 @@ test('a missing Python package is reported as a problem in the delay state', asy
   await until(() => events.some((e) => e.problem));
   assert.equal(events.at(-1).ready, false);
 });
+
+test('the helper\'s glitch report is passed on as a glitches event', async () => {
+  const c = capture();
+  const seen = [];
+  c.on('glitches', (g) => seen.push(g));
+  c.start();
+  await until(() => seen.length > 0);
+  assert.equal(seen[0].underruns, 2);
+  assert.equal(seen[0].dropped, 5);
+  c.stop();
+});
