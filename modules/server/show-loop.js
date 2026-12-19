@@ -92,6 +92,7 @@ export class ShowLoop extends EventEmitter {
     }
     if (this.nowPlaying) {
       this.#listen(this.nowPlaying, 'change', (song) => this.#guard('songs', () => this.refiner?.track(song)));
+      this.#listen(this.nowPlaying, 'seek', (seek) => this.#guard('songs', () => this.#onSeek(seek)));
       this.#guard('songs', () => this.nowPlaying.start?.());
       this.#guard('songs', () => this.refiner?.track(this.nowPlaying.current));
     }
@@ -152,6 +153,19 @@ export class ShowLoop extends EventEmitter {
     const bpm = 60_000 / ((this.taps.at(-1) - this.taps[0]) / (this.taps.length - 1));
     if (bpm < 40 || bpm > 240) return;
     this.#guard('listen', () => this.analyser.tempo.setManual(bpm, this.analyser.time));
+  }
+
+  /** A seek or restart: the song position jumped, so what was heard and played near the old spot no longer applies. */
+  #onSeek(seek) {
+    this.dropPlayed = false;
+    this.lastDrop = null;
+    this.refiner?.seeked();
+    this.emit('seek', seek);
+  }
+
+  /** Page controls: 'toggle' | 'back' | 'next' | 'seek' (with seconds). Returns the command sent, or null. */
+  media(action, seconds) {
+    return this.nowPlaying?.control?.(action, seconds) ?? null;
   }
 
   notDrop() {
@@ -298,7 +312,7 @@ export class ShowLoop extends EventEmitter {
       levels: { ...(heard ? heard.view.levels : a.levels) },
       effect: this.lastFrame?.effect ?? '',
       strobing: Boolean(this.lastFrame?.strobing),
-      song: song && { ...song, drops: known?.drops ?? [], known: Boolean(known), mapped: Boolean(known?.map) },
+      song: song && { ...song, elapsed: this.nowPlaying.positionAt(this.wall()), drops: known?.drops ?? [], known: Boolean(known), mapped: Boolean(known?.map) },
       refining: Boolean(this.refiner?.refining),
       wled: { connected: false, count: target.count, typeId: target.typeId, ...this.device?.status, output: this.store.data.output },
       sim: {

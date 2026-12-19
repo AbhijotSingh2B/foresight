@@ -46,6 +46,12 @@ export class SongRefiner {
     this.#duration = song.duration;
   }
 
+  /** The player jumped to another place: what was heard so far no longer lines up with positions, so start over. */
+  seeked() {
+    this.#recorder = null;
+    this.#lastPosition = 0;
+  }
+
   add(frame, position) {
     if (!this.#key || !(this.#duration > 0) || position == null) return;
     try {

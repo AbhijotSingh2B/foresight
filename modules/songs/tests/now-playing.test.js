@@ -263,3 +263,75 @@ test('an advert is shown but has no position, so nothing about it is remembered'
   assert.equal(player.positionAt(1_000_000), 30);
   player.stop();
 });
+
+describe('playback control', () => {
+  function withStdin() {
+    const fake = setup();
+    fake.player.start();
+    const [child] = fake.children;
+    const written = [];
+    child.stdin = Object.assign(new EventEmitter(), { writable: true, destroyed: false, write: (text) => written.push(text) });
+    return { ...fake, child, written };
+  }
+
+  test('maps toggle and next to one command line each', () => {
+    const { player, child, written } = withStdin();
+    send(child, [JSON.stringify(info({ updatedAt: Date.now() }))]);
+    assert.equal(player.control('toggle'), 'toggle');
+    assert.equal(player.control('next'), 'next');
+    assert.deepEqual(written, ['toggle\n', 'next\n']);
+  });
+
+  test('back restarts the song when more than 3 s in, otherwise goes to the previous track', () => {
+    const { player, child, written } = withStdin();
+    send(child, [JSON.stringify(info({ position: 30, updatedAt: Date.now(), seekable: true }))]);
+    assert.equal(player.control('back'), 'seek 0');
+    send(child, [JSON.stringify(info({ position: 2, updatedAt: Date.now() + 5000, seekable: true }))]);
+    assert.equal(player.control('back'), 'prev');
+    assert.deepEqual(written, ['seek 0\n', 'prev\n']);
+  });
+
+  test('seek sends 100 ns ticks, clamps to the song, and refuses when the player cannot seek', () => {
+    const { player, child, written } = withStdin();
+    const seeks = [];
+    player.on('seek', (s) => seeks.push(s));
+    send(child, [JSON.stringify(info({ updatedAt: Date.now() }))]);
+    assert.equal(player.control('seek', 12.5), 'seek 125000000');
+    assert.equal(player.control('seek', 9999), 'seek 2000000000');
+    assert.equal(player.control('seek', Number.NaN), null);
+    assert.equal(seeks.length, 2);
+    assert.equal(seeks[0].manual, true);
+    assert.equal(written.length, 2);
+    send(child, [JSON.stringify(info({ updatedAt: Date.now() + 100, seekable: false, title: 'Other' }))]);
+    assert.equal(player.current.seekable, false);
+    assert.equal(player.control('seek', 5), null);
+  });
+
+  test('a seek updates the position at once and a stale report right after is ignored', () => {
+    const { player, child } = withStdin();
+    const t = Date.now();
+    send(child, [JSON.stringify(info({ position: 100, updatedAt: t }))]);
+    player.control('seek', 10);
+    assert.ok(Math.abs(player.positionAt(Date.now()) - 10) < 0.5);
+    send(child, [JSON.stringify(info({ position: 101, updatedAt: t + 500 }))]);
+    assert.ok(player.current.position < 20);
+    send(child, [JSON.stringify(info({ position: 10.4, updatedAt: Date.now() }))]);
+    assert.ok(Math.abs(player.current.position - 10.4) < 0.6);
+  });
+
+  test('a jump in the reported position is a seek; normal playback is not', () => {
+    const { child, player } = withStdin();
+    const seeks = [];
+    player.on('seek', (s) => seeks.push(s));
+    send(child, [JSON.stringify(info({ position: 30, updatedAt: 1_000_000 }))]);
+    send(child, [JSON.stringify(info({ position: 35, updatedAt: 1_005_000 }))]);
+    assert.equal(seeks.length, 0);
+    send(child, [JSON.stringify(info({ position: 80, updatedAt: 1_006_000 }))]);
+    assert.deepEqual(seeks, [{ position: 80, key: player.current.key, manual: false }]);
+  });
+
+  test('sends nothing without a song or a watcher', () => {
+    const { player } = setup();
+    assert.equal(player.control('toggle'), null);
+  });
+});

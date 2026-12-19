@@ -84,6 +84,13 @@ export function parseMessage(data, ledTypes) {
       const { system, id, value } = msg;
       return name(system) && name(id) && typeof value === 'number' && Number.isFinite(value) ? { type: 'slider', system, id, value } : null;
     }
+    case 'media': {
+      if (msg.action === 'seek') {
+        const { seconds } = msg;
+        return typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0 && seconds <= 86400 ? { type: 'media', action: 'seek', seconds } : null;
+      }
+      return ['toggle', 'back', 'next'].includes(msg.action) ? { type: 'media', action: msg.action } : null;
+    }
     case 'system':
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
     case 'remember':

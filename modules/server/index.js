@@ -66,6 +66,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     position: () => nowPlaying?.positionAt(Date.now()) ?? null,
   });
   loop.on('system', ({ active, by, reason }) => eventLog.add(`System ${active}, ${by === 'auto' ? `Auto: ${reason}` : by === 'you' ? 'picked by you' : 'remembered for this song'}`));
+  loop.on('seek', ({ position }) => eventLog.add(`Seeked to ${Math.floor(position / 60)}:${String(Math.floor(position % 60)).padStart(2, '0')}`));
   loop.on('pick', (note) => eventLog.add(note));
   loop.on('delay', ({ on, seconds, problem }) => eventLog.add(`Delayed mode ${on ? `on, ${seconds} s` : 'off'}${problem ? `, problem: ${problem}` : ''}`));
   audio?.on('glitches', ({ seconds, underruns = 0, dropped = 0, deviceUnderflows = 0, inputOverflows = 0 }) => {

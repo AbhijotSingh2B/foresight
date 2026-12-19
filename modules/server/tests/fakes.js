@@ -106,6 +106,7 @@ export class FakeNowPlaying extends EventEmitter {
     this.position = 10;
   }
   positionAt() { return this.position; }
+  control(action, seconds) { (this.commands ??= []).push({ action, seconds }); return action; }
 }
 
 export class FakeMemory {
