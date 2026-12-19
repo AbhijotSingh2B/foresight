@@ -237,7 +237,7 @@ export function createControls({ send }) {
   });
   const ledType = segmented($('led-type'), {
     name: 'ledType',
-    label: 'Simulated LED type',
+    label: 'LED type in the preview',
     options: LED_TYPES,
     onChange: (value) => {
       sync.edit('ledType', value);
@@ -504,6 +504,7 @@ export function createControls({ send }) {
       cards.setSystems({ systems: message.systems, auto: message.auto });
       genreSwitch.disabled = isPhone;
       $('pc-only').hidden = isPhone;
+      $('sec-demo').hidden = isPhone;
       if (isPhone) {
         $('delay-box').hidden = true;
         $('delay-pill').hidden = true;
