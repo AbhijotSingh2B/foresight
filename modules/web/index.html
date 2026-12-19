@@ -23,26 +23,14 @@
 
   <header class="top">
     <span class="brand">Light show</span>
-    <div class="top-right">
-      <p class="conn"><span class="dot" id="conn-dot" data-level="info" aria-hidden="true"></span><span id="conn-text">Connecting</span></p>
-    </div>
+    <nav class="tabs" id="pages" role="tablist" aria-label="Page">
+      <button type="button" class="tab" role="tab" id="tab-use" aria-controls="panel-use" aria-selected="true">Use</button>
+      <button type="button" class="tab" role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false" tabindex="-1">Setup</button>
+    </nav>
+    <p class="conn"><span class="dot" id="conn-dot" data-level="info" aria-hidden="true"></span><span id="conn-text">Connecting</span></p>
   </header>
 
   <div class="banner" id="banner" role="status" aria-live="polite"></div>
-
-  <section class="preview" aria-label="LED preview">
-    <div class="preview-frame" id="preview-frame">
-      <canvas id="preview" role="img" aria-label="Live picture of the LED strip"></canvas>
-      <ol class="compare-labels" aria-hidden="true"><li>Planned</li><li>On the strip</li><li>Real ESP32, before its brightness setting</li><li class="ledfx-label">LedFx</li></ol>
-    </div>
-    <div class="seg-group pill look-quick" data-n="4" id="look-switch-use"></div>
-  </section>
-
-  <div class="pline">
-    <span id="preview-source">Preview: On the strip.</span>
-    <span class="ovr" id="override" hidden></span>
-    <span class="preview-note" id="preview-note" role="status" hidden></span>
-  </div>
 
   <div class="now">
     <div class="song">
@@ -59,10 +47,21 @@
     </div>
   </div>
 
-  <nav class="tabs" id="pages" role="tablist" aria-label="Page">
-    <button type="button" class="tab" role="tab" id="tab-use" aria-controls="panel-use" aria-selected="true">Use</button>
-    <button type="button" class="tab" role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false" tabindex="-1">Setup</button>
-  </nav>
+  <section class="preview" aria-label="LED preview">
+    <div class="preview-frame" id="preview-frame">
+      <canvas id="preview" role="img" aria-label="Live picture of the LED strip"></canvas>
+      <ol class="compare-labels" aria-hidden="true"><li>Planned</li><li>On the strip</li><li>Real ESP32, before its brightness setting</li><li class="ledfx-label">LedFx</li></ol>
+    </div>
+    <div class="toolbar">
+      <div class="seg-group pill look-quick" data-n="4" id="look-switch-use"></div>
+      <p class="pline">
+        <span id="preview-source">Preview: On the strip.</span>
+        <span class="ovr" id="override" hidden></span>
+        <span class="preview-note" id="preview-note" role="status" hidden></span>
+      </p>
+      <div class="seg-group pill flow" id="view-switch"></div>
+    </div>
+  </section>
 
   <div class="panel" id="panel-use" role="tabpanel" aria-labelledby="tab-use">
     <div class="col col-system">
@@ -141,14 +140,6 @@
       </div>
 
       <div class="stack">
-        <section aria-labelledby="h-look">
-          <h3 class="h" id="h-look">Preview look</h3>
-          <div class="seg-group pill" data-n="4" id="look-switch"></div>
-        </section>
-        <section aria-labelledby="h-source">
-          <h3 class="h" id="h-source">Preview source</h3>
-          <div class="seg-group pill flow" id="view-switch"></div>
-        </section>
         <section aria-labelledby="h-led">
           <h3 class="h" id="h-led">LED type</h3>
           <div class="seg-group g2" id="led-type"></div>
@@ -164,7 +155,8 @@
             <p class="hint" id="power-hint"></p>
           </div>
         </section>
-        <section class="rows" id="sec-genre" aria-label="Genre lookup">
+        <section class="rows" id="sec-genre" aria-labelledby="h-output">
+          <h3 class="h" id="h-output">Output</h3>
           <label class="switch"><span class="switch-text">Send to ESP32</span><input type="checkbox" role="switch" id="output-switch"><span class="switch-track" aria-hidden="true"></span></label>
           <dl class="facts">
             <div><dt>ESP32</dt><dd id="esp-status">--</dd></div>
@@ -230,7 +222,8 @@
     </div>
   </section>
 
+  <footer class="foot"><p class="version" id="version" hidden></p></footer>
+
 </div>
-<p class="version" id="version" hidden></p>
 </body>
 </html>
