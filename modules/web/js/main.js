@@ -11,6 +11,7 @@ import { COMPARE, decodeFrame, VIEW } from './frames.js';
 import { wsUrl } from './format.js';
 import { ACCENTS, createAccentPicker } from './accent.js';
 import { createPages } from './pages.js';
+import { createSetupGroups } from './setup-groups.js';
 
 let connection = 'connecting';
 let everLive = false;
@@ -40,6 +41,7 @@ controls.resets.add({
 });
 controls.resets.addSection({ name: 'Accent colour', host: $('sec-accent'), ids: ['accent'] });
 createPages();
+createSetupGroups();
 const preview = createPreview({ canvas: $('preview'), note: $('preview-note'), frame: $('preview-frame') });
 
 const viewSwitch = segmented($('view-switch'), {
