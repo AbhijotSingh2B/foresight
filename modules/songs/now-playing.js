@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { spawn as spawnProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ArtStore, MAX_ART_BYTES } from './art.js';
 
 const WATCH_SCRIPT = fileURLToPath(new URL('./watch.ps1', import.meta.url));
 const JITTER_SECONDS = 0.5;
@@ -27,9 +28,15 @@ export class NowPlaying extends EventEmitter {
   #buffer = '';
   #now;
   #grace = null;
+  #art = new ArtStore();
+  #source;
+  #external;
 
-  constructor({ spawn = spawnProcess, script = WATCH_SCRIPT, now = Date.now } = {}) {
+  /** external: no watcher process; another module hands in snapshots with feed() (AirPlay). */
+  constructor({ spawn = spawnProcess, script = WATCH_SCRIPT, now = Date.now, source = 'pc', external = false } = {}) {
     super();
+    this.#source = source;
+    this.#external = external;
     this.#now = now;
     this.#spawn = spawn;
     this.#script = script;
@@ -39,7 +46,7 @@ export class NowPlaying extends EventEmitter {
     if (this.#running) return;
     this.#running = true;
     this.#restartDelay = RESTART_MIN_MS;
-    this.#launch();
+    if (!this.#external) this.#launch();
   }
 
   stop() {
@@ -50,6 +57,23 @@ export class NowPlaying extends EventEmitter {
     this.#child = null;
     child?.kill();
     this.#apply(null);
+  }
+
+  /** Hands in a snapshot (same fields as the watcher's JSON lines) or null; for external sources. */
+  feed(info) {
+    this.#apply(info);
+  }
+
+  /** Sets (or with null clears) the cover image of the current song; returns '/art/<hash>' or null. */
+  setArt(buffer) {
+    const path = buffer ? this.#art.set(buffer) : (this.#art.clear(), null);
+    if (this.current && this.current.art !== path) this.current = { ...this.current, art: path };
+    return path;
+  }
+
+  /** { type, bytes } when the hash is this player's current cover image. */
+  artFor(hash) {
+    return this.#art.get(hash);
   }
 
   positionAt(nowMs) {
@@ -126,7 +150,19 @@ export class NowPlaying extends EventEmitter {
     }
     if (parsed !== null && typeof parsed !== 'object') return;
     this.#restartDelay = RESTART_MIN_MS;
+    if (parsed && 'art' in parsed) {
+      this.#onArtLine(parsed);
+      return;
+    }
     this.#apply(parsed);
+  }
+
+  /** The watcher sends a cover image once per song as { art: base64, title, artist }; only the song it was read for may take it. */
+  #onArtLine(parsed) {
+    const song = this.current;
+    if (!song || typeof parsed.art !== 'string' || parsed.art.length > MAX_ART_BYTES * 1.4) return;
+    if (normalise(text(parsed.title)) !== normalise(song.title) || normalise(text(parsed.artist)) !== normalise(song.artist)) return;
+    this.setArt(Buffer.from(parsed.art, 'base64'));
   }
 
   #onExit(child) {
@@ -146,6 +182,7 @@ export class NowPlaying extends EventEmitter {
 
   #apply(info) {
     if (!info) {
+      this.#art.clear();
       if (this.current) {
         this.current = null;
         this.#updatedAt = null;
@@ -167,6 +204,7 @@ export class NowPlaying extends EventEmitter {
     if (!changed && this.#isJitter(position, updatedAt)) return;
 
     if (changed) this.#grace = null;
+    if (changed && !this.#external && previous?.key !== key) this.#art.clear();
     const grace = this.#grace;
     if (grace && !changed && position !== null) {
       if (this.#now() < grace.until && Math.abs(position - (grace.target + (this.#now() - (grace.until - SEEK_GRACE_MS)) / 1000 * (playing ? 1 : 0))) > SEEK_SECONDS) return;
@@ -175,7 +213,7 @@ export class NowPlaying extends EventEmitter {
     const jumped = !changed && position !== null && previous.position !== null && this.#jumpedFrom(previous, position, updatedAt);
 
     this.current = {
-      key, title, artist, duration, position, playing,
+      key, title, artist, album: text(info.album).trim().slice(0, 200) || null, source: this.#source, art: this.#art.path, duration, position, playing,
       clip: duration > 0 && duration < CLIP_SECONDS,
       seekable: info.seekable !== false && position !== null && duration > 0,
       canNext: info.canNext !== false,

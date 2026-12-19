@@ -5,6 +5,7 @@ import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { clientAddress, hostAllowed, originMatchesHost } from './access.js';
 
 const MAX_BODY = 4096;
+const ART_PATH = /^\/art\/([0-9a-f]{16})$/;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -136,7 +137,7 @@ async function sendFile(req, res, file, host) {
  * kind 'loopback' trusts the local machine; kind 'lan' (phones) serves only the
  * PIN page until a valid session cookie shows up.
  */
-export function createHttpHandler({ kind, hosts, roots, access, pairPage, demoWav, onLockout, log = () => {} }) {
+export function createHttpHandler({ kind, hosts, roots, access, pairPage, demoWav, art = () => null, onLockout, log = () => {} }) {
   async function pair(req, res, host) {
     if (req.headers.origin !== undefined && !originMatchesHost(req.headers.origin, host)) return sendText(res, 403, 'Forbidden');
     if (Number(req.headers['content-length']) > MAX_BODY) return send(res, 413, 'text/plain', 'Too large', { Connection: 'close' });
@@ -179,6 +180,14 @@ export function createHttpHandler({ kind, hosts, roots, access, pairPage, demoWa
     }
     if (!readOnly) return send(res, 405, 'text/plain', 'Method not allowed', { Allow: 'GET, HEAD' });
     if (pathname === '/demo.wav') return sendBuffer(req, res, await demoWav(), 'audio/wav');
+    const artHash = ART_PATH.exec(pathname)?.[1];
+    if (artHash) {
+      const image = art(artHash);
+      if (!image) return sendText(res, 404, 'Not found');
+      // Same limits as the page, but the image itself may be cached: its address is a hash of its bytes.
+      res.writeHead(200, { ...securityHeaders(image.type, "default-src 'none'; sandbox"), 'Cache-Control': 'private, max-age=3600', 'Content-Length': image.bytes.length });
+      return res.end(req.method === 'HEAD' ? undefined : image.bytes);
+    }
     const file = resolveStaticPath(pathname, roots);
     if (!file) return sendText(res, 404, 'Not found');
     return sendFile(req, res, file, host);

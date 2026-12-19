@@ -59,7 +59,7 @@ const DELAY_RANGE = { min: 0.5, max: 3 };
 export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) || 60, forcePhone = process.env.PHONE === '1', delayMode = process.env.DELAY ?? 'on' } = {}) {
   const settings = { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobeShape: 'auto', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeSteps: 'x...x...x...x...' };
   const delay = { on: false, seconds: 1.5 };
-  const world = { teachSongs: false, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
+  const world = { teachSongs: false, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
   const started = Date.now();
   const phoneInfo = () => ({ on: world.phone, url: 'http://192.168.1.20:4100', pin: '4821' });
   const watchers = new Set();
@@ -232,7 +232,8 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
       genre: { on: world.genre },
       teachSongs: world.teachSongs,
       delay: delayState(),
-      timing: { mode: delay.on ? 'delayed' : 'live', live: 0, delayed: 0 },
+      timing: { ...world.timing, mode: delay.on ? 'delayed' : 'live' },
+      syncCheck: { ...world.sync, on: world.sync.on && Date.now() < world.sync.start + world.sync.durationMs },
       audio: { ok: true, device: 'Speakers (Realtek)', message: '' },
       rate: 48000,
       phone: phoneInfo(),
@@ -252,7 +253,7 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
   wss.on('connection', (ws, req) => {
     const isPhone = forcePhone || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
     clients.add(ws);
-    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, auto: AUTO, systemSliders: world.systemSliders, teachSongs: world.teachSongs, version: VERSION, defaults: { show: { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeShape: 'auto', strobeSteps: 'x...x...x...x...' }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: 1.5 }, timing: { live: 0, delayed: 0 }, powerLimit: 0 }, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), isPhone }));
+    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, auto: AUTO, systemSliders: world.systemSliders, teachSongs: world.teachSongs, version: VERSION, defaults: { show: { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeShape: 'auto', strobeSteps: 'x...x...x...x...' }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: 1.5 }, timing: { live: 0, delayed: 0 }, powerLimit: 0 }, timingRange: { min: -300, max: 300 }, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), isPhone }));
     ws.on('message', (data) => {
       let message;
       try { message = JSON.parse(data.toString()); } catch { return; }
@@ -290,6 +291,9 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
         }
         case 'genreLookup': world.genre = Boolean(message.on); break;
         case 'powerLimit': world.powerLimit = Number(message.milliamps) || 0; break;
+        case 'timing': world.timing[message.mode] = message.ms; break;
+        case 'syncCheck': Object.assign(world.sync, { on: message.on, id: world.sync.id + (message.on ? 1 : 0), start: Date.now() + 600 }); break;
+        case 'ping': ws.send(JSON.stringify({ type: 'pong', t: message.t, server: Date.now() })); break;
         case 'delay':
           if (delayMode === 'off') break;
           delay.on = Boolean(message.on);

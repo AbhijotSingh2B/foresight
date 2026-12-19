@@ -2,7 +2,7 @@
 
 A music-reactive light show. The PC listens to what's playing (Spotify, YouTube), decides lights 40 times a second, and sends them by DDP (UDP 4048) over Wi-Fi to an ESP32 running WLED 16 (192.168.1.50, 30 LEDs, WS2812B). A plain-JS page on http://127.0.0.1:4100 controls it from the PC or a paired iPhone.
 
-Read this file first, then only the module you're changing. `docs/modules.md` has every module's API and the page/server messages. Don't explore the tree with ls/find: the map is below.
+Read this file first, then only the module you're changing. `docs/modules/<module>.md` has that module's API (`server.md` also has the page/server messages); `docs/modules.md` is the short overview. Don't explore the tree with ls/find: the map is below.
 
 ## Map
 | Folder | What it does |
@@ -25,6 +25,7 @@ Read this file first, then only the module you're changing. `docs/modules.md` ha
 - Tests: `npm test` (whole suite, parallel), `npm run test:quick` (skips tests named "... - slow"). While working, run only the test file you're changing (`node --test modules/<module>/tests/<file>.test.js`), then your module once. Run "- slow" tests only for the case you're tuning. Run `npm test` exactly once, at the end. Never re-run the whole suite after each change.
 - Work in a git worktree on a branch (`git worktree add ../WLED-<task> -b <branch>`, then link node_modules). Never merge into the live checkout by hand while the show runs: `--watch` restarts on every file write, so a merge with conflicts crashes the live show.
 - Don't explore with ls/find/cd loops; the map above and `docs/modules.md` say where things are.
+- Save tokens: read only the one `docs/modules/` file you need, grep then read line ranges in files over 300 lines, and print only failures from tests. After merging docs, check no section appears twice (`grep -c '^# ' docs/modules.md` must be 1).
 - Page preview without the real show: `.claude/launch.json` entry `page-demo` (port 4190).
 - Try a changed server without touching the live one: `SHOW_DATA=<a copy of data/ with output off> node main.js --port 4111 --no-open`.
 

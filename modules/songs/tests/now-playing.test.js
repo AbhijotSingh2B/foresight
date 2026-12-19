@@ -335,3 +335,51 @@ describe('playback control', () => {
     assert.equal(player.control('toggle'), null);
   });
 });
+
+describe('album, source and cover art', () => {
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(30, 5)]);
+  const artLine = (bytes, title = 'Title', artist = 'Artist') => JSON.stringify({ art: bytes.toString('base64'), title, artist });
+
+  test('the song has album, source pc and art null until an image arrives', () => {
+    const { children, player } = setup();
+    player.start();
+    send(children[0], [JSON.stringify(info({ album: 'Album' }))]);
+    assert.equal(player.current.album, 'Album');
+    assert.equal(player.current.source, 'pc');
+    assert.equal(player.current.art, null);
+    player.stop();
+  });
+
+  test('an art line for the current song is kept, checked and served; one for another song is ignored', () => {
+    const { children, player } = setup();
+    player.start();
+    send(children[0], [JSON.stringify(info()), artLine(jpeg, 'Other')]);
+    assert.equal(player.current.art, null);
+    send(children[0], [artLine(jpeg)]);
+    assert.match(player.current.art, /^\/art\/[0-9a-f]{16}$/);
+    assert.deepEqual(player.artFor(player.current.art.slice(5)).bytes, jpeg);
+    send(children[0], [JSON.stringify(info())]);
+    assert.ok(player.current.art, 'kept on the next poll');
+    send(children[0], [JSON.stringify(info({ title: 'Next' }))]);
+    assert.equal(player.current.art, null);
+    player.stop();
+  });
+
+  test('a non-image art line is dropped', () => {
+    const { children, player } = setup();
+    player.start();
+    send(children[0], [JSON.stringify(info()), artLine(Buffer.from('<html>not an image</html>'))]);
+    assert.equal(player.current.art, null);
+    player.stop();
+  });
+
+  test('an external player starts no process and takes snapshots through feed()', () => {
+    const fake = fakeSpawn();
+    const player = new NowPlaying({ spawn: fake.spawn, external: true, source: 'airplay' });
+    player.start();
+    player.feed(info());
+    assert.equal(fake.spawn.mock.callCount(), 0);
+    assert.equal(player.current.source, 'airplay');
+    assert.equal(player.control('next'), null);
+  });
+});

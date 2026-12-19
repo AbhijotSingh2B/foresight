@@ -2,9 +2,6 @@ import { $, setText } from './dom.js';
 import { sameValue } from './resets.js';
 import { BatchSender } from './sync.js';
 
-const RANGE = { min: -300, max: 300 };
-const LIVE_NOTE = "Live mode can't run ahead of the sound.";
-
 // Server clock minus page clock, from the ping that came back fastest.
 export class ClockOffset {
   constructor(now = () => Date.now()) {
@@ -47,20 +44,23 @@ export function createTiming({ send, resets, isPhone = () => false }) {
   let audio = null;
   let playedId = 0;
   let checking = false;
+  let range = { min: 0, max: 0 }; // from the server's hello
+  let clicks = [];
 
-  const min = () => (mode === 'live' ? 0 : RANGE.min);
-  const clamp = (ms) => Math.max(min(), Math.min(RANGE.max, Math.round(ms)));
+  const min = () => (mode === 'live' ? 0 : range.min);
+  const clamp = (ms) => Math.max(min(), Math.min(range.max, Math.round(ms)));
 
   function paint() {
     const ms = value[mode];
     input.min = String(min());
+    input.max = String(range.max);
     input.value = String(ms);
-    input.style.setProperty('--fill', `${((ms - min()) / (RANGE.max - min())) * 100}%`);
+    input.style.setProperty('--fill', `${((ms - min()) / (range.max - min())) * 100}%`);
     setText($('o-timing-ms'), `${ms > 0 ? '+' : ''}${ms} ms`);
     setText($('timing-mode'), mode === 'live' ? 'Live' : 'Delayed');
     $('timing-note').hidden = mode !== 'live';
     $('timing-minus').disabled = ms <= min();
-    $('timing-plus').disabled = ms >= RANGE.max;
+    $('timing-plus').disabled = ms >= range.max;
     resets.refresh();
   }
 
@@ -99,6 +99,13 @@ export function createTiming({ send, resets, isPhone = () => false }) {
     osc.connect(gain).connect(audio.destination);
     osc.start(when);
     osc.stop(when + 0.05);
+    clicks.push(osc);
+  }
+
+  // The whole plan is queued at once, so stopping early has to silence the clicks still to come.
+  function silence() {
+    for (const osc of clicks) osc.stop();
+    clicks = [];
   }
 
   function schedule(plan) {
@@ -138,7 +145,8 @@ export function createTiming({ send, resets, isPhone = () => false }) {
 
   return {
     applyHello(message) {
-      box.hidden = isPhone() || !message.defaults?.timing;
+      box.hidden = isPhone() || !message.defaults?.timing || !message.timingRange;
+      if (message.timingRange) range = message.timingRange;
       const d = message.defaults?.timing;
       if (d) defaults = { live: Number(d.live) || 0, delayed: Number(d.delayed) || 0 };
       if (!box.hidden) ping();
@@ -151,6 +159,7 @@ export function createTiming({ send, resets, isPhone = () => false }) {
       paint();
       const sc = state.syncCheck;
       checking = Boolean(sc?.on);
+      if (!checking && clicks.length) silence();
       button.setAttribute('aria-pressed', String(checking));
       setText(button, checking ? 'Stop sync check' : 'Sync check');
       if (checking && audio && sc.id !== playedId) {

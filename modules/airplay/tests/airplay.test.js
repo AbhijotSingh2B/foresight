@@ -17,7 +17,18 @@ function rig(options = {}) {
     spawned.push(child);
     return child;
   };
+  const feeds = [];
+  const makeFeed = () => {
+    const feed = new EventEmitter();
+    feed.lines = [];
+    feed.open = () => ['-md', 'M', '-ca', 'C', '-dacp', 'D'];
+    feed.close = () => { feed.closed = true; };
+    feed.line = (l) => feed.lines.push(l);
+    feeds.push(feed);
+    return feed;
+  };
   const ap = new AirPlay({
+    makeFeed,
     exe: 'C:\\x\\uxplay.exe', binDir: 'C:\\x\\bin', spawn, exists: () => true, platform: 'win32',
     setTimer: (fn, ms) => { const t = { fn, ms, unref() {} }; timers.push(t); return t; },
     clearTimer: (t) => { if (t) t.cleared = true; },
@@ -25,7 +36,7 @@ function rig(options = {}) {
   });
   const logs = [];
   ap.on('log', (l) => logs.push(l));
-  return { ap, spawned, timers, logs, uxplays: () => spawned.filter((c) => c.cmd === 'C:\\x\\uxplay.exe') };
+  return { ap, feeds, spawned, timers, logs, uxplays: () => spawned.filter((c) => c.cmd === 'C:\\x\\uxplay.exe') };
 }
 
 test('off by default and starts nothing', () => {
@@ -40,7 +51,7 @@ test('switching on starts uxplay audio-only with PATH only in the child env', ()
   const before = process.env.PATH;
   ap.setOn(true);
   const [child] = uxplays();
-  assert.deepEqual(child.args, uxplayArgs('Light show'));
+  assert.deepEqual(child.args, [...uxplayArgs('Light show'), '-md', 'M', '-ca', 'C', '-dacp', 'D']);
   assert.ok(child.args.includes('-nohold') && child.args.includes('-vs'));
   assert.ok(child.opts.env.PATH.startsWith('C:\\x\\bin;'));
   assert.equal(process.env.PATH, before);
@@ -141,4 +152,38 @@ test('saved on setting starts at start()', () => {
   assert.equal(uxplays().length, 0);
   ap.start();
   assert.equal(uxplays().length, 1);
+});
+
+test('progress lines end in a bare CR and reach the feed; the sender leaving goes back to ready', () => {
+  const { ap, feeds, uxplays } = rig();
+  ap.setOn(true);
+  const [child] = uxplays();
+  child.stdout.emit('data', 'Initialized server socket(s)\nconnection request from Abhi iPhone (iPhone14,2) with deviceID = x\n');
+  assert.equal(ap.info().status, 'playing');
+  child.stdout.emit('data', 'audio progress (min:sec):   0:01; remaining:   2:00; track length 2:01\raudio progress (min:sec):   0:02; remaining:   1:59; track length 2:01\r');
+  assert.equal(feeds[0].lines.filter((l) => l.startsWith('audio progress')).length, 2);
+  feeds[0].emit('disconnected');
+  assert.equal(ap.info().status, 'ready');
+  assert.equal(ap.info().device, '');
+});
+
+test('song info and cover art from the feed are re-emitted, and the feed is closed on stop', () => {
+  const { ap, feeds, uxplays } = rig();
+  const seen = [];
+  ap.on('now', (i) => seen.push(['now', i]));
+  ap.on('art', (i) => seen.push(['art', i]));
+  ap.setOn(true);
+  assert.equal(uxplays().length, 1);
+  feeds[0].emit('now', { title: 'T' });
+  feeds[0].emit('art', Buffer.from([1]));
+  assert.deepEqual(seen, [['now', { title: 'T' }], ['art', Buffer.from([1])]]);
+  ap.stop();
+  assert.equal(feeds[0].closed, true);
+});
+
+test('a feed that cannot open only loses song info', () => {
+  const { ap, uxplays, logs } = rig({ makeFeed: () => ({ open() { throw new Error('disk full'); }, close() {}, on() {}, removeAllListeners() {} }) });
+  ap.setOn(true);
+  assert.deepEqual(uxplays()[0].args, uxplayArgs('Light show'));
+  assert.ok(logs.some((l) => /song info unavailable/.test(l)));
 });

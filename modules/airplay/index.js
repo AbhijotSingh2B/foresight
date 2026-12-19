@@ -2,6 +2,7 @@ import { spawn as nodeSpawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { UXPLAY_BIN_DIR, UXPLAY_EXE } from './paths.js';
+import { AirPlayFeed } from './feed.js';
 
 export const DEFAULT_NAME = 'Light show';
 export const NAME_PATTERN = /^[\w .'-]{1,40}$/;
@@ -15,12 +16,13 @@ export function uxplayArgs(name) {
 
 /**
  * Runs UxPlay (an AirPlay receiver) as a child process while it is switched on.
- * status: off | starting | ready | playing | error | missing. Events: 'status' (info), 'log' (line).
+ * status: off | starting | ready | playing | error | missing. Events: 'status' (info), 'log' (line), 'now' (song snapshot or null), 'art' (image Buffer or null).
  */
 export class AirPlay extends EventEmitter {
-  constructor({ on = false, name = DEFAULT_NAME, exe = UXPLAY_EXE, binDir = UXPLAY_BIN_DIR, spawn = nodeSpawn, exists = existsSync, platform = process.platform, backoff = BACKOFF, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
+  constructor({ on = false, name = DEFAULT_NAME, exe = UXPLAY_EXE, binDir = UXPLAY_BIN_DIR, spawn = nodeSpawn, exists = existsSync, platform = process.platform, backoff = BACKOFF, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now, makeFeed = () => new AirPlayFeed({ now }) } = {}) {
     super();
-    Object.assign(this, { exe, binDir, spawn, exists, platform, backoff, setTimer, clearTimer, now });
+    Object.assign(this, { exe, binDir, spawn, exists, platform, backoff, setTimer, clearTimer, now, makeFeed });
+    this.feed = null;
     this.on_ = on === true;
     this.name = NAME_PATTERN.test(name) ? name : DEFAULT_NAME;
     this.status = 'off';
@@ -93,12 +95,14 @@ export class AirPlay extends EventEmitter {
     this.#set('starting');
     let child;
     try {
-      child = this.spawn(this.exe, uxplayArgs(this.name), {
+      const feedArgs = this.#openFeed();
+      child = this.spawn(this.exe, [...uxplayArgs(this.name), ...feedArgs], {
         env: { ...process.env, PATH: `${this.binDir};${process.env.PATH ?? ''}` },
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (err) {
+      this.#closeFeed();
       this.#crashed(`could not start: ${err.message}`);
       return;
     }
@@ -107,7 +111,7 @@ export class AirPlay extends EventEmitter {
     let tail = '';
     const onData = (chunk) => {
       tail += String(chunk);
-      const lines = tail.split(/\r?\n/);
+      const lines = tail.split(/\r\n|\r|\n/); // progress lines end in a bare CR
       tail = lines.pop();
       for (const line of lines) if (this.child === child) this.#line(line);
     };
@@ -116,11 +120,13 @@ export class AirPlay extends EventEmitter {
     child.on('error', (err) => {
       if (this.child !== child) return;
       this.child = null;
+      this.#closeFeed();
       this.#crashed(err.message);
     });
     child.on('exit', (code, signal) => {
       if (this.child !== child) return;
       this.child = null;
+      this.#closeFeed();
       if (this.on_) this.#crashed(`stopped (${signal ?? `code ${code}`})`);
     });
   }
@@ -128,6 +134,7 @@ export class AirPlay extends EventEmitter {
   #line(raw) {
     const line = raw.trim();
     if (!line) return;
+    this.feed?.line(line);
     if (/Initialized server socket|server_info|Listening|ready/i.test(line) && this.status === 'starting') {
       this.failures = 0;
       this.#set('ready');
@@ -151,6 +158,35 @@ export class AirPlay extends EventEmitter {
     }
   }
 
+  /** The temp files for song info, cover art and the connection signal; failing here only loses song info. */
+  #openFeed() {
+    this.#closeFeed();
+    try {
+      const feed = this.makeFeed();
+      const args = feed.open();
+      feed.on('now', (info) => this.emit('now', info));
+      feed.on('art', (image) => this.emit('art', image));
+      feed.on('disconnected', () => {
+        if (this.status === 'playing') {
+          this.#set('ready');
+          this.emit('log', 'AirPlay sender disconnected');
+        }
+      });
+      this.feed = feed;
+      return args;
+    } catch (err) {
+      this.emit('log', `AirPlay song info unavailable: ${err.message}`);
+      return [];
+    }
+  }
+
+  #closeFeed() {
+    const feed = this.feed;
+    this.feed = null;
+    feed?.close();
+    feed?.removeAllListeners();
+  }
+
   #crashed(why) {
     this.device = '';
     if (!this.on_) return;
@@ -169,6 +205,7 @@ export class AirPlay extends EventEmitter {
     const child = this.child;
     this.child = null;
     this.device = '';
+    this.#closeFeed();
     if (!child) return;
     try {
       if (this.platform === 'win32' && child.pid) {
