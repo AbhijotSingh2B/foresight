@@ -58,7 +58,9 @@ function Send-Control($session, $line) {
 }
 
 $manager = $null
-$reader = [Console]::In.ReadLineAsync()
+# Console.In is a synchronised reader: its ReadLineAsync blocks until a line comes. Read the raw stdin stream instead.
+$stdin = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
+$reader = $stdin.ReadLineAsync()
 while (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) {
     $line = 'null'
     try {
@@ -73,7 +75,7 @@ while (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) {
     if ($reader.Wait(1000)) {
         $command = $reader.Result
         if ($null -eq $command) { exit }
-        $reader = [Console]::In.ReadLineAsync()
+        $reader = $stdin.ReadLineAsync()
         try { if ($session) { Send-Control $session $command; Start-Sleep -Milliseconds 60 } } catch { }
     }
 }
