@@ -9,7 +9,18 @@ In progress (branches, not live):
 Later: showcase shows (Trust Issues, STT first; roadmap), Pi/Radxa box idea (roadmap), simulator lag (fire beat-locked flashes on the predicted beat), test:changed speed-up, one-file-per-effect split.
 
 AirPlay is LIVE and works from the owner's iPhone (19 Dec). Next, in order:
-1. Echo in Delayed mode: UxPlay plays to the speakers and the sound also reaches the cable, so it is heard twice (3 s apart). Fix: when Delayed mode is on, start UxPlay with its WASAPI sink on CABLE Input (device by name), in Live mode on the default device; restart UxPlay on a mode change. Don't change Windows settings.
+1. Echo in Delayed mode: owner reports it fixed itself (19 Dec, cause unknown; likely the PC output was moved to CABLE Input). If the echo comes back: start UxPlay with its WASAPI sink on CABLE Input when Delayed mode is on.
 2. AirPlay song info: now playing doesn't show the AirPlay song (no Windows media session). Use UxPlay `-md <file>` (metadata: title, artist, album) and `-ca <file>` (cover art) and feed them into now playing as a source.
 3. Artwork: show cover art on the Use page (AirPlay `-ca`; Windows media session Thumbnail for Spotify/YouTube).
 4. Owner wants an Apple Music-like Use page: big artwork, title/artist, scrubber and controls, blurred artwork colours as the background. Build on proto/approachable-ui (26aef1c: pads padding fix, small "That wasn't a drop", Light timing in Sound; its web/server tests never finished) and move the AirPlay card into #slot-airplay.
+
+## Everything done on 19 Dec 2026
+- Now playing watcher fixed (reads stdin without blocking); playback controls live (slider, back/restart, play/pause, next).
+- Live/Delayed pill on the Use page and a top-bar delay indicator (ready, filling, problem).
+- Light timing (-300..+300 ms, saved for Live and Delayed separately; Live can only go later) and Sync check (20 s white flashes at 120 BPM with page clicks).
+- AirPlay receiver: UxPlay 1.74 built under C:\Users\user\.tools (MSYS2 portable + UCRT64 GStreamer, nothing on PATH), Setup switch with status, works from the owner's iPhone.
+- Redesign prototype on proto/approachable-ui (not live): Setup in 5 groups, simpler Use page, phone grid of systems, pads fix. Proposal in docs/ui-redesign-proposal.md on that branch. Owner OK'd putting it live after the fixes.
+- Research: docs/receivers-research.md (Spotify go-librespot, AirPlay UxPlay, YouTube cast, Google Cast not possible).
+- Roadmap ideas: Pi/Radxa always-on box (Radxa Zero 3W 2 GB budget pick), ESP-served remote page, cheaper box options, pre-planned showcase shows (one file per song; first Trust Issues and STT, maybe later Petrol and Be The One).
+- Answered: GPU processing not worth it (frame cost 0.2-0.6 ms; the page preview is the real cost); a browser can't send DDP (UDP), but can drive WLED over its websocket from a page on the home network.
+- Watch: Delay audio log showed 7,000-32,000 samples dropped per 10 s in Delayed mode (possible small skips).
