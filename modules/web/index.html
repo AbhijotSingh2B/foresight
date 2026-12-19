@@ -215,6 +215,20 @@
           <p class="hint" id="delay-state" role="status"></p>
           <p class="hint" id="delay-hint">Send Spotify or your browser to CABLE Input in Windows sound settings.</p>
         </section>
+        <section class="rows" id="timing-box" aria-labelledby="h-timing" hidden>
+          <h3 class="h" id="h-timing">Light timing</h3>
+          <div class="slider">
+            <div class="slider-head"><label for="timing-ms">Lights later (<span id="timing-mode">Live</span>)</label><output id="o-timing-ms" for="timing-ms">0 ms</output><span class="rhost" id="rh-timing"></span></div>
+            <input id="timing-ms" type="range" min="0" max="300" step="1" value="0" aria-describedby="timing-note timing-hint">
+          </div>
+          <div class="btn-row">
+            <button type="button" class="b chip" id="timing-minus" aria-label="10 milliseconds earlier">-10</button>
+            <button type="button" class="b chip" id="timing-plus" aria-label="10 milliseconds later">+10</button>
+            <button type="button" class="b chip" id="sync-check" aria-pressed="false">Sync check</button>
+          </div>
+          <p class="hint" id="timing-note">Live mode can't run ahead of the sound.</p>
+          <p class="hint" id="timing-hint">Sync check flashes the strip and clicks for 20 s. Clicks play from this device; for Delayed mode use the PC page. Move the slider until each flash lands on a click.</p>
+        </section>
         <section aria-labelledby="h-log">
           <h3 class="h" id="h-log">Event log</h3>
           <textarea class="log-text" id="log-text" readonly spellcheck="false" aria-labelledby="h-log" wrap="off"></textarea>

@@ -3,7 +3,8 @@ import { AutoSystem } from './auto-system.js';
 import { MAX_LEDS, SHOW_DEFAULTS } from './settings.js';
 import { sanitiseSettings } from './messages.js';
 import { dimToFit, effectiveLimit } from './power.js';
-import { DELAY_DEFAULT, DELAY_RANGE, History, LagEase, NOTHING_YET } from './lookahead.js';
+import { DELAY_DEFAULT, DELAY_RANGE, History, LagEase, NOTHING_YET, clampTiming, validTiming } from './lookahead.js';
+import { SyncCheck } from './sync-check.js';
 
 const FRAME_MS = 25;
 const FALLBACK_AFTER_MS = 100;
@@ -69,6 +70,7 @@ export class ShowLoop extends EventEmitter {
     const saved = store.data.delay;
     this.delayInfo = { on: saved?.on === true, seconds: validSeconds(saved?.seconds) ? saved.seconds : DELAY_DEFAULT, ready: false, input: '', output: '', problem: '' };
     this.delayKey = 'false|';
+    this.sync = new SyncCheck();
     this.themeTags = { key: null, at: -Infinity, list: [] };
   }
 
@@ -91,7 +93,10 @@ export class ShowLoop extends EventEmitter {
       this.#guard('audio', () => this.audio.start());
     }
     if (this.nowPlaying) {
-      this.#listen(this.nowPlaying, 'change', (song) => this.#guard('songs', () => this.refiner?.track(song)));
+      this.#listen(this.nowPlaying, 'change', (song) => {
+        this.setSyncCheck(false);
+        this.#guard('songs', () => this.refiner?.track(song));
+      });
       this.#listen(this.nowPlaying, 'seek', (seek) => this.#guard('songs', () => this.#onSeek(seek)));
       this.#guard('songs', () => this.nowPlaying.start?.());
       this.#guard('songs', () => this.refiner?.track(this.nowPlaying.current));
@@ -207,6 +212,40 @@ export class ShowLoop extends EventEmitter {
     this.#logDelay();
   }
 
+  /** Light timing in ms for 'live' or 'delayed'; positive fires the lights later. Live mode can't run ahead of the sound. */
+  setTiming(mode, ms) {
+    if (!['live', 'delayed'].includes(mode) || !validTiming(ms)) return;
+    const timing = (this.store.data.timing ??= { live: 0, delayed: 0 });
+    const next = clampTiming(mode, ms);
+    if (timing[mode] === next) return;
+    timing[mode] = next;
+    this.store.save();
+    this.emit('timing', { mode, ms: next });
+  }
+
+  get timing() {
+    const { live = 0, delayed = 0 } = this.store.data.timing ?? {};
+    return { live, delayed, mode: this.#wantedDelay() > 0 ? 'delayed' : 'live' };
+  }
+
+  // Milliseconds the lights are shifted by in the mode in force.
+  #offsetMs() {
+    const t = this.timing;
+    return t.mode === 'delayed' ? t.delayed : Math.max(0, t.live);
+  }
+
+  /** The lag the show is drawn at: the delay plus the timing offset (a later light is drawn for an earlier sound). */
+  #lagTarget() {
+    return Math.max(0, this.#wantedDelay() + this.#offsetMs() / 1000);
+  }
+
+  setSyncCheck(on) {
+    if (on === this.sync.on) return;
+    if (on) this.sync.begin(this.wall());
+    else this.sync.end();
+    this.emit('syncCheck', { on });
+  }
+
   setWatching(on) {
     if (on === this.watching || !this.device) return;
     this.watching = on;
@@ -234,7 +273,7 @@ export class ShowLoop extends EventEmitter {
 
   /** What every setting the page can change goes back to. */
   get defaults() {
-    return { show: { ...SHOW_DEFAULTS }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: DELAY_DEFAULT }, powerLimit: 0 };
+    return { show: { ...SHOW_DEFAULTS }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: DELAY_DEFAULT }, timing: { live: 0, delayed: 0 }, powerLimit: 0 };
   }
 
   get systemSliders() {
@@ -329,6 +368,8 @@ export class ShowLoop extends EventEmitter {
       power: { limit: this.store.data.powerLimit, device: target.connected ? target.status.maxMilliamps ?? 0 : DEFAULT_POWER.maxMilliamps },
       audio: { ...this.audioInfo },
       delay: { ...this.delayInfo, active: this.#wantedDelay() },
+      timing: this.timing,
+      syncCheck: this.sync.info(),
       rate: this.rate,
     };
   }
@@ -634,6 +675,15 @@ export class ShowLoop extends EventEmitter {
       this.count = target.count;
       this.show.resize(this.count);
     }
+    if (this.sync.on) {
+      const wall = this.wall();
+      if (this.sync.finished(wall)) this.setSyncCheck(false);
+      else {
+        this.lastFrame = this.sync.frame(this.count, wall, this.#offsetMs(), this.now() / 1000);
+        this.#guard('leds', () => this.#output(this.lastFrame, target));
+        return;
+      }
+    }
     const heard = this.#stepDelay();
     this.#guard('songs', () => this.#applySongHints(heard ? heard.time : this.music.time, this.ease.lag));
     this.#guard('songs', () => this.#noteTempo());
@@ -650,8 +700,8 @@ export class ShowLoop extends EventEmitter {
     const wanted = this.#wantedDelay();
     const dt = Number.isFinite(this.lastT) ? t - this.lastT : FIRST_STEP_S;
     this.lastT = t;
-    this.ease.target = wanted;
-    if (wanted > 0 || this.ease.lag > 0) {
+    this.ease.target = this.#lagTarget();
+    if (wanted > 0 || this.ease.target > 0 || this.ease.lag > 0) {
       this.#guard('delay', () => this.history.record(t, this.analyser, this.analyser.tempo.beatAt(this.analyser.time)));
       this.ease.step(dt);
     }
