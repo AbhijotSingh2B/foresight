@@ -7,7 +7,7 @@ import { ladderBeats } from '../ladder.js';
 import { FPS, fakeMusic, flashTimes, rgbMean } from './helpers.js';
 
 const DROP_AT = 12;
-const make = (settings = {}) => new ConcertShow({ count: 30, settings: { theme: 'sunset', brightness: 0.8, energy: 0.8, ...settings } });
+const make = (settings = {}, sliders) => new ConcertShow({ count: 30, settings: { theme: 'sunset', brightness: 0.8, energy: 0.8, ...settings }, sliders });
 
 // Runs to `until`, with a drop at DROP_AT that is known in advance when `known` is set.
 function run(show, until, { known, biggest, strength = 0.5, momentBefore = 'groove', momentAfter = 'drop', bpm = 120, from = 0, dropAt = DROP_AT } = {}) {
@@ -91,8 +91,8 @@ test('accents after a drop come about every 1.35 s at any tempo', () => {
   }
 });
 
-test('the strip fills from the centre as a known drop approaches', () => {
-  const frames = run(make({ autoStrobe: false }), 11.9, { known: true, biggest: false });
+test('the old strip fills from the centre as a known drop approaches', () => {
+  const frames = run(make({ autoStrobe: false }, { buildVariety: 0, holdCap: 60 }), 11.9, { known: true, biggest: false });
   const lit = (t) => {
     const { rgb } = between(frames, t, t + 0.03)[0].frame;
     const level = (i) => rgb[i * 3] + rgb[i * 3 + 1] + rgb[i * 3 + 2];
@@ -108,7 +108,7 @@ test('one main colour per part: it changes at a drop, not on the beat', () => {
     const top = Math.max(rgb[k], rgb[k + 1], rgb[k + 2]);
     return [rgb[k], rgb[k + 1], rgb[k + 2]].map((v) => Math.round((v / top) * 20)).join();
   };
-  const frames = run(make(), 20, { momentAfter: 'groove' });
+  const frames = run(make({}, { buildVariety: 0, holdCap: 60 }), 20, { momentAfter: 'groove' });
   const before = new Set(between(frames, 2, 11.9).map(hue));
   const after = new Set(between(frames, 16, 20).map(hue));
   assert.equal(before.size, 1);
@@ -139,7 +139,7 @@ test('strobe off means no ladder and no strobe', () => {
 });
 
 test('a known drop that never comes leaves the strip lit again', () => {
-  const show = make();
+  const show = make({}, { holdCap: 60 });
   let last;
   for (let f = 0; f <= 15 * FPS; f++) {
     const t = f / FPS;
