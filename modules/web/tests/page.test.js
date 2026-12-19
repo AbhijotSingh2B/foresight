@@ -108,6 +108,50 @@ test('page against the fake server', async (t) => {
     assert.ok(document.documentElement.style.props['--accent']);
   });
 
+  await t.test('transport shows the song position, and the buttons and slider send media messages', async () => {
+    assert.equal(el('transport').hidden, false);
+    assert.equal(el('scrub').hidden, false);
+    assert.match(el('time-now').textContent, /^\d:\d\d$/);
+    assert.equal(el('time-total').textContent, '1:30');
+    assert.equal(el('seek').max, '90');
+    assert.equal(el('media-toggle').getAttribute('aria-label'), 'Pause');
+    sent.length = 0;
+    el('media-back').dispatch('pointerdown');
+    el('media-toggle').dispatch('pointerdown');
+    el('media-next').dispatch('pointerdown');
+    assert.deepEqual(sent, [{ type: 'media', action: 'back' }, { type: 'media', action: 'toggle' }, { type: 'media', action: 'next' }]);
+    await sleep(250);
+    assert.equal(el('media-toggle').getAttribute('aria-label'), 'Play');
+    assert.equal(el('icon-pause').hidden, true);
+    el('media-toggle').dispatch('pointerdown');
+    await sleep(250);
+    assert.equal(el('media-toggle').getAttribute('aria-label'), 'Pause');
+  });
+
+  await t.test('slider seeks on release only, and arrows nudge 5 s', async () => {
+    sent.length = 0;
+    el('seek').value = '40';
+    el('seek').dispatch('input');
+    el('seek').value = '41';
+    el('seek').dispatch('input');
+    assert.equal(el('time-now').textContent, '0:41');
+    assert.deepEqual(sent, []);
+    el('seek').dispatch('change');
+    assert.deepEqual(sent, [{ type: 'media', action: 'seek', seconds: 41 }]);
+    await sleep(250);
+    assert.ok(Number(el('seek').value) >= 41 && Number(el('seek').value) < 46);
+    sent.length = 0;
+    const before = Number(el('seek').value);
+    let prevented = false;
+    el('seek').dispatch('keydown', { key: 'ArrowRight', preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(sent[0].action, 'seek');
+    assert.ok(Math.abs(sent[0].seconds - (before + 5)) < 2.5);
+    sent.length = 0;
+    el('seek').dispatch('keydown', { key: 'a' });
+    assert.deepEqual(sent, []);
+  });
+
   await t.test('draws frames from the selected view', () => {
     assert.ok(drawCalls.arc > 40, 'LEDs drawn');
   });

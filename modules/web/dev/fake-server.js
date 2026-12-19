@@ -97,6 +97,27 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
   });
 
   const now = () => (Date.now() - started) / 1000;
+  // A pretend media player: 90 s songs, SONG=n keeps one song on repeat, NOSEEK=1 plays like a player that cannot seek.
+  const player = { index: Number(process.env.SONG) || 0, base: 0, ref: 0, playing: true, seekable: process.env.NOSEEK !== '1' };
+  function playerPosition() {
+    let position = player.playing ? player.base + now() - player.ref : player.base;
+    if (position >= 90) {
+      if (process.env.SONG === undefined) player.index = (player.index + 1) % SONGS.length;
+      position %= 90;
+      Object.assign(player, { base: position, ref: now() });
+    }
+    return position;
+  }
+  function playerMedia({ action, seconds }) {
+    const position = playerPosition();
+    const to = (pos) => Object.assign(player, { base: Math.min(Math.max(pos, 0), 90), ref: now() });
+    if (action === 'toggle') { to(position); player.playing = !player.playing; }
+    else if (action === 'next') { player.index = (player.index + 1) % SONGS.length; to(0); }
+    else if (action === 'back') {
+      if (position > 3 && player.seekable) to(0);
+      else { player.index = (player.index + SONGS.length - 1) % SONGS.length; to(0); }
+    } else if (action === 'seek' && player.seekable && Number.isFinite(seconds)) to(seconds);
+  }
   const bpm = () => (world.tapBpm && now() < world.tapUntil ? world.tapBpm : BPM);
 
   function timeline(t) {
@@ -193,8 +214,8 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
   function state() {
     const t = now();
     const { beat, moment, build } = timeline(t);
-    const song = SONGS[process.env.SONG !== undefined ? Number(process.env.SONG) % SONGS.length : Math.floor(t / 90) % SONGS.length];
-    const songAge = t % 90;
+    const songAge = playerPosition();
+    const song = SONGS[player.index % SONGS.length];
     const strobing = (moment === 'drop' && settings.autoStrobe && settings.strobeMode !== 'off') || world.strobe;
     return {
       type: 'state',
@@ -202,7 +223,7 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
       levels: { bass: Math.random(), low: Math.random(), mid: Math.random(), high: Math.random(), air: Math.random() },
       effect: moment === 'drop' ? 'strobe' : settings.effect === 'auto' ? 'pulse' : settings.effect,
       strobing,
-      song: { ...song, playing: true, position: songAge, duration: 90 },
+      song: { ...song, playing: player.playing, position: songAge, elapsed: songAge, duration: 90, seekable: player.seekable, canNext: true, canPrev: true },
       refining: songAge < 4 && t > 90,
       wled: { connected: true, host: '192.168.1.50', name: 'WLED-desk', version: '16.0.1', count, typeId: 'ws2812b', brightness: 128, maxMilliamps: 850, milliampsPerLed: 20, live: world.output, fps: 38, signal: 70, milliamps: lastLimited.milliamps, output: world.output },
       sim: { typeId: world.ledType ?? 'ws2812b', following: world.ledType === null, milliamps: lastLimited.milliamps, limited: lastLimited.limited, fps: 40, count },
@@ -246,6 +267,7 @@ export function startFakeServer({ port = 4190, count = Number(process.env.LEDS) 
           else if (message.pad === 'drop' && message.on) triggerDrop();
           break;
         case 'tap': world.tapBpm = 120 + Math.round(Math.random() * 20); world.tapUntil = now() + 60; break;
+        case 'media': playerMedia(message); break;
         case 'notDrop': world.dropUntil = 0; break;
         case 'sim': world.ledType = message.typeId; break;
         case 'output': world.output = Boolean(message.on); break;

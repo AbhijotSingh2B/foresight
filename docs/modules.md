@@ -155,6 +155,12 @@ Runs `helper.py` (PyAudioWPatch, WASAPI). Sends real-time zeros while the PC is 
 ```js
 const n = new NowPlaying();     // EventEmitter 'change'; n.current = { key, title, artist, duration, position, playing } | null
 n.positionAt(Date.now())        // seconds, or null if unknown
+n.control('toggle' | 'next' | 'back' | 'seek', seconds)  // line sent to the player, or null
+```
+
+`current` also has `seekable`, `canNext`, `canPrev` (from the session's playback controls). `control` writes one line to the watcher's stdin (`toggle`, `next`, `prev`, `seek <100 ns ticks>`), which calls `TryTogglePlayPauseAsync`, `TrySkipNextAsync`, `TrySkipPreviousAsync` or `TryChangePlaybackPositionAsync` on the current session and answers with a fresh snapshot at once (no new PowerShell per press). `back` sends `seek 0` when the song is more than 3 s in (and seekable), otherwise `prev`. A seek sets the position at once and ignores stale reports for 1.5 s. `seek` events (`{ position, key, manual }`) fire for our own seeks and for any jump over 2 s in the player's position. The show loop answers a seek by letting a remembered drop play again, and the refiner drops its partial recording (`seeked()`); the event log gets `Seeked to m:ss`.
+
+```js
 const m = new SongMemory(file);
 m.recordDrop(key, position, { manual }); m.removeDropNear(key, position); m.recordTempo(key, bpm);
 m.get(key)                      // { bpm, plays, drops: [{ at, seen, manual }] } | null
@@ -213,6 +219,7 @@ Messages from page, all JSON:
 - `{ type: 'slider', system, id, value }` sets one slider (`system` is a system id or `'auto'`); the server clamps it to the config's min and max, ignores unknown ids, saves it in `settings.json` as `systemSliders`, and broadcasts `sliders`
 - `{ type: 'teachSongs', on }`: when off (the default), pads (Drop, "that wasn't a drop") still play live but nothing is written to `data/songs.json`; automatic detection and the Remember button are unchanged. `state.teachSongs` is the current value
 - `{ type: 'phone', on }` (PC page only)
+- `{ type: 'media', action: 'toggle' | 'back' | 'next' }` and `{ type: 'media', action: 'seek', seconds }` (0 to 86400): play/pause, restart or previous track, next track, and seek, on the player that is playing. Phones may send them too. `state.song` carries `elapsed` (seconds now, null if unknown), `seekable`, `canNext`, `canPrev`; the page interpolates `elapsed` between states and hides the slider when `seekable` is false
 
 `phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
 

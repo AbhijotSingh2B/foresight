@@ -18,6 +18,14 @@ test('accepts well-formed messages', () => {
   assert.deepEqual(parse({ type: 'output', on: false }), { type: 'output', on: false });
 });
 
+test('media messages: three plain actions and a bounded seek', () => {
+  for (const action of ['toggle', 'back', 'next']) assert.deepEqual(parse({ type: 'media', action, seconds: 5 }), { type: 'media', action });
+  assert.deepEqual(parse({ type: 'media', action: 'seek', seconds: 61.5 }), { type: 'media', action: 'seek', seconds: 61.5 });
+  for (const m of [{ action: 'seek' }, { action: 'seek', seconds: -1 }, { action: 'seek', seconds: '5' }, { action: 'seek', seconds: 1e9 }, { action: 'stop' }, {}]) {
+    assert.equal(parse({ type: 'media', ...m }), null, JSON.stringify(m));
+  }
+});
+
 test('ignores bad messages', () => {
   const bad = [
     'not json', '[]', 'null', '42', '{}', { type: 'nope' }, { type: 5 },

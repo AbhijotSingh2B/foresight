@@ -37,6 +37,21 @@
       <h1 class="song-title" id="song-title">Waiting for the show</h1>
       <p class="meta"><span class="song-artist" id="song-artist"></span><span id="moment">--</span><span id="effect-name"></span><span id="song-learning"></span></p>
       <div class="build idle" id="build" role="progressbar" aria-label="Build-up" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="build-fill" id="build-fill"></div></div>
+      <div class="transport" id="transport" hidden>
+        <div class="scrub" id="scrub">
+          <span class="time" id="time-now" aria-hidden="true">0:00</span>
+          <input type="range" class="seek" id="seek" min="0" max="0" step="1" value="0" aria-label="Playback position">
+          <span class="time" id="time-total" aria-hidden="true">0:00</span>
+        </div>
+        <div class="transport-row">
+          <div class="transport-buttons" role="group" aria-label="Playback">
+            <button type="button" class="b icon-b" id="media-back" aria-label="Back: restart this song, press again for the previous song"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M6 5h2v14H6z"/><path d="M20 5v14L9.5 12z"/></svg></button>
+            <button type="button" class="b icon-b" id="media-toggle" aria-label="Pause"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path id="icon-play" d="M8 5v14l11-7z"/><path id="icon-pause" hidden d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+            <button type="button" class="b icon-b" id="media-next" aria-label="Next song"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M16 5h2v14h-2z"/><path d="M4 5v14l10.5-7z"/></svg></button>
+          </div>
+          <p class="hint" id="seek-note" role="status" hidden>This player cannot seek.</p>
+        </div>
+      </div>
     </div>
     <div class="tempo">
       <div class="bar-dots" id="bar-dots" aria-hidden="true"></div>

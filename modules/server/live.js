@@ -116,6 +116,7 @@ export class LiveHub {
         this.loop.notDrop();
         this.eventLog?.add("Marked: that wasn't a drop");
         break;
+      case 'media': this.loop.media(msg.action, msg.seconds); break;
       case 'sim': this.loop.setSim(msg.typeId); break;
       case 'powerLimit': this.loop.setPowerLimit(msg.milliamps); break;
       case 'system': this.loop.system.choose(msg.id); break;
