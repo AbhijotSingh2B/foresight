@@ -10,7 +10,7 @@ export function createPads({ send, isOnline, onHold = () => {} }) {
   const buttons = Object.fromEntries([...HOLD_PADS, ...TAP_PADS].map((name) => [name, $(`pad-${name}`)]));
   const notDrop = $('not-drop');
   const held = new Set();
-  const bar = document.querySelector('.pads');
+  const bar = $('pads-bar');
   if (bar && typeof ResizeObserver === 'function') {
     new ResizeObserver(() => document.documentElement.style.setProperty('--pads-h', `${bar.offsetHeight}px`)).observe(bar);
   }
