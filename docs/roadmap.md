@@ -74,3 +74,4 @@ Run the whole app on a Raspberry Pi: the phone sends music by AirPlay 2 (shairpo
 - Check CPU on the Zero 2 W: analyser at 93.75 frames/s plus the 40 fps loop.
 - Cheaper remote-only option: an ESP32 (or WLED itself, if it still serves custom files) hosting the page and relaying websocket to DDP. Mic listening there needs https, which is awkward on an ESP.
 - Cheaper than a Pi 4 kit: Pi Zero 2 W board alone (own charger, SD, USB audio); a used thin client or mini PC (Dell Wyse, HP t-series, Lenovo Tiny), which can run the app on Windows as is; an old laptop; a used Pi 4.
+- Budget pick: Radxa Zero 3W (Wi-Fi) or 3E (Ethernet, no Wi-Fi), 2 GB, RK3566 4x A55, Debian/Ubuntu arm64; add a USB audio dongle (no jack). Smaller community than Pi.
