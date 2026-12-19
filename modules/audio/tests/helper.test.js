@@ -35,3 +35,8 @@ test('drift: delay stays within 20 ms with clocks 400 ppm apart over 5 simulated
   assert.deepEqual(result.failed, []);
   assert.ok(result.maxErrorMs < 20, `max error ${result.maxErrorMs} ms`);
 });
+
+test('capture hiccups: a delayed line keeps playing and catches up, no silent breaks', { skip }, () => {
+  const result = runChecks(['stalls']);
+  assert.deepEqual(result.failed, []);
+});

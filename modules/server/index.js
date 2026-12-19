@@ -68,6 +68,10 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   loop.on('system', ({ active, by, reason }) => eventLog.add(`System ${active}, ${by === 'auto' ? `Auto: ${reason}` : by === 'you' ? 'picked by you' : 'remembered for this song'}`));
   loop.on('pick', (note) => eventLog.add(note));
   loop.on('delay', ({ on, seconds, problem }) => eventLog.add(`Delayed mode ${on ? `on, ${seconds} s` : 'off'}${problem ? `, problem: ${problem}` : ''}`));
+  audio?.on('glitches', ({ seconds, underruns = 0, dropped = 0, deviceUnderflows = 0, inputOverflows = 0 }) => {
+    const extra = [deviceUnderflows && `${deviceUnderflows} speaker buffer underflows`, inputOverflows && `${inputOverflows} capture overflows`].filter(Boolean);
+    eventLog.add(`Delay audio: ${underruns} underruns, ${dropped} dropped in the last ${seconds} s${extra.length ? `, ${extra.join(', ')}` : ''}`);
+  });
   loop.on('settings', (settings) => eventLog.settings(settings));
   loop.on('event', (event) => eventLog.event(event));
 

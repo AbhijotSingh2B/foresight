@@ -25,6 +25,7 @@ if (mode === 'missing-package') {
   // Answers every delay command with a report that echoes what it was told, so tests can see the commands.
   process.stdout.write(json({ type: 'format', rate: 48000, device: 'Fake' }));
   process.stdout.write(json({ type: 'delay', ready: true, input: 'CABLE Output', output: 'Speakers', problem: '' }));
+  process.stdout.write(json({ type: 'glitches', seconds: 10, underruns: 2, dropped: 5, deviceUnderflows: 1, inputOverflows: 0 }));
   let pending = '';
   process.stdin.on('data', (chunk) => {
     pending += chunk;

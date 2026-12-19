@@ -185,6 +185,7 @@ export class AudioCapture extends EventEmitter {
     else if (json.type === 'delay') {
       this.#emitDelay({ ready: json.ready === true, input: json.input ?? '', output: json.output ?? '', problem: json.problem ?? '' });
     } else if (json.type === 'status') this.emit('status', json);
+    else if (json.type === 'glitches') this.emit('glitches', json);
     else if (json.type === 'error') this.#report(json.message);
   }
 

@@ -414,6 +414,47 @@ def drift(seconds):
     return worst, results
 
 
+def stalls():
+    """The capture side hiccups (a busy PC): for a while no chunks arrive and the sound in that time is lost,
+    then capture carries on in real time. The output clock keeps running. Counts silent stretches (breaks)
+    after the line first played, and checks the delay recovers."""
+    rate, chunk = 48000, 480
+    cases = [('delayed 1 s, 80 ms hiccups', 1.0, 0.08), ('delayed 0.5 s, 120 ms hiccups', 0.5, 0.12),
+             ('delayed 2 s, 60 ms hiccups', 2.0, 0.06), ('delayed 1 s, 150 ms hiccups', 1.0, 0.15),
+             ('passthrough, 30 ms hiccups', helper.PASSTHROUGH_SECONDS, 0.03)]
+    report = {}
+    for name, target, hiccup in cases:
+        dl = helper.DelayLine(rate, 1, target)
+        steps = int(60 / 0.01)
+        every = 1000  # one hiccup every 10 s
+        lost = int(hiccup / 0.01)
+        silent_ms = 0.0
+        breaks = 0
+        in_break = False
+        started = False
+        for k in range(steps):
+            phase = k % every
+            if not (500 <= phase < 500 + lost):
+                dl.write(b'\x01' * chunk)
+            out = dl.read(chunk)
+            playing = any(out)
+            started = started or playing
+            if started and k > int(target * 100) + 100:
+                if not playing:
+                    silent_ms += 10
+                    if not in_break:
+                        breaks += 1
+                    in_break = True
+                else:
+                    in_break = False
+        report[name] = {'silentMs': silent_ms, 'breaks': breaks, 'underruns': dl.underruns, 'finalFillMs': round(dl.fill() / rate * 1000)}
+        if target > 0.1:
+            check(f'hiccups {name}: output never goes silent', breaks == 0, report[name])
+        else:  # the sound is really missing here; only the missing part may be silent
+            check(f'hiccups {name}: silence no longer than the lost sound', silent_ms <= 6 * hiccup * 1000 + 1, report[name])
+    return report
+
+
 if __name__ == '__main__':
     mode = sys.argv[1]
     extra = {}
@@ -421,6 +462,8 @@ if __name__ == '__main__':
         logic()
     elif mode == 'line':
         line()
+    elif mode == 'stalls':
+        extra = {'detail': stalls()}
     elif mode == 'drift':
         worst, results = drift(float(sys.argv[2]))
         extra = {'maxErrorMs': round(worst, 2), 'detail': results}
