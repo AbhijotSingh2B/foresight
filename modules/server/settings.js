@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { sanitiseSettings } from './messages.js';
 import { DELAY_DEFAULT, DELAY_RANGE, clampTiming, validTiming } from './lookahead.js';
 import { POWER_LIMIT_RANGE } from './power.js';
+import { cleanPreviewStrip } from './preview-strip.js';
 
 export const SHOW_DEFAULTS = {
   theme: 'neon',
@@ -54,6 +55,7 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
     show: { ...SHOW_DEFAULTS, ...showSaved },
     sensitivity,
     count: isInt(saved.count, 1, MAX_LEDS) ? saved.count : 30,
+    previewStrip: cleanPreviewStrip(saved.previewStrip),
     typeId: typeof saved.typeId === 'string' ? saved.typeId : 'ws2812b',
     output: saved.output === true,
     genreLookup: saved.genreLookup !== false,

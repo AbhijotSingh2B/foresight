@@ -1,5 +1,6 @@
 import { DELAY_RANGE, TIMING_MODES, validTiming } from './lookahead.js';
 import { POWER_LIMIT_RANGE } from './power.js';
+import { validPreviewStrip } from './preview-strip.js';
 
 export const MAX_MESSAGE_BYTES = 4096;
 
@@ -70,6 +71,8 @@ export function parseMessage(data, ledTypes) {
         return { type: 'sim', typeId: msg.typeId };
       }
       return null;
+    case 'previewStrip':
+      return validPreviewStrip(msg.perMetre, msg.metres) ? { type: 'previewStrip', perMetre: msg.perMetre, metres: msg.metres } : null;
     case 'powerLimit': {
       const { milliamps } = msg;
       const fits = Number.isInteger(milliamps) && milliamps >= POWER_LIMIT_RANGE.min && milliamps <= POWER_LIMIT_RANGE.max;
