@@ -206,7 +206,7 @@ test('a simulated LED type never reaches the device', () => {
   ctx.loop.stop();
 });
 
-test('count and type follow the device, else the saved values', () => {
+test('count and type follow the device, else the preview strip', () => {
   const device = new FakeDevice({ connected: false });
   const ctx = makeLoop({ device });
   ctx.feed(30);
@@ -217,7 +217,33 @@ test('count and type follow the device, else the saved values', () => {
   assert.equal(ctx.loop.store.data.count, 12);
   device.status = { connected: false };
   ctx.feed(30);
+  assert.equal(ctx.show().count, 30);
+  ctx.loop.stop();
+});
+
+test('the preview strip sets the LED count with no ESP32, and the real strip wins with one', () => {
+  const device = new FakeDevice({ connected: false });
+  const ctx = makeLoop({ device });
+  ctx.loop.setPreviewStrip(144, 5);
+  ctx.feed(30);
+  assert.equal(ctx.show().count, 720);
+  assert.deepEqual(ctx.loop.state().previewStrip, { perMetre: 144, metres: 5, count: 720, real: false });
+  assert.equal(ctx.loop.state().sim.count, 720);
+  ctx.loop.setOutput(true);
+  device.status = { ...connected };
+  ctx.feed(30);
+  assert.equal(ctx.show().count, 12, 'the real strip count, never the preview strip');
+  assert.equal(ctx.loop.state().previewStrip.real, true);
+  assert.ok(device.sent.length > 0, 'the connected strip is sent frames');
+  for (const { bytes, channels } of device.sent.slice(-3).flat()) assert.equal(bytes.length / channels, 12, 'never more LEDs than the strip has');
+  ctx.loop.setPreviewStrip(60, 2);
+  ctx.feed(30);
   assert.equal(ctx.show().count, 12);
+  ctx.loop.setPreviewStrip(7, 9);
+  assert.deepEqual(ctx.loop.store.data.previewStrip, { perMetre: 60, metres: 2 }, 'invalid values are ignored');
+  device.status = { connected: false };
+  ctx.feed(30);
+  assert.equal(ctx.show().count, 120);
   ctx.loop.stop();
 });
 

@@ -14,6 +14,8 @@ import { wsUrl } from './format.js';
 import { ACCENTS, createAccentPicker } from './accent.js';
 import { createPages } from './pages.js';
 import { createSetupGroups } from './setup-groups.js';
+import { createArt } from './art.js';
+import { createStripSize } from './strip-size.js';
 
 let connection = 'connecting';
 let everLive = false;
@@ -31,6 +33,10 @@ const send = (message) => socket.send(message);
 const status = createStatusView();
 const speakers = createSpeakers({ send, isPhone: () => document.body.dataset.phone === 'true' });
 const transport = createTransport({ send });
+const art = createArt();
+const stripSize = createStripSize({ send });
+let themes = [];
+const paintTheme = (id) => art.setTheme(themes.find((theme) => theme?.id === id)?.colors);
 const eventLog = createEventLog();
 const controls = createControls({ send });
 const timing = createTiming({ send, resets: controls.resets, isPhone: () => document.body.dataset.phone === 'true' });
@@ -164,16 +170,22 @@ function handleMessage(message) {
       document.body.dataset.phone = message.isPhone ? 'true' : 'false';
       controls.applyHello(message);
       speakers.apply(message.speakers);
+      themes = Array.isArray(message.themes) ? message.themes : [];
+      paintTheme(message.settings?.theme);
+      stripSize.apply(message.previewStrip);
       timing.applyHello(message);
       paintVersion(message.version);
       eventLog.reset(message.log);
       break;
     case 'settings':
       controls.applySettings(message.settings ?? {});
+      if (message.settings?.theme) paintTheme(message.settings.theme);
       break;
     case 'state':
       status.apply(message);
       transport.apply(message);
+      art.apply(message.song);
+      stripSize.apply(message.previewStrip);
       preview.setLedfx(status.ledfxActive);
       controls.applyState(message);
       speakers.apply(message.speakers);

@@ -122,7 +122,7 @@ test('page against the fake server', async (t) => {
     assert.deepEqual(sent, [{ type: 'media', action: 'back' }, { type: 'media', action: 'toggle' }, { type: 'media', action: 'next' }]);
     await sleep(250);
     assert.equal(el('media-toggle').getAttribute('aria-label'), 'Play');
-    assert.equal(el('icon-pause').hidden, true);
+    assert.equal(el('media-toggle').dataset.playing, 'false');
     el('media-toggle').dispatch('pointerdown');
     await sleep(250);
     assert.equal(el('media-toggle').getAttribute('aria-label'), 'Pause');

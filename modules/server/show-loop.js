@@ -5,6 +5,7 @@ import { sanitiseSettings } from './messages.js';
 import { dimToFit, effectiveLimit } from './power.js';
 import { DELAY_DEFAULT, DELAY_RANGE, History, LagEase, NOTHING_YET, TIMING_MODES, clampTiming, validTiming } from './lookahead.js';
 import { SyncCheck } from './sync-check.js';
+import { cleanPreviewStrip, previewCount, validPreviewStrip } from './preview-strip.js';
 
 const FRAME_MS = 25;
 const FALLBACK_AFTER_MS = 100;
@@ -185,6 +186,18 @@ export class ShowLoop extends EventEmitter {
     this.simOverride = typeId;
   }
 
+  /** The strip the preview shows while no ESP32 is connected. A real strip always wins in #target(). */
+  setPreviewStrip(perMetre, metres) {
+    if (!validPreviewStrip(perMetre, metres)) return;
+    this.store.data.previewStrip = { perMetre, metres };
+    this.store.save();
+  }
+
+  previewStripInfo() {
+    const strip = cleanPreviewStrip(this.store.data.previewStrip);
+    return { ...strip, count: this.count, real: Boolean(this.device?.status?.connected) };
+  }
+
   setOutput(on) {
     this.store.data.output = on;
     this.store.save();
@@ -354,6 +367,7 @@ export class ShowLoop extends EventEmitter {
       song: song && { ...song, elapsed: this.nowPlaying.positionAt(this.wall()), drops: known?.drops ?? [], known: Boolean(known), mapped: Boolean(known?.map) },
       refining: Boolean(this.refiner?.refining),
       wled: { connected: false, count: target.count, typeId: target.typeId, ...this.device?.status, output: this.store.data.output },
+      previewStrip: this.previewStripInfo(),
       sim: {
         typeId: this.simOverride ?? target.typeId,
         following: this.simOverride === null,
@@ -556,6 +570,8 @@ export class ShowLoop extends EventEmitter {
     const { data } = this.store;
     const status = this.device?.status;
     let { count, typeId } = data;
+    // No ESP32: the preview strip chosen in the page. With one: its own count, so we never send more LEDs than it has.
+    if (!status?.connected) count = previewCount(cleanPreviewStrip(data.previewStrip));
     if (status?.connected) {
       if (Number.isInteger(status.count) && status.count >= 1 && status.count <= MAX_LEDS) count = status.count;
       if (this.leds.LED_TYPES[status.typeId]) typeId = status.typeId;

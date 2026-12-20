@@ -10,6 +10,10 @@ test('accepts well-formed messages', () => {
   assert.deepEqual(parse({ type: 'pad', pad: 'strobe', on: true }), { type: 'pad', pad: 'strobe', on: true });
   assert.deepEqual(parse({ type: 'pad', pad: 'burst' }), { type: 'pad', pad: 'burst', on: true });
   assert.deepEqual(parse({ type: 'tap', extra: 1 }), { type: 'tap' });
+  assert.deepEqual(parse({ type: 'previewStrip', perMetre: 144, metres: 5 }), { type: 'previewStrip', perMetre: 144, metres: 5 });
+  for (const bad of [{ perMetre: 100, metres: 1 }, { perMetre: 30, metres: 6 }, { perMetre: 30, metres: 0 }, { perMetre: '30', metres: 1 }, { perMetre: 30 }, {}]) {
+    assert.equal(parse({ type: 'previewStrip', ...bad }), null, JSON.stringify(bad));
+  }
   assert.deepEqual(parse({ type: 'sim', typeId: null }), { type: 'sim', typeId: null });
   assert.deepEqual(parse({ type: 'sim', typeId: 'sk6812' }), { type: 'sim', typeId: 'sk6812' });
   assert.deepEqual(parse({ type: 'powerLimit', milliamps: 500 }), { type: 'powerLimit', milliamps: 500 });

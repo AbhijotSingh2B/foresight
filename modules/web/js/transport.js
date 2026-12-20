@@ -42,6 +42,12 @@ export function createTransport({ send }) {
     return Math.min(Math.max(anchor.position + moved, 0), anchor.duration);
   };
 
+  // The filled part of the track, as a share of the width.
+  function fill(position) {
+    const share = anchor && anchor.duration > 0 ? Math.min(1, Math.max(0, position / anchor.duration)) : 0;
+    seek.style.setProperty('--p', `${(share * 100).toFixed(2)}%`);
+  }
+
   function paint(position) {
     const text = `${clock(position)}/${clock(anchor.duration)}`;
     if (text === shown) return;
@@ -49,6 +55,7 @@ export function createTransport({ send }) {
     setText($('time-now'), clock(position));
     setText($('time-total'), clock(anchor.duration));
     if (!dragging) seek.value = String(Math.floor(position));
+    fill(position);
     seek.setAttribute('aria-valuetext', `${clock(position)} of ${clock(anchor.duration)}`);
   }
 
@@ -65,6 +72,7 @@ export function createTransport({ send }) {
     if (!anchor) return;
     dragging = true;
     setText($('time-now'), clock(Number(seek.value)));
+    fill(Number(seek.value));
   });
   seek.addEventListener('change', () => {
     dragging = false;
@@ -103,8 +111,7 @@ export function createTransport({ send }) {
         shown = '';
       }
       toggle.setAttribute('aria-label', view.playing ? 'Pause' : 'Play');
-      $('icon-play').hidden = view.playing;
-      $('icon-pause').hidden = !view.playing;
+      toggle.dataset.playing = String(view.playing);
       next.disabled = !view.canNext;
       back.disabled = !view.canBack;
     },
