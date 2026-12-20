@@ -253,6 +253,7 @@ body[data-waiting] .song-title { color: var(--muted); }
 .fold summary::after { content: ""; width: 0.5rem; height: 0.5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-0.125rem); flex: none; }
 .fold[open] > summary::after { transform: rotate(-135deg) translateY(-0.125rem); }
 .vo-row { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.vo-row[hidden] { display: none; }
 .vo-row .tb-label { flex: none; min-width: 2.5rem; }
 .vo-row .seg-group.pill { flex: 0 1 auto; }
 .pline { flex: 1 1 10rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); font-size: 0.8125rem; color: var(--muted); }

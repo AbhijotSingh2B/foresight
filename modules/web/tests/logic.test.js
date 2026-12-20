@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { diffusedRows, paintDiffused, spotMap } from '../js/diffuser.js';
 import { joinFrames, layoutStacked, toDisplay, decodeFrame, layoutLeds } from '../js/frames.js';
 import { BatchSender, SettingSync } from '../js/sync.js';
 import { keyAction } from '../js/keys.js';
@@ -52,6 +53,28 @@ test('a strip of known length draws one row a metre, as long at any density', ()
       for (const length of lengths) assert.ok(Math.abs(length - lengths[0]) < 0.5, `${metres} m at ${width}: ${lengths}`);
     }
   }
+});
+
+test('diffused: soft spots at 30 a metre, almost none at 60, none at 144', () => {
+  const ripple = (perMetre) => {
+    const { map, width, height } = spotMap(perMetre, perMetre, perMetre * 12);
+    const middle = [...map.slice(width * ((height - 1) / 2), width * ((height + 1) / 2))].slice(width * 0.2, width * 0.8);
+    return 1 - Math.min(...middle) / Math.max(...middle);
+  };
+  assert.ok(ripple(30) > 0.2 && ripple(30) < 0.55, `30: ${ripple(30)}`);
+  assert.ok(ripple(60) > 0.02 && ripple(60) < 0.12, `60: ${ripple(60)}`);
+  assert.ok(ripple(144) < 0.01, `144: ${ripple(144)}`);
+});
+
+test('diffused: one row a metre, every LED once, its colour at its place', () => {
+  assert.deepEqual(diffusedRows([60], 2), [[30, 30]]);
+  assert.deepEqual(diffusedRows([30, 30], null), [[30], [30]]);
+  assert.deepEqual(diffusedRows([31], 2), [[16, 15]]);
+  const spots = spotMap(3, 30, 36);
+  const data = new Uint8ClampedArray(36 * spots.height * 4);
+  paintDiffused(data, spots, [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255], 1, 3); // red, green, blue after one LED of another row
+  const middle = (x) => { const o = (Math.floor(spots.height / 2) * 36 + x) * 4; return [...data.slice(o, o + 3)]; };
+  for (const [x, c] of [[6, 0], [18, 1], [30, 2]]) assert.equal(middle(x).indexOf(Math.max(...middle(x))), c);
 });
 
 function fakeClock() {

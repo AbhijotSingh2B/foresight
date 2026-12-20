@@ -36,7 +36,10 @@ const transport = createTransport({ send });
 const art = createArt();
 const stripSize = createStripSize({ send });
 let themes = [];
-const paintStripLength = (strip) => preview.setMetres(strip && !strip.real ? strip.metres : null);
+const paintStripLength = (strip) => {
+  preview.setMetres(strip && !strip.real ? strip.metres : null);
+  preview.setPerMetre(strip?.perMetre);
+};
 const paintTheme = (id) => art.setTheme(themes.find((theme) => theme?.id === id)?.colors);
 const eventLog = createEventLog();
 const controls = createControls({ send });
@@ -104,6 +107,7 @@ for (const [id, name] of [['look-switch-use', 'previewLookUse']]) {
     onChange: (value) => {
       lookSwitch.set(value);
       preview.setLook(value);
+      showDiffuser(value);
       try {
         localStorage.setItem(LOOK_KEY, value);
       } catch {
@@ -112,7 +116,33 @@ for (const [id, name] of [['look-switch-use', 'previewLookUse']]) {
     },
   }));
 }
+// How the Diffused look spreads the light; shown only for the looks that use it.
+const DIFFUSER_KEY = 'lightshow.previewDiffuser';
+const showDiffuser = (look) => { $('diffuser-row').hidden = look !== 'diffused' && look !== 'compare'; };
+const diffuserSwitch = segmented($('diffuser-switch'), {
+  name: 'previewDiffuser',
+  label: 'Diffuser',
+  options: [{ value: 'leds', label: 'LEDs per metre' }, { value: 'cob', label: 'COB / perfect' }],
+  onChange: (value) => {
+    preview.setDiffuser(value);
+    try {
+      localStorage.setItem(DIFFUSER_KEY, value);
+    } catch {
+      // Blocked store: the choice lasts until the page closes.
+    }
+  },
+});
+let firstDiffuser = 'leds';
+try {
+  if (localStorage.getItem(DIFFUSER_KEY) === 'cob') firstDiffuser = 'cob';
+} catch {
+  // Blocked store: start with the default.
+}
+diffuserSwitch.set(firstDiffuser);
+preview.setDiffuser(firstDiffuser);
+
 const firstLook = savedLook();
+showDiffuser(firstLook);
 lookSwitch.set(firstLook);
 preview.setLook(firstLook);
 

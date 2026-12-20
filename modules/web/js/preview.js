@@ -1,5 +1,6 @@
 import { paintStrips, diodeRadius, packageSide, isSimple } from './strip-art.js';
 import { COMPARE, joinFrames, layoutStacked, toDisplay, VIEW } from './frames.js';
+import { DIFFUSERS, diffusedRows, paintDiffused, spotMap } from './diffuser.js';
 
 const MAX_PIXEL_RATIO = 2;
 const IDLE_COUNT = 30;
@@ -34,6 +35,9 @@ export class StripView {
     this.layout = null;
     this.layoutKey = '';
     this.metres = null; // the strip's length when it is known, else null
+    this.perMetre = 30;
+    this.diffuser = 'leds';
+    this.spots = null;
     this.desk = true;
     this.frame = null;
     this.pair = null;
@@ -60,6 +64,16 @@ export class StripView {
     this.pair?.forEach((view) => view.setMetres(metres));
   }
 
+  setDiffuser(diffuser) {
+    this.diffuser = DIFFUSERS.includes(diffuser) ? diffuser : 'leds';
+    this.pair?.forEach((view) => view.setDiffuser(this.diffuser));
+  }
+
+  setPerMetre(perMetre) {
+    this.perMetre = perMetre > 0 ? perMetre : 30;
+    this.pair?.forEach((view) => view.setPerMetre(this.perMetre));
+  }
+
   setLook(look) {
     this.look = ['simple', 'diffused', 'compare'].includes(look) ? look : 'realistic';
     this.layout = null;
@@ -68,6 +82,8 @@ export class StripView {
         const view = new StripView(makeCanvas());
         view.setLook(own);
         view.setMetres(this.metres);
+        view.setPerMetre(this.perMetre);
+        view.setDiffuser(this.diffuser);
         return view;
       });
       if (this.width) this.pair.forEach((view) => view.resize(this.width, this.height / 2, this.ratio));
@@ -192,8 +208,8 @@ export class StripView {
   }
 }
 
-// Diffused look: one pixel per LED on a 1-pixel-tall canvas, stretched across the width with smoothing on,
-// so the strip reads as a smooth gradient, as if behind a perfect diffuser. One drawImage per strip per frame.
+// Diffused look, one row a metre when the length is known. 'leds': a cover in a slim channel, so LEDs far apart
+// show as soft spots (diffuser.js). 'cob': a perfect diffuser, one pixel per LED stretched into a smooth gradient.
 StripView.prototype.drawDiffused = function drawDiffused(rgb, counts) {
   const ctx = this.ctx;
   const w = this.canvas.width;
@@ -205,27 +221,41 @@ StripView.prototype.drawDiffused = function drawDiffused(rgb, counts) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   const band = h / counts.length;
+  const spotty = this.diffuser !== 'cob';
   let offset = 0;
-  counts.forEach((count, row) => {
-    if (this.line.width !== count) {
-      this.line.width = count;
-      this.line.height = 1;
-      this.lineData = null;
-    }
-    const lineCtx = this.line.getContext('2d');
-    this.lineData ??= lineCtx.createImageData(count, 1);
-    const data = this.lineData.data;
-    for (let i = 0; i < count; i++) {
-      const o = (offset + i) * 3;
-      data[i * 4] = rgb ? rgb[o] : 0;
-      data[i * 4 + 1] = rgb ? rgb[o + 1] : 0;
-      data[i * 4 + 2] = rgb ? rgb[o + 2] : 0;
-      data[i * 4 + 3] = 255;
-    }
-    lineCtx.putImageData(this.lineData, 0, 0);
-    ctx.drawImage(this.line, 0, row * band + band * 0.1, w, band * 0.8);
-    offset += count;
+  diffusedRows(counts, this.metres).forEach((rows, strip) => {
+    const each = (band * 0.8) / rows.length;
+    const gap = rows.length > 1 ? Math.min(3 * this.ratio, each * 0.2) : 0;
+    rows.forEach((count, row) => {
+      const spots = spotty ? this.spotsFor(count, w) : { map: null, width: count, height: 1 };
+      const { lineCtx, image } = this.lineFor(spots.width, spots.height);
+      if (spotty) paintDiffused(image.data, spots, rgb, offset, count);
+      else for (let i = 0; i < count; i++) {
+        const o = (offset + i) * 3;
+        for (let c = 0; c < 3; c++) image.data[i * 4 + c] = rgb ? rgb[o + c] : 0;
+        image.data[i * 4 + 3] = 255;
+      }
+      lineCtx.putImageData(image, 0, 0);
+      ctx.drawImage(this.line, 0, strip * band + band * 0.1 + row * each + gap / 2, w, each - gap);
+      offset += count;
+    });
   });
+};
+
+StripView.prototype.lineFor = function lineFor(width, height) {
+  if (!this.lineData || this.line.width !== width || this.line.height !== height) {
+    this.line.width = width;
+    this.line.height = height;
+    this.lineData = this.line.getContext('2d').createImageData(width, height);
+  }
+  return { lineCtx: this.line.getContext('2d'), image: this.lineData };
+};
+
+StripView.prototype.spotsFor = function spotsFor(count, canvasWidth) {
+  const width = Math.max(1, Math.min(canvasWidth, count * 12));
+  const key = `${count}|${this.perMetre}|${width}`;
+  if (this.spots?.key !== key) this.spots = { key, ...spotMap(count, this.perMetre, width) };
+  return this.spots;
 };
 
 // Compare look: the same frame twice, the realistic strip on top and the diffused gradient below.
@@ -354,11 +384,20 @@ export function createPreview({ canvas, note, frame: frameBox }) {
       frameBox.classList.toggle('compare', view === COMPARE);
       schedule();
     },
-    // The LedFx strip joins Compare only while LedFx is sending.
     /** The preview strip's length, or null for a real strip (only its LED count is known). */
     setMetres(metres) {
       strip.setMetres(metres);
     },
+    /** How close the LEDs sit; the Diffused look shows softer or clearer spots for it. */
+    setPerMetre(perMetre) {
+      strip.setPerMetre(perMetre);
+    },
+    /** 'leds' (soft spots by density) or 'cob' (a perfect diffuser), for the Diffused look. */
+    setDiffuser(diffuser) {
+      strip.setDiffuser(diffuser);
+      schedule();
+    },
+    // The LedFx strip joins Compare only while LedFx is sending.
     setLedfx(active) {
       if (active === ledfx) return;
       ledfx = active;
