@@ -35,12 +35,10 @@ const speakers = createSpeakers({ send, isPhone: () => document.body.dataset.pho
 const transport = createTransport({ send });
 const art = createArt();
 const stripSize = createStripSize({ send });
-let themes = [];
 const paintStripLength = (strip) => {
   preview.setMetres(strip && !strip.real ? strip.metres : null);
   preview.setPerMetre(strip?.perMetre);
 };
-const paintTheme = (id) => art.setTheme(themes.find((theme) => theme?.id === id)?.colors);
 const eventLog = createEventLog();
 const controls = createControls({ send });
 const timing = createTiming({ send, resets: controls.resets, isPhone: () => document.body.dataset.phone === 'true' });
@@ -201,8 +199,6 @@ function handleMessage(message) {
       document.body.dataset.phone = message.isPhone ? 'true' : 'false';
       controls.applyHello(message);
       speakers.apply(message.speakers);
-      themes = Array.isArray(message.themes) ? message.themes : [];
-      paintTheme(message.settings?.theme);
       stripSize.apply(message.previewStrip);
       paintStripLength(message.previewStrip);
       timing.applyHello(message);
@@ -211,7 +207,6 @@ function handleMessage(message) {
       break;
     case 'settings':
       controls.applySettings(message.settings ?? {});
-      if (message.settings?.theme) paintTheme(message.settings.theme);
       break;
     case 'state':
       status.apply(message);

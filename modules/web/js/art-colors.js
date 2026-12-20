@@ -16,8 +16,14 @@ const toByte = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v *
 /** The artwork's address, or null. Only this server's own /art/ paths are ever loaded. */
 export const artUrl = (path) => (typeof path === 'string' && /^\/art\/[\w-]{1,64}$/.test(path) ? path : null);
 
-/** A soft diagonal blend of the light theme's colours, as RGBA pixels, for songs without artwork. */
-export function themePixels(colors) {
+/** The colours behind the page for each default cover, left to right. */
+export const COVER_COLORS = {
+  metal: ['#2a50b4', '#2b2e36', '#3a3d45', '#a01f32'],
+  circles: ['#1f3fff', '#14141c', '#e8192c'],
+};
+
+/** A soft diagonal blend of colours, as RGBA pixels, for songs without artwork. */
+export function blendPixels(colors) {
   const list = (Array.isArray(colors) ? colors : []).filter((c) => typeof c === 'string' && HEX.test(c)).slice(0, 4);
   const stops = (list.length ? list : FALLBACK).map((hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)));
   const out = new Uint8ClampedArray(SIZE * SIZE * 4);

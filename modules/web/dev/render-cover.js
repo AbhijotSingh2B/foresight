@@ -8,7 +8,7 @@ const [size, spp, out] = [Number(process.argv[2]), Number(process.argv[3]), proc
 const name = readFileSync(process.argv[5]);
 const [nameW, nameH, nameAt] = [name.readInt32LE(18), name.readInt32LE(22), name.readUInt32LE(10)];
 const nameRow = Math.ceil((nameW * 3) / 4) * 4;
-const NAME_LENGTH = 3.3; // small on purpose: an engraving, not a title
+const NAME_LENGTH = 4.7; // small on purpose: an engraving, not a title
 const NAME_HEIGHT = (NAME_LENGTH * nameH) / nameW;
 // How much of a letter covers the point `u` along the bar and `v` around it (both in scene units, from the middle).
 function letter(u, v) {
@@ -84,7 +84,7 @@ function trace(o, d) {
     if (bar?.main) {
       const u = -h[2] - 0.1;
       const v = (0.08 - Math.atan2(flat[0], flat[1])) * bar.r;
-      color = color.map((value, c) => value * (1 - 0.62 * letter(u + (c - 1) * 0.014, v + (c - 1) * 0.009)));
+      color = color.map((value, c) => value * (1 - 0.74 * letter(u + (c - 1) * 0.014, v + (c - 1) * 0.009)));
       const e = 0.01;
       bend[0] = letter(u + e, v) - letter(u - e, v);
       bend[1] = letter(u, v + e) - letter(u, v - e);
