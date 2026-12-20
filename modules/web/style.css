@@ -117,9 +117,12 @@ kbd { font: inherit; font-size: 0.75rem; color: var(--muted); border: 1px solid 
 
 .banner { display: grid; gap: var(--s1); }
 .banner:empty { display: none; }
-.banner-line { padding: var(--s2) var(--s3); border-radius: var(--r-md); font-size: 0.875rem; background: var(--surface); border-left: 0.25rem solid var(--muted); }
-.banner-line.error { border-color: var(--error); color: var(--error); }
-.banner-line.warn { border-color: var(--warn); color: var(--text); }
+.banner-line { position: relative; justify-self: start; max-width: 100%; padding: var(--s2) var(--s4) var(--s2) 2.25rem; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 1.25rem; font-size: 0.875rem; color: var(--muted); background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), rgba(10, 11, 16, 0.72); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0.5rem 1.5rem rgba(0, 0, 0, 0.25); --dot: var(--muted); }
+.banner-line strong { font-weight: 600; color: var(--text); }
+.banner-line::before { content: ''; position: absolute; left: 1rem; top: calc(var(--s2) + 0.7em - 0.25rem); width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0.625rem var(--dot); }
+.banner-line.error { --dot: var(--error); }
+.banner-line.error strong { color: var(--error); }
+.banner-line.warn { --dot: var(--warn); }
 
 /* ---------- Artwork and the soft colour behind the page ---------- */
 .backdrop { position: absolute; inset: 0 0 auto; height: min(44rem, 100vh); overflow: hidden; pointer-events: none; mask-image: linear-gradient(to bottom, #000 35%, transparent); }
@@ -131,9 +134,10 @@ body[data-page="setup"] .backdrop { display: none; }
 .art-img, .art-ph { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 500ms ease; }
 .art-img { object-fit: cover; }
 .art-img.on, .art-ph.on { opacity: 1; }
-.art-ph svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.art-ph > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cover-circles { opacity: 0; transition: opacity 900ms ease; }
 .art-ph[data-cover="circles"] .cover-circles { opacity: 1; }
+.art-ph[data-cover="circles"] .cover-metal { opacity: 0; transition: opacity 0s 900ms; }
 /* Phone: the artwork sits above the song, and only while there is a song. */
 @media (max-width: 39.99rem) {
   .now { flex-wrap: wrap; }

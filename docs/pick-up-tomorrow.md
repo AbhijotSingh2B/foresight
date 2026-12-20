@@ -5,6 +5,7 @@ Everything from before, plus (20 Dec, e0c60ba, joined through `join/all`):
 - Speaker picker in Setup, Music sources (up to 4 speakers, 0-500 ms each); UxPlay always plays into CABLE Input, so switching Live/Delayed keeps the phone connected.
 - Seven build-up looks and the hold limit in Concert (`holdCap`, `buildVariety`).
 - Use page with artwork and a soft backdrop, strip size for the preview (30/60/96/144 per m, 1-5 m), preview buttons always showing, a description on every light style on the PC (the phone keeps its short names: its layout was to stay as it was; ask if it should show them too), Setup on one page from 900 px.
+- Default covers (songs without artwork): `cover-metal.jpg` when silent or calm, circles when lively (`coverPicker` in `modules/web/js/art.js`). The metal one is drawn by `modules/web/dev/render-cover.js`.
 - Diffused preview: soft spots that follow LEDs per metre, or "COB / perfect" (Diffuser switch; maths in `modules/web/js/diffuser.js`).
 - Preview strip: one row a metre, as long at any density; with no ESP32 the assumed power supply grows with the strip (720 LEDs were black).
 - Fixed: play/pause icon never changed, transport icons were squashed, title letters cut off, Pads and theme columns at 1213 px.

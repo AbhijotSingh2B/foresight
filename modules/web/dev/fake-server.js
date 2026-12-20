@@ -8,7 +8,7 @@ import AUTO_CONFIG from '../../pick/config.js';
 import { SYSTEMS as REAL_SYSTEMS } from '../../show/systems/index.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
 
 const THEMES = [
   { id: 'neon', name: 'Neon', colors: ['#ff2bd6', '#2bd4ff', '#7a2bff'] },
@@ -42,7 +42,7 @@ const LOOKS = [
 const EFFECTS = ['auto', 'pulse', 'chase', 'sparkle', 'wash'];
 const SONGS = [
   { key: 'a', title: 'Midnight Run', artist: 'Kite & Lantern', album: 'After Hours', art: '/art/dark', source: 'airplay', known: true, mapped: true, drops: 2 },
-  { key: 'b', title: 'Untitled <b>draft</b>', artist: 'Someone New', album: null, art: null, source: 'pc', known: false, mapped: false, drops: 0 },
+  { key: 'b', title: 'Night Signal', artist: 'Someone New', album: null, art: null, source: 'pc', known: false, mapped: false, drops: 0 },
   { key: 'c', title: 'Slow Burn', artist: 'Harbour Lights', album: 'Paper Boats', art: '/art/white', source: 'airplay', known: true, mapped: false, drops: 1 },
   { key: 'd', title: 'A Very Long Song Title That Goes On and On Because Streaming Services Allow It (Extended Club Mix, Remastered 2026)', artist: 'The Artist Formerly Known As A Rather Long Name', album: 'The Complete Collection, Volume Two', art: '/art/bright', source: 'pc', known: false, mapped: false, drops: 0 },
 ];

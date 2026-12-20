@@ -1,6 +1,14 @@
 import { $, make, setText } from './dom.js';
 import { beatPulse, bpmText, connectionText, currentText, espText, momentText, problems, songText, soundText } from './status.js';
 
+// What is wrong in bold, then what it means, quieter.
+function bannerLine({ level, text }) {
+  const [, what, rest] = /^(.+?\.)(?: (.+))?$/.exec(text) ?? [null, text, ''];
+  const line = make('p', `banner-line ${level}`);
+  line.append(make('strong', '', what), rest ? ` ${rest}` : '');
+  return line;
+}
+
 export function createStatusView() {
   const banner = $('banner');
   const beatLight = $('beat-light');
@@ -20,7 +28,7 @@ export function createStatusView() {
     const key = list.map((item) => `${item.id}:${item.text}`).join('|');
     if (key === lastBannerKey) return;
     lastBannerKey = key;
-    banner.replaceChildren(...list.map((item) => make('p', `banner-line ${item.level}`, item.text)));
+    banner.replaceChildren(...list.map((item) => bannerLine(item)));
     banner.hidden = list.length === 0;
     banner.setAttribute('role', connection === 'lost' ? 'alert' : 'status');
   }
