@@ -490,6 +490,7 @@ class Loopback:
         self.rate = 0
         self.device = ''
         self.output = ''
+        self.play_on = ''      # the speakers the cable's sound is played on, '' when it isn't (set by Session)
         self.chunks = queue.Queue(QUEUE_LIMIT)
         self.overflows = 0     # capture callbacks PortAudio flagged as overflowed (sound lost before us)
         self.underflows = 0    # playback callbacks flagged as underflowed (the speakers ran dry)
@@ -514,12 +515,22 @@ class Loopback:
                 pass
         return (None, self.pyaudio.paContinue)
 
+    def pick(self, pa):
+        """The default output's loopback. When that is the cable and its sound goes on to real speakers, theirs:
+        it carries the cable's sound and whatever an app plays straight to the speakers."""
+        info = pa.get_default_wasapi_loopback()
+        if self.play_on and is_cable(info['name']):
+            for other in pa.get_loopback_device_info_generator():
+                if same_device(self.play_on, other['name'].replace(' [Loopback]', '')):
+                    return other
+        return info
+
     # PortAudio caches its device list, so only a fresh PyAudio sees a new default device.
     def open(self):
         self.close()
         pa = self.pyaudio.PyAudio()
         try:
-            info = pa.get_default_wasapi_loopback()
+            info = self.pick(pa)
             rate = int(info['defaultSampleRate'])
             channels = int(info['maxInputChannels'])
             self.stream = pa.open(
@@ -605,6 +616,7 @@ class Cable(Loopback):
         self.outputs = []
         self.states = []    # [{'name', 'state': playing|missing|error, 'detail'}] for each chosen speaker
         self.using_default = False
+        self.heard_on = ''  # the first speakers it plays on
 
     @property
     def line(self):
@@ -695,6 +707,7 @@ class Cable(Loopback):
         self.pa = pa
         self.device = cable['name']
         self.output = ', '.join(o.name for o in self.outputs)
+        self.heard_on = self.outputs[0].name
 
     @staticmethod
     def _mark(states, device_name, chosen, state, detail):
@@ -885,6 +898,7 @@ class Session:
         loop_error = None
         try:
             loop = self.make_loopback()
+            loop.play_on = self.cable.heard_on if self.cable else ''
             loop.open()
             self.loop = loop
         except Exception as error:

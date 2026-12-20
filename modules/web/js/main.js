@@ -36,6 +36,7 @@ const transport = createTransport({ send });
 const art = createArt();
 const stripSize = createStripSize({ send });
 let themes = [];
+const paintStripLength = (strip) => preview.setMetres(strip && !strip.real ? strip.metres : null);
 const paintTheme = (id) => art.setTheme(themes.find((theme) => theme?.id === id)?.colors);
 const eventLog = createEventLog();
 const controls = createControls({ send });
@@ -173,6 +174,7 @@ function handleMessage(message) {
       themes = Array.isArray(message.themes) ? message.themes : [];
       paintTheme(message.settings?.theme);
       stripSize.apply(message.previewStrip);
+      paintStripLength(message.previewStrip);
       timing.applyHello(message);
       paintVersion(message.version);
       eventLog.reset(message.log);
@@ -186,6 +188,7 @@ function handleMessage(message) {
       transport.apply(message);
       art.apply(message.song);
       stripSize.apply(message.previewStrip);
+      paintStripLength(message.previewStrip);
       preview.setLedfx(status.ledfxActive);
       controls.applyState(message);
       speakers.apply(message.speakers);

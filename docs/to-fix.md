@@ -18,26 +18,17 @@ Open items only. Remove an item once it's fixed and checked.
 - **Flash count where the sync check meets the show:** the check and the show each have their own flash limiter, so in the second around its start or end the two together could pass the limit. Share one limiter's history between them.
 - **To check by ear:** Sync check in Delayed mode, with the browser sent to CABLE Input: the flashes should land on the clicks.
 
-### AirPlay, Delayed mode and VB-CABLE (19 Dec 2026, cause 1 live, cause 2 not started)
+### AirPlay, Delayed mode and VB-CABLE (19 Dec 2026, both causes fixed 20 Dec, not checked by ear)
 Symptoms: Delayed mode does nothing with AirPlay; with Windows' output on CABLE Input the lights stop, on Realtek they work. Not a driver fault (measured with Windows' level meters). Two causes:
 1. UxPlay keeps the output that was the default when it started. It stayed on Realtek after the default moved to CABLE Input, so the cable was silent and there was nothing to delay (log: "Nothing is playing into CABLE Input").
 2. `Loopback.open` in `modules/audio/helper.py` records the Windows default output. When that is the cable and the music plays straight to Realtek, it hears silence; the Delayed mode fallback uses the same loopback, so it is silent too.
 
 `fix/cable-input` (worktree `../WLED-cable-input`, from main 4965426) is for both fixes. State on 20 Dec: cause 1 is live on main through `join/all`, so the uncommitted merge of `feat/speakers` (52bdd42) here and the conflict notes below are no longer needed. How cause 1 is fixed: `AirPlay.setRoute` sends UxPlay into CABLE Input when Delayed mode is on or speakers are chosen. Changing route restarts UxPlay, so the phone drops and must reconnect. No tests run on the merge. The owner rejected the step that resolved the conflicts and has not yet said to go on: ask first.
 
-Four conflicts, keep both sides in each:
-- `modules/airplay/index.js`: one block, the spawn call. Keep `const feedArgs = this.#openFeed();` and spawn with `[...uxplayArgs(this.name, this.route), ...feedArgs]`.
-- `modules/airplay/tests/airplay.test.js`: keep main's feed tests, close the last one with `});`, then the two route tests.
-- `docs/modules/airplay.md`: main's text, then only the **Route.** paragraph from the branch (its first paragraph is an older copy).
-- `docs/modules/server.md`: the Cover art route section, then the **Speakers.** paragraph.
-
-Merge with `-Xignore-space-at-eol`; without it line endings make whole files conflict.
-
-Still to write (cause 2), failing test first in `modules/audio/tests/fixtures/helper_checks.py`: when the default output is a cable and the helper is playing the cable on to real speakers, open the loopback of those speakers (`find_speakers`). If the cable is not being played on, keep the cable's own loopback. If the default is a real output, change nothing. Planned: `Session.open_all` tells the loopback whether the cable opened.
+Cause 2, fixed on 20 Dec: when the default output is a cable that the helper plays on to real speakers, `Loopback.pick` opens those speakers' loopback (the first one, when several are chosen). Not played on: the cable's own loopback. A real default output is left alone.
 
 Also not started, hold-off for the fallback in `Session.choose`: today it leaves the cable after max(3 s, delay + 0.5 s) of silence and returns at the first sound, so it can flap. Suggested, not agreed: wait about 10 s, then stay on the speakers at least 20 s. `feat/speakers` changes the same function.
 
-Until fixed: for lights without delay, output on Realtek and Delayed mode off (worked). For delay, output on CABLE Input, AirPlay off and on in Setup, reconnect the phone (not tested).
 
 AirPlay with no sound at all (same evening): the signal reached Realtek at full volume, unmuted, with no Bluetooth speaker connected. It came back without a code change; cause unknown.
 

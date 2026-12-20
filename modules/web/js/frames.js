@@ -19,15 +19,16 @@ const BAND_TOP = 0.12;
 const BAND_HEIGHT = 0.62;
 
 // Long strips are folded into rows (serpentine) so that 500 LEDs stay distinct on a phone.
-export function layoutLeds(count, width, height) {
+// With the length known (`metres`) every row is one metre across the full width: density only changes the spacing.
+export function layoutLeds(count, width, height, metres = null) {
   const marginX = Math.max(10, width * 0.05);
   const usableWidth = Math.max(1, width - marginX * 2);
   const bandHeight = height * BAND_HEIGHT;
-  const rows = Math.max(1, Math.ceil((count * MIN_PITCH) / usableWidth));
+  const rows = metres ?? Math.max(1, Math.ceil((count * MIN_PITCH) / usableWidth));
   const perRow = Math.ceil(count / rows);
-  const pitch = Math.min(MAX_PITCH, usableWidth / perRow);
-  const rowGap = Math.min(bandHeight / rows, pitch * 2.5);
-  const radius = Math.max(1, Math.min(pitch, rowGap) * 0.4);
+  const pitch = metres ? usableWidth / perRow : Math.min(MAX_PITCH, usableWidth / perRow);
+  const rowGap = Math.min(bandHeight / rows, metres ? MAX_PITCH : pitch * 2.5);
+  const radius = Math.max(1, Math.min(pitch, rowGap, MAX_PITCH) * 0.4);
   const rowWidth = pitch * perRow;
   const left = (width - rowWidth) / 2;
   const top = height * BAND_TOP + (bandHeight - rowGap * rows) / 2 + rowGap / 2;
@@ -43,9 +44,9 @@ export function layoutLeds(count, width, height) {
 }
 
 // Stacks several strips in equal bands, as one long list of LEDs in strip order.
-export function layoutStacked(counts, width, height) {
+export function layoutStacked(counts, width, height, metres = null) {
   const band = height / counts.length;
-  const layouts = counts.map((count) => layoutLeds(count, width, band));
+  const layouts = counts.map((count) => layoutLeds(count, width, band, metres));
   return {
     xs: Float32Array.from(layouts.flatMap((layout) => [...layout.xs])),
     ys: Float32Array.from(layouts.flatMap((layout, i) => Array.from(layout.ys, (y) => y + i * band))),

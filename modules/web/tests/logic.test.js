@@ -38,6 +38,21 @@ test('layoutLeds keeps neighbours adjacent when the strip wraps', () => {
   assert.ok(ys[perRow] > ys[perRow - 1]);
 });
 
+test('a strip of known length draws one row a metre, as long at any density', () => {
+  for (const [width, height] of [[315, 80], [1060, 88]]) {
+    for (const metres of [1, 2, 5]) {
+      const lengths = [30, 60, 96, 144].map((perMetre) => {
+        const { xs, ys, rows, perRow } = layoutLeds(perMetre * metres, width, height, metres);
+        assert.deepEqual([rows, perRow], [metres, perMetre]);
+        assert.ok([...xs].every((x) => x > 0 && x < width) && [...ys].every((y) => y > 0 && y < height));
+        const pitch = xs[1] - xs[0];
+        return xs[perMetre - 1] - xs[0] + pitch;
+      });
+      for (const length of lengths) assert.ok(Math.abs(length - lengths[0]) < 0.5, `${metres} m at ${width}: ${lengths}`);
+    }
+  }
+});
+
 function fakeClock() {
   const clock = { time: 0, timers: [] };
   clock.now = () => clock.time;

@@ -102,6 +102,8 @@ def logic():
             self.device, self.output, self.fail, self.missing = device, output, fail, missing
             self.rate, self.channels, self.closed, self.active = rate, 2, False, True
             self.chunks = queue.Queue()
+            self.heard_on = output   # what Cable says it plays on
+            self.play_on = None      # what Session tells the loopback
 
         def open(self):
             if self.missing:
@@ -273,6 +275,54 @@ def logic():
     sess.report()
     check('no repeat report when nothing changed', len(delays()) == before)
     check('default_render_id returns text', isinstance(helper.default_render_id(), str))
+
+    # the speakers' own sound is heard when Windows' default output is the cable
+    sess, cable, loop, st, ident = make()
+    check('the loopback is told which speakers the cable plays on', loop.play_on == 'Speakers', loop.play_on)
+    sess, cable, loop, st, ident = make(cable_kw={'fail': 'no playback'})
+    check('and told nothing when the cable is not played on', loop.play_on == '', loop.play_on)
+
+    class Stream:
+        def close(self):
+            pass
+
+    class LoopPa(FakePyAudio):
+        def __init__(self, devices, default_loopback):
+            super().__init__(devices, 0)
+            self.default_loopback, self.opened = default_loopback, None
+
+        def PyAudio(self):
+            return self
+
+        def get_default_wasapi_loopback(self):
+            return self.devices[self.default_loopback]
+
+        def get_loopback_device_info_generator(self):
+            return (d for d in self.devices if d['isLoopbackDevice'])
+
+        def open(self, **kw):
+            self.opened = kw['input_device_index']
+            return Stream()
+
+        def terminate(self):
+            pass
+
+    both = REAL + [dev(7, 'CABLE Input (VB-Audio Virtual Cable) [Loopback]', 2, 0, loop=True),
+                   dev(8, 'Headphones (USB Audio) [Loopback]', 2, 0, loop=True)]
+
+    def opened(default_loopback, play_on, devices=both):
+        pa_ = LoopPa(devices, default_loopback)
+        loop_ = helper.Loopback(pa_)
+        loop_.play_on = play_on
+        loop_.open()
+        return pa_.opened, loop_.device
+
+    realtek = 'Speakers (Realtek(R) Audio)'
+    check('default = cable, played on: hears those speakers', opened(7, realtek) == (5, realtek + ' [Loopback]'), opened(7, realtek))
+    check('default = cable, other speakers: hears those', opened(7, 'Headphones (USB Audio)')[0] == 8)
+    check('default = cable, not played on: keeps the cable', opened(7, '')[0] == 7)
+    check('default = cable, speakers have no loopback: keeps the cable', opened(7, 'Gone (Other Audio)')[0] == 7)
+    check('a real default is left alone', opened(8, realtek)[0] == 8)
 
 
 FB = 8  # stereo float32

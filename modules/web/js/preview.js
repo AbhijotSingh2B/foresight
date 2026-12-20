@@ -33,6 +33,7 @@ export class StripView {
     this.ratio = 1;
     this.layout = null;
     this.layoutKey = '';
+    this.metres = null; // the strip's length when it is known, else null
     this.desk = true;
     this.frame = null;
     this.pair = null;
@@ -52,6 +53,13 @@ export class StripView {
     if (this.pair) this.pair.forEach((view) => view.resize(cssWidth, cssHeight / 2, ratio));
   }
 
+  setMetres(metres) {
+    if (metres === this.metres) return;
+    this.metres = metres;
+    this.layout = null;
+    this.pair?.forEach((view) => view.setMetres(metres));
+  }
+
   setLook(look) {
     this.look = ['simple', 'diffused', 'compare'].includes(look) ? look : 'realistic';
     this.layout = null;
@@ -59,6 +67,7 @@ export class StripView {
       this.pair = ['realistic', 'diffused'].map((own) => {
         const view = new StripView(makeCanvas());
         view.setLook(own);
+        view.setMetres(this.metres);
         return view;
       });
       if (this.width) this.pair.forEach((view) => view.resize(this.width, this.height / 2, this.ratio));
@@ -67,10 +76,10 @@ export class StripView {
 
   // Realistic look leaves room at both ends for the connectors, and draws the still parts once per layout.
   makeLayout(counts) {
-    if (this.look !== 'realistic') return layoutStacked(counts, this.width, this.height);
+    if (this.look !== 'realistic') return layoutStacked(counts, this.width, this.height, this.metres);
     // Wires and plug on the left, the strip centred in the rest, and each strip centred in its own band.
     const conn = Math.min(80, Math.max(24, this.width * 0.08));
-    const layout = layoutStacked(counts, this.width - conn, this.height);
+    const layout = layoutStacked(counts, this.width - conn, this.height, this.metres);
     const band = this.height / counts.length;
     let from = 0;
     counts.forEach((count, s) => {
@@ -346,6 +355,10 @@ export function createPreview({ canvas, note, frame: frameBox }) {
       schedule();
     },
     // The LedFx strip joins Compare only while LedFx is sending.
+    /** The preview strip's length, or null for a real strip (only its LED count is known). */
+    setMetres(metres) {
+      strip.setMetres(metres);
+    },
     setLedfx(active) {
       if (active === ledfx) return;
       ledfx = active;
