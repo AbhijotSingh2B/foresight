@@ -163,10 +163,10 @@ function drawPackage(ctx, x, y, pkg, window) {
 }
 
 // `scene`: { width, height, xs, ys, radius, counts } in CSS pixels; the context is already scaled for the pixel ratio.
-export function paintStrips(ctx, { width, height, xs, ys, radius, counts, wall = '#0a0b0d' }) {
+export function paintStrips(ctx, { width, height, xs, ys, radius, board = null, counts, wall = '#0a0b0d' }) {
   drawWall(ctx, width, height, wall);
   const pkg = packageSide(radius);
-  const stripH = pkg * 1.95;
+  const stripH = packageSide(board ?? radius) * 1.95;
   const window = diodeRadius(radius);
   const flat = isSimple(radius);
   let offset = 0;

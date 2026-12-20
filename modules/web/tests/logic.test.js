@@ -42,7 +42,8 @@ test('a strip of known length draws one row a metre, as long at any density', ()
   for (const [width, height] of [[315, 80], [1060, 88]]) {
     for (const metres of [1, 2, 5]) {
       const lengths = [30, 60, 96, 144].map((perMetre) => {
-        const { xs, ys, rows, perRow } = layoutLeds(perMetre * metres, width, height, metres);
+        const { xs, ys, rows, perRow, board } = layoutLeds(perMetre * metres, width, height, metres);
+        assert.equal(board, layoutLeds(30 * metres, width, height, metres).board, 'as thick at any density');
         assert.deepEqual([rows, perRow], [metres, perMetre]);
         assert.ok([...xs].every((x) => x > 0 && x < width) && [...ys].every((y) => y > 0 && y < height));
         const pitch = xs[1] - xs[0];

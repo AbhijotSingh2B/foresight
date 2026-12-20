@@ -96,7 +96,7 @@ export class StripView {
     for (let i = 0; i < layout.xs.length; i++) layout.xs[i] += conn;
     const ctx = this.art.getContext('2d');
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
-    paintStrips(ctx, { width: this.width, height: this.height, xs: layout.xs, ys: layout.ys, radius: layout.radius, counts, wall: WALL });
+    paintStrips(ctx, { width: this.width, height: this.height, xs: layout.xs, ys: layout.ys, radius: layout.radius, board: layout.board, counts, wall: WALL });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     return layout;
   }

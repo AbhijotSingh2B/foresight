@@ -15,6 +15,7 @@ export const toDisplay = (rgb) => rgb.map((value) => DISPLAY[value]);
 
 const MIN_PITCH = 3;
 const MAX_PITCH = 28;
+const BOARD_LEDS = 60; // LEDs a metre at which the LED and board sizes are set
 const BAND_TOP = 0.12;
 const BAND_HEIGHT = 0.62;
 
@@ -28,7 +29,9 @@ export function layoutLeds(count, width, height, metres = null) {
   const perRow = Math.ceil(count / rows);
   const pitch = metres ? usableWidth / perRow : Math.min(MAX_PITCH, usableWidth / perRow);
   const rowGap = Math.min(bandHeight / rows, metres ? MAX_PITCH : pitch * 2.5);
-  const radius = Math.max(1, Math.min(pitch, rowGap, MAX_PITCH) * 0.4);
+  // With the length known the board is as thick at any density, as real strips are; only the LEDs sit closer.
+  const size = metres ? Math.min(usableWidth / BOARD_LEDS, rowGap, MAX_PITCH) * 0.4 : null;
+  const radius = Math.max(1, size === null ? Math.min(pitch, rowGap, MAX_PITCH) * 0.4 : Math.min(size, pitch * 0.5));
   const rowWidth = pitch * perRow;
   const left = (width - rowWidth) / 2;
   const top = height * BAND_TOP + (bandHeight - rowGap * rows) / 2 + rowGap / 2;
@@ -40,7 +43,7 @@ export function layoutLeds(count, width, height, metres = null) {
     xs[i] = left + (column + 0.5) * pitch;
     ys[i] = top + row * rowGap;
   }
-  return { xs, ys, radius, rows, perRow };
+  return { xs, ys, radius, rows, perRow, board: size === null ? null : Math.max(1, size) };
 }
 
 // Stacks several strips in equal bands, as one long list of LEDs in strip order.
@@ -51,6 +54,7 @@ export function layoutStacked(counts, width, height, metres = null) {
     xs: Float32Array.from(layouts.flatMap((layout) => [...layout.xs])),
     ys: Float32Array.from(layouts.flatMap((layout, i) => Array.from(layout.ys, (y) => y + i * band))),
     radius: Math.min(...layouts.map((layout) => layout.radius)),
+    board: metres ? Math.min(...layouts.map((layout) => layout.board)) : null,
   };
 }
 
