@@ -2,7 +2,7 @@
 
 ## Live on main
 Everything from before, plus (20 Dec, e0c60ba, joined through `join/all`):
-- Speaker picker in Setup, Music sources (up to 4 speakers, 0-500 ms each); UxPlay plays into CABLE Input when speakers are chosen or Delayed mode is on.
+- Speaker picker in Setup, Music sources (up to 4 speakers, 0-500 ms each); UxPlay always plays into CABLE Input, so switching Live/Delayed keeps the phone connected.
 - Seven build-up looks and the hold limit in Concert (`holdCap`, `buildVariety`).
 - Use page with artwork and a soft backdrop, strip size for the preview (30/60/96/144 per m, 1-5 m), preview buttons always showing, a description on every light style on the PC (the phone keeps its short names: its layout was to stay as it was; ask if it should show them too), Setup on one page from 900 px.
 - Preview strip: one row a metre, as long at any density; with no ESP32 the assumed power supply grows with the strip (720 LEDs were black).

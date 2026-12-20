@@ -18,7 +18,7 @@ Everything we've talked about adding, in one place. Details for some items are i
 ## Light systems and looks
 - **Chill modes, picked by hand, no music needed:** Candle, Sunset fade, Ocean drift, Reading light, Night light and Focus.
 - **Auto theme.** Pick the colours for each song by itself.
-- **Palette per song.** Colours from the album art or the sound, saved with the song, fading between songs.
+- **Palette per song.** Colours from the album art or the sound, saved with the song, fading between songs. Owner, 20 Dec: maybe, maybe not; ask first. Idea: a "Vibe" choice made from the sound, with cover colours added later.
 - **Match the screen.** Light that follows the colours on screen. Needs a screen capture helper on the PC.
 - **Rest of the concert look:** split strobe, colour strobe, blackout hit and sweep, plus drum zones and embers.
 - **Ideas from other light apps:**

@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 
 export const MAX_SPEAKERS = 4;
 export const MAX_SPEAKER_MS = 500;
+const CABLE_GRACE_MS = 8000; // how long the cable may be away (devices being reopened) before AirPlay leaves it
 
 /** Up to 4 unique speaker names (never a cable), delay a whole number of ms from 0 to 500. */
 export function cleanSpeakers(list) {
@@ -27,22 +28,23 @@ const WORDS = { playing: 'playing', missing: 'not found', error: 'problem', wait
 
 /**
  * Which speakers the PC plays to, and where the AirPlay sound has to go for that to work.
- * Phone -> AirPlay -> UxPlay -> CABLE Input -> helper -> every chosen speaker. UxPlay is restarted
- * (which drops the phone) only when it has to change between the Windows default and the cable.
+ * Phone -> AirPlay -> UxPlay -> CABLE Input -> helper -> the chosen speakers, or the Windows default ones.
+ * A change of route restarts UxPlay, which drops the phone, so it uses the cable in Live mode too: switching
+ * Live/Delayed, speakers or the Windows output then only changes what the helper does.
  */
 export class Speakers extends EventEmitter {
-  constructor({ store, audio = null, airplay = null, loop = null, log = () => {} }) {
+  constructor({ store, audio = null, airplay = null, log = () => {}, cableGraceMs = CABLE_GRACE_MS }) {
     super();
-    Object.assign(this, { store, audio, airplay, loop, log });
+    Object.assign(this, { store, audio, airplay, log, cableGraceMs });
     this.outputs = { devices: [], cableId: '', cable: false, usingDefault: true, speakers: [] };
     this.lastStates = '';
+    this.cableLost = null;
     audio?.on?.('outputs', (outputs) => {
       this.outputs = outputs;
       this.#logStates();
       this.#route();
       this.emit('change');
     });
-    loop?.on?.('delay', () => this.#route());
   }
 
   get list() {
@@ -81,15 +83,21 @@ export class Speakers extends EventEmitter {
     };
   }
 
-  #delayed() {
-    return this.loop?.delayInfo?.on === true;
-  }
-
-  // The AirPlay sound goes through the cable when speakers are chosen or Delayed mode is on, and the cable works.
   #route() {
     const { cableId, cable } = this.outputs;
-    const want = (this.list.length > 0 || this.#delayed()) && cable && cableId;
-    this.airplay?.setRoute?.(want ? { deviceId: cableId } : null);
+    if (cable && cableId) {
+      clearTimeout(this.cableLost);
+      this.cableLost = null;
+      this.airplay?.setRoute?.({ deviceId: cableId });
+    } else if (!this.airplay?.route) {
+      this.airplay?.setRoute?.(null);
+    } else if (!this.cableLost) {
+      this.cableLost = setTimeout(() => {
+        this.cableLost = null;
+        this.airplay.setRoute(null);
+      }, this.cableGraceMs);
+      this.cableLost.unref?.();
+    }
   }
 
   #logStates() {

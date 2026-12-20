@@ -75,7 +75,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, autoConfig: modules.autoConfig, FlashLimiter: modules.FlashLimiter, FLASH_LIMITS: modules.FLASH_LIMITS, genres, log,
   });
 
-  const speakers = new Speakers({ store, audio, airplay, loop, log });
+  const speakers = new Speakers({ store, audio, airplay, log });
 
   eventLog = new EventLog({
     file: join(dataDir, 'event-log.txt'),

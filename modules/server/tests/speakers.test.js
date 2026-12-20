@@ -6,16 +6,15 @@ import { parseMessage } from '../messages.js';
 
 const ID = '{0.0.0.00000000}.{42efeb85-679f-4fae-9312-8c448dd55975}';
 
-function rig({ list = [], delayOn = false } = {}) {
+function rig({ list = [], cableGraceMs = 5 } = {}) {
   const store = { data: { speakers: list }, saved: 0, save() { this.saved++; } };
   const audio = Object.assign(new EventEmitter(), { sent: [], setSpeakers(l) { this.sent.push(l); } });
   const routes = [];
   const airplay = { route: null, setRoute(r) { routes.push(r); this.route = r; } };
-  const loop = Object.assign(new EventEmitter(), { delayInfo: { on: delayOn } });
   const logs = [];
-  const sp = new Speakers({ store, audio, airplay, loop, log: (m) => logs.push(m) });
+  const sp = new Speakers({ store, audio, airplay, cableGraceMs, log: (m) => logs.push(m) });
   const outputs = (extra = {}) => audio.emit('outputs', { devices: [{ name: 'Speakers', default: true }], cableId: ID, cable: true, usingDefault: true, speakers: [], ...extra });
-  return { sp, store, audio, airplay, routes, loop, logs, outputs };
+  return { sp, store, audio, airplay, routes, logs, outputs };
 }
 
 test('lists are cleaned: unique, no cable, 4 at most, delay 0 to 500', () => {
@@ -49,15 +48,21 @@ test('choosing speakers saves, tells the helper, and sends AirPlay through the c
   assert.equal(r.store.saved, 1);   // no change, no save
 });
 
-test('clearing the list goes back to the default route; Delayed mode alone also uses the cable', () => {
-  const r = rig({ list: [{ name: 'A', delayMs: 0 }] });
+test('AirPlay stays on the cable whatever is chosen, so nothing but a lost cable can drop the phone', async () => {
+  const r = rig();
   r.outputs();
-  assert.deepEqual(r.routes.at(-1), { deviceId: ID });
+  assert.deepEqual(r.airplay.route, { deviceId: ID }, 'Live mode with no speakers chosen uses the cable too');
+  const before = r.routes.length;
+  r.sp.set([{ name: 'A', delayMs: 0 }]);
   r.sp.set([]);
-  assert.equal(r.routes.at(-1), null);
-  r.loop.delayInfo.on = true;
-  r.loop.emit('delay', { on: true });
-  assert.deepEqual(r.routes.at(-1), { deviceId: ID });
+  r.outputs({ devices: [{ name: 'Headphones', default: true }] });
+  r.outputs({ cable: false, cableId: '' }); // a blink while the sound devices are reopened
+  r.outputs();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(r.routes.slice(before).every((route) => route?.deviceId === ID), JSON.stringify(r.routes));
+  r.outputs({ cable: false, cableId: '' });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(r.airplay.route, null, 'a cable that stays away sends AirPlay to the Windows default');
 });
 
 test('no cable: AirPlay is left on the default route', () => {

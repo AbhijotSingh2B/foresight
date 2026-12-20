@@ -69,7 +69,7 @@ export class AirPlay extends EventEmitter {
     const next = route && DEVICE_ID.test(route.deviceId ?? '') ? { deviceId: route.deviceId } : null;
     if ((next?.deviceId ?? '') === (this.route?.deviceId ?? '')) return false;
     this.route = next;
-    this.emit('log', `AirPlay sound goes ${next ? 'through the cable to the chosen speakers' : 'to the Windows default speakers'}`);
+    this.emit('log', `AirPlay sound goes ${next ? 'through the cable to the speakers' : 'to the Windows default speakers'}`);
     if (this.on_ && this.child) {
       this.#halt();
       this.#launch();
