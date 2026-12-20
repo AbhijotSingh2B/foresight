@@ -28,10 +28,10 @@ const KNOWN = [[12, true, 0.8], [22, false, 1], [30, undefined, 1], [41, undefin
 const FIRST_PLAY = [[40, 1], [47, 0.6], [53.5, 0.95], [55, 1]];
 
 // About four minutes of every kind of input, reduced to one fingerprint of the 8-bit colours.
-function playConcert() {
+function playConcert(sliders) {
   const hash = createHash('sha256');
   const random = seededRandom(7041);
-  const show = new ConcertShow({ count: 30, settings: SETTINGS });
+  const show = new ConcertShow({ count: 30, settings: SETTINGS, sliders });
   const effects = new Set();
   let strobing = 0;
   const total = BPMS.length * SEGMENT;
@@ -109,7 +109,10 @@ function playConcert() {
 
 // Changed on 18 December 2026 when Concert gained partial flashes (small hits flash one segment, medium hits half the strip) and strobe shapes.
 // Updated on purpose: silence frames now show the ambient looks (modules/show/ambient). With ambient off the old hash 4a4ceff3 still matched, so music is unchanged.
-const CONCERT_FINGERPRINT = '5907a32e43c15ed7bcfc499f6b190bf4b4fe2d618a9339940a00a5c4e6af6875';
+const CLASSIC_FINGERPRINT = '5907a32e43c15ed7bcfc499f6b190bf4b4fe2d618a9339940a00a5c4e6af6875';
+// Changed on 19 December 2026 on purpose: build-up frames now use the build looks (modules/show/builds). The
+// only difference is in build frames: with the slider "buildVariety" at 0 the hash above still matches.
+const CONCERT_FINGERPRINT = 'b641911e123c8d40c5f809f2790c267523816286e8b7122a1677fb202b7dd733';
 
 // The long run is made once and shared; the determinism test makes one more to compare against it.
 let firstRun;
@@ -117,7 +120,8 @@ const concertRun = () => (firstRun ??= playConcert());
 
 test('Concert reaches its ladder, bloom, flame, strobe and fill-up', () => {
   const { effects, strobing } = concertRun();
-  for (const name of ['ladder', 'bloom', 'flame', 'strobe', 'fill-up', 'hold']) assert.ok(effects.has(name), `never showed ${name}: ${[...effects]}`);
+  for (const name of ['ladder', 'bloom', 'flame', 'strobe', 'hold']) assert.ok(effects.has(name), `never showed ${name}: ${[...effects]}`);
+  assert.ok([...effects].some((name) => name.startsWith('build-')), `never showed a build look: ${[...effects]}`);
   assert.ok(strobing > 40, `${strobing} strobing frames`);
 });
 
@@ -125,6 +129,10 @@ test('Concert gives the same fingerprint every run', () => {
   assert.equal(playConcert().hash, concertRun().hash);
 });
 
-test('Concert looks exactly as it did before the light systems', () => {
+test('Concert with the old centre fill looks exactly as it did before the light systems', () => {
+  assert.equal(playConcert({ buildVariety: 0 }).hash, CLASSIC_FINGERPRINT);
+});
+
+test('Concert with build looks has this fingerprint', () => {
   assert.equal(concertRun().hash, CONCERT_FINGERPRINT);
 });
