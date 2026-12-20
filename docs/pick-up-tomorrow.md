@@ -1,18 +1,22 @@
 # Pick up next (updated 20 Dec 2026)
 
 ## Live on main
-Redesigned page, AirPlay receiver with song name and artwork, playback controls, Live/Delayed pill and delay indicator, Light timing and Sync check, small drops, build-length fix, auto themes, ambient looks. Nothing from the three branches below is live.
+Everything from before, plus (20 Dec, e0c60ba, joined through `join/all`):
+- Speaker picker in Setup, Music sources (up to 4 speakers, 0-500 ms each); UxPlay plays into CABLE Input when speakers are chosen or Delayed mode is on.
+- Seven build-up looks and the hold limit in Concert (`holdCap`, `buildVariety`).
+- Use page with artwork and a soft backdrop, strip size for the preview (30/60/96/144 per m, 1-5 m), preview buttons always showing, a description on every light style (on the phone only the chosen one), Setup on one page from 900 px.
+- Fixed: play/pause icon never changed, transport icons were squashed, title letters cut off, Pads and theme columns at 1213 px.
+
+Checked: full test suite, the page at 375, 793, 1213 and 1280, and a trial with 720 preview LEDs (39.6 fps). Not checked: anything on the real strip (it was off), real music or AirPlay with the new version, real cover art, two speakers at once.
 
 ## Start the show and AirPlay
-- Show: start the `light-show` entry in `.claude/launch.json` with the app's preview (runs `node --watch main.js --no-open`, port 4100), or `npm start`. It stops when the Claude desktop app closes, so check http://127.0.0.1:4100 at the start of a session. The owner wants it left running. On 20 Dec it was not running when this note was written: start it first.
+- Show: start the `light-show` entry in `.claude/launch.json` with the app's preview (runs `node --watch main.js --no-open`, port 4100), or `npm start`. It stops when the Claude desktop app closes, so check http://127.0.0.1:4100 at the start of a session. The owner wants it left running.
 - AirPlay: switch it on in Setup, then on the iPhone Control Center > AirPlay > "Light show". The show starts UxPlay itself (paths and arguments: `docs/modules/airplay.md`). Built in `C:\Users\user\.tools` (`uxplay`, `msys64`), nothing on PATH, and the owner wants it kept that way.
 - The strip was switched off at last check (19 Dec); the page preview works without it.
 
 ## Not live, in order
-All three need main merged in first: main has docs commits they don't have, so a plain fast-forward fails.
-1. `join/evening` (37efd44, ../WLED-join-listen): speaker picker (up to 4 speakers, 0-500 ms delay each) merged with AirPlay song info. airplay/songs/server/web/audio tests passed; UxPlay -> CABLE Input checked with silence only. Next: merge main, test, then fast-forward main to it when no music plays. Then try two speakers for real with the owner, who has to pair a Bluetooth speaker in Windows first.
-2. `feat/build-looks` (74002b8, ../WLED-builds): build looks in `modules/show/builds/`, sliders `holdCap` and `buildVariety` in the Concert config. Hold went 76% -> 41% in a scripted 10-minute Concert run (agent's report). The last commit is WIP: untested and unreviewed, so read its diff first. It should keep colours saturated (the first version washed out to beige; white only as accents) and add the old fill as "classic". Next: saturation test, look at Sunset and Neon pictures, show tests, join.
-3. `feat/now-playing-ui` (271af41, ../WLED-usepage): server part of the strip size is done (`previewStrip {perMetre, metres}`, 30/60/96/144 per m, 1-5 m; a real strip's own count always wins). The last commit is WIP: untested and unreviewed, so read its diff first. Next: finish wiring `main.js`, artwork Use page, strip size dropdowns in preview settings, the owner's page choices below, then tests, screenshots at 375, 793, 1213 and 1280, join. Known faults on the live page at 1213 px: the Pads column runs off the right edge and theme names touch their key edges.
+1. Two speakers for real, with the owner, who has to pair a Bluetooth speaker in Windows first.
+2. Lights hear silence when Windows' default output is CABLE Input (cause 2 in `docs/to-fix.md`, AirPlay section). Not started. `fix/cable-input` (../WLED-cable-input) holds only an uncommitted merge of `feat/speakers`, and main has that now, so the merge isn't needed; start from main. Ask the owner before dropping it.
 
 ## What the owner decided
 - Phone layout is good now: keep it, only add artwork. Wants an Apple Music-like Use page (big artwork, title and artist, scrubber and controls, blurred artwork colours behind).
@@ -34,7 +38,7 @@ All three need main merged in first: main has docs commits they don't have, so a
 - A browser can't send DDP (UDP); it could drive WLED over its websocket on the home network. GPU processing isn't worth it (0.2-0.6 ms a frame; the page preview is the real cost).
 
 ## Watch
-- Echo in Delayed mode with AirPlay (sound twice, 3 s apart) went away by itself, cause unknown. Joining item 1 should prevent it: UxPlay then plays into CABLE Input in Delayed mode.
+- Echo in Delayed mode with AirPlay (sound twice, 3 s apart) went away by itself, cause unknown. Should be prevented now: UxPlay plays into CABLE Input in Delayed mode. Not checked by ear.
 - The delay audio log showed 7,000-32,000 samples dropped and 1-6 underruns per 10 s at times: possible small skips, not investigated.
 - Not checked: PC cover thumbnails with a real player, Sync check on the real strip. MusicBrainz was still answering 503 on 19 Dec.
 

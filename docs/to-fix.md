@@ -18,12 +18,12 @@ Open items only. Remove an item once it's fixed and checked.
 - **Flash count where the sync check meets the show:** the check and the show each have their own flash limiter, so in the second around its start or end the two together could pass the limit. Share one limiter's history between them.
 - **To check by ear:** Sync check in Delayed mode, with the browser sent to CABLE Input: the flashes should land on the clicks.
 
-### AirPlay, Delayed mode and VB-CABLE (19 Dec 2026, half done on `fix/cable-input`)
+### AirPlay, Delayed mode and VB-CABLE (19 Dec 2026, cause 1 live, cause 2 not started)
 Symptoms: Delayed mode does nothing with AirPlay; with Windows' output on CABLE Input the lights stop, on Realtek they work. Not a driver fault (measured with Windows' level meters). Two causes:
 1. UxPlay keeps the output that was the default when it started. It stayed on Realtek after the default moved to CABLE Input, so the cable was silent and there was nothing to delay (log: "Nothing is playing into CABLE Input").
 2. `Loopback.open` in `modules/audio/helper.py` records the Windows default output. When that is the cable and the music plays straight to Realtek, it hears silence; the Delayed mode fallback uses the same loopback, so it is silent too.
 
-`fix/cable-input` (worktree `../WLED-cable-input`, from main 4965426) is for both fixes. State: uncommitted merge of `feat/speakers` (52bdd42), which fixes cause 1: `AirPlay.setRoute` sends UxPlay into CABLE Input when Delayed mode is on or speakers are chosen. Changing route restarts UxPlay, so the phone drops and must reconnect. No tests run on the merge. The owner rejected the step that resolved the conflicts and has not yet said to go on: ask first.
+`fix/cable-input` (worktree `../WLED-cable-input`, from main 4965426) is for both fixes. State on 20 Dec: cause 1 is live on main through `join/all`, so the uncommitted merge of `feat/speakers` (52bdd42) here and the conflict notes below are no longer needed. How cause 1 is fixed: `AirPlay.setRoute` sends UxPlay into CABLE Input when Delayed mode is on or speakers are chosen. Changing route restarts UxPlay, so the phone drops and must reconnect. No tests run on the merge. The owner rejected the step that resolved the conflicts and has not yet said to go on: ask first.
 
 Four conflicts, keep both sides in each:
 - `modules/airplay/index.js`: one block, the spawn call. Keep `const feedArgs = this.#openFeed();` and spawn with `[...uxplayArgs(this.name, this.route), ...feedArgs]`.
@@ -102,7 +102,7 @@ Flow looks like a solid gradient. Wanted: small sparkles like LedFx, on top of a
 ## Auto picks Flow for deep/afro house (owner, 2026-12-18)
 Be The One (Adam Port), Thandaza (&ME), Crazy For It (Rampa): all "Auto: soft groove" to Flow. Fix in progress on fix/pick-house-2. MusicBrainz returns 503 on every lookup.
 
-## Auto holds too much; long build-ups look bland (owner, 2026-12-19) - DONE on feat/build-looks (hold cap in Concert, seven growing build looks in modules/show/builds; Club, Drums and Flow builds unchanged)
+## Auto holds too much; long build-ups look bland (owner, 2026-12-19) - DONE, live 20 Dec (hold cap in Concert, seven growing build looks in modules/show/builds; Club, Drums and Flow builds unchanged)
 - In Auto, the "hold" look is used too often. Find what picks it (system choice or effect fit) and use it less.
 - Long build-ups look too bland: the look stays the same for the whole rise. It should grow over time (more motion, faster pulses, brighter, colour shifts each bar or every 4 bars) so a 30 s build keeps getting more intense.
 - Owner: the current looks are still very good. Keep them; change only how often hold is used and add growth to long build-ups, without restyling the rest.
