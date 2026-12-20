@@ -568,7 +568,7 @@ section > .b.reset-all { display: flex; }
   .pad { min-height: 6.5rem; padding: var(--s3); }
   .pn { font: 400 1.4375rem/1.05 var(--serif); }
 }
-@media (min-width: 64rem) and (max-width: 79.99rem) { .pad { padding: var(--s3) var(--s2); } .pn { font-size: 1.1875rem; } }
+@media (min-width: 64rem) and (max-width: 89.99rem) { .pad { padding: var(--s3) var(--s2); } .pn { font-size: 1.1875rem; } }
 @media (orientation: landscape) and (max-height: 32rem) {
   .pad { min-height: 3.5rem; }
   .ph { display: none; }
