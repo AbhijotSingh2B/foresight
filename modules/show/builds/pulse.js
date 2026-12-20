@@ -13,7 +13,7 @@ export default {
       s.rate = RATES[Math.min(RATES.length - 1, Math.floor(c.p * 3.2))];
     }
     s.phase = (s.phase + c.dBeat * s.rate) % 1;
-        const col = colourAt(c, 0.15 * c.p);
+    const col = colourAt(c, 0.15 * c.p);
     const floor = 0.12 + 0.42 * c.p;
     const peak = floor + 0.26 + 0.18 * c.p;
     const lag = 0.4 * (1 - 0.5 * c.p); // each pulse ripples out from the centre
