@@ -32,6 +32,23 @@ test('themePixels copes with missing and odd colours', () => {
   assert.deepEqual([...themePixels(['#ff0000', '#0000ff']).slice(0, 4)], [255, 0, 0, 255]);
 });
 
+test('the default cover follows the mood, metal when silent, without flicking between the two', async () => {
+  const { coverPicker } = await import('../js/art.js');
+  let time = 0;
+  const pick = coverPicker(() => time);
+  assert.equal(pick('silence'), 'metal');
+  assert.equal(pick('groove'), 'circles');
+  time = 3000;
+  assert.equal(pick('calm'), 'circles', 'held');
+  time = 6000;
+  assert.equal(pick('drop'), 'circles');
+  assert.equal(pick('calm'), 'metal');
+  time = 12_000;
+  assert.equal(pick('build'), 'circles');
+  time = 18_000;
+  assert.equal(pick(undefined), 'metal');
+});
+
 test('artwork is asked for once per song, also when it is slow or broken', async () => {
   class El {
     constructor() {

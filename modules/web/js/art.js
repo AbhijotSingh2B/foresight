@@ -1,6 +1,23 @@
 import { $ } from './dom.js';
 import { SIZE, artUrl, backdropPixels, themePixels } from './art-colors.js';
 
+const LIVELY = ['groove', 'build', 'drop'];
+const COVER_HOLD_MS = 6000;
+
+/** Picks the default cover by mood: metal when silent or calm, circles when lively, with at least 6 s between swaps. */
+export function coverPicker(now = () => performance.now()) {
+  let cover = 'metal';
+  let since = -Infinity;
+  return (moment) => {
+    const next = LIVELY.includes(moment) ? 'circles' : 'metal';
+    if (next !== cover && now() - since >= COVER_HOLD_MS) {
+      cover = next;
+      since = now();
+    }
+    return cover;
+  };
+}
+
 // The song's artwork, and a soft backdrop in its colours behind the top of the page.
 // Everything happens when the song (or the light theme, with no artwork) changes: the artwork is drawn once to a
 // 32 by 32 canvas and the browser scales that up. Nothing is redrawn per frame, and there is no CSS blur.
@@ -16,6 +33,7 @@ export function createArt() {
   let theme = [];
   let token = 0;
   let sampler = null;
+  const pickCover = coverPicker();
 
   const fresh = () => {
     if (!sampler && typeof document.createElement === 'function') {
@@ -90,6 +108,11 @@ export function createArt() {
       wanted = path;
       if (path === null) showPlaceholder();
       else load(path);
+    },
+    /** The show's mood, with every state; it chooses which default cover shows while there is no artwork. */
+    setMood(moment) {
+      const cover = pickCover(moment);
+      if (placeholder.dataset.cover !== cover) placeholder.dataset.cover = cover;
     },
     /** The light theme's colours: the backdrop follows them while there is no artwork (the default cover keeps its own). */
     setTheme(colors) {

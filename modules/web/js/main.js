@@ -217,6 +217,7 @@ function handleMessage(message) {
       status.apply(message);
       transport.apply(message);
       art.apply(message.song);
+      art.setMood(message.moment);
       stripSize.apply(message.previewStrip);
       paintStripLength(message.previewStrip);
       preview.setLedfx(status.ledfxActive);
