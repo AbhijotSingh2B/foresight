@@ -1,31 +1,42 @@
-# Pick up next (updated 19 Dec 2026, evening)
+# Pick up next (updated 20 Dec 2026)
 
-## Light timing slider fix (19 Dec, branch `fix/timing-slider`)
-- Done and committed on `fix/timing-slider` (worktree `../WLED-timing-slider`), rebased on main after the AirPlay merge. 161 server and page tests pass; checked on a test server on port 4111 (34 messages for a 0 to 300 drag, one log line).
-- Not merged: merging restarts the live show, so it waits for your go-ahead.
-- The other 7 review findings are in `docs/to-fix.md` under "Light timing and sync check". Not started.
+## Live on main
+Redesigned page, AirPlay receiver with song name and artwork, playback controls, Live/Delayed pill and delay indicator, Light timing and Sync check, small drops, build-length fix, auto themes, ambient looks. Nothing from the three branches below is live.
 
-Live on main: playback controls (slider, back, play/pause, next), now-playing watcher fix, Delayed mode dropout fix, Live/Delayed pill + top-bar delay indicator, Light timing (-300..+300 ms, live/delayed) + Sync check, small drops, build-length fix, auto themes, ambient looks. 718 tests pass.
+## Start the show and AirPlay
+- Show: start the `light-show` entry in `.claude/launch.json` with the app's preview (runs `node --watch main.js --no-open`, port 4100), or `npm start`. It stops when the Claude desktop app closes, so check http://127.0.0.1:4100 at the start of a session. The owner wants it left running. On 20 Dec it was not running when this note was written: start it first.
+- AirPlay: switch it on in Setup, then on the iPhone Control Center > AirPlay > "Light show". The show starts UxPlay itself (paths and arguments: `docs/modules/airplay.md`). Built in `C:\Users\user\.tools` (`uxplay`, `msys64`), nothing on PATH, and the owner wants it kept that way.
+- The strip was switched off at last check (19 Dec); the page preview works without it.
 
-In progress (branches, not live):
-- `proto/approachable-ui` (worktree ../WLED-ui2): redesign. Left to do: merge main into it (Light timing into #slot-light-timing), fix sticky pads covering the system list and strobe row at 793, make "That wasn't a drop" a small button, check 375/793/1280, then join in WLED-join-listen and fast-forward. Proposal: docs/ui-redesign-proposal.md on that branch. Owner said: fix then put live.
-- `feat/airplay` (worktree ../WLED-airplay, commit 1f49dea, 724 tests pass): READY to join. UxPlay 1.74 (master 0555e0e, no Bonjour) at C:\Users\user\.tools\uxplay\src\build\uxplay.exe, UCRT64 packages in C:\Users\user\.tools\msys64, nothing on PATH. Run: uxplay.exe -n "Light show" -vs 0 -as wasapisink -nohold. Setup card is a plain section (move to #slot-airplay after the redesign). Not checked in a browser at 1280/375. "Playing" stays until a lost-connection line. Then the owner allows the firewall prompt, sets Wi-Fi to Private, and tests from iPhone Control Center > AirPlay > "Light show".
+## Not live, in order
+All three need main merged in first: main has docs commits they don't have, so a plain fast-forward fails.
+1. `join/evening` (37efd44, ../WLED-join-listen): speaker picker (up to 4 speakers, 0-500 ms delay each) merged with AirPlay song info. airplay/songs/server/web/audio tests passed; UxPlay -> CABLE Input checked with silence only. Next: merge main, test, then fast-forward main to it when no music plays. Then try two speakers for real with the owner, who has to pair a Bluetooth speaker in Windows first.
+2. `feat/build-looks` (74002b8, ../WLED-builds): build looks in `modules/show/builds/`, sliders `holdCap` and `buildVariety` in the Concert config. Hold went 76% -> 41% in a scripted 10-minute Concert run (agent's report). The last commit is WIP: untested and unreviewed, so read its diff first. It should keep colours saturated (the first version washed out to beige; white only as accents) and add the old fill as "classic". Next: saturation test, look at Sunset and Neon pictures, show tests, join.
+3. `feat/now-playing-ui` (271af41, ../WLED-usepage): server part of the strip size is done (`previewStrip {perMetre, metres}`, 30/60/96/144 per m, 1-5 m; a real strip's own count always wins). The last commit is WIP: untested and unreviewed, so read its diff first. Next: finish wiring `main.js`, artwork Use page, strip size dropdowns in preview settings, the owner's page choices below, then tests, screenshots at 375, 793, 1213 and 1280, join. Known faults on the live page at 1213 px: the Pads column runs off the right edge and theme names touch their key edges.
 
-Later: showcase shows (Trust Issues, STT first; roadmap), Pi/Radxa box idea (roadmap), simulator lag (fire beat-locked flashes on the predicted beat), test:changed speed-up, one-file-per-effect split.
+## What the owner decided
+- Phone layout is good now: keep it, only add artwork. Wants an Apple Music-like Use page (big artwork, title and artist, scrubber and controls, blurred artwork colours behind).
+- PC: Setup on one page; phone: Setup in groups. Preview buttons always showing. A description on every light style.
+- Build-ups need more variety and Auto should hold less, but the current looks are "still very good": don't restyle the rest.
+- Wants the phone on AirPlay and one or more speakers playing at the same time.
+- Live mode is the main mode. Full strobe by default is fine for them. Short messages.
+- For later, don't build yet: showcase shows (one file per song; Trust Issues and STT first, maybe Petrol and Be The One), Pi/Radxa box, ESP-served page (all in `docs/roadmap.md`).
+- Agents: Sonnet subagents in parallel, each in its own worktree.
 
-AirPlay is LIVE and works from the owner's iPhone (19 Dec). Next, in order:
-1. Echo in Delayed mode: owner reports it fixed itself (19 Dec, cause unknown; likely the PC output was moved to CABLE Input). If the echo comes back: start UxPlay with its WASAPI sink on CABLE Input when Delayed mode is on.
-2. AirPlay song info: now playing doesn't show the AirPlay song (no Windows media session). Use UxPlay `-md <file>` (metadata: title, artist, album) and `-ca <file>` (cover art) and feed them into now playing as a source.
-3. Artwork: show cover art on the Use page (AirPlay `-ca`; Windows media session Thumbnail for Spotify/YouTube).
-4. Owner wants an Apple Music-like Use page: big artwork, title/artist, scrubber and controls, blurred artwork colours as the background. Build on proto/approachable-ui (26aef1c: pads padding fix, small "That wasn't a drop", Light timing in Sound; its web/server tests never finished) and move the AirPlay card into #slot-airplay.
+## Gotchas
+- Join in ../WLED-join-listen: new `join/<x>` branch from main, merge, test, then `git merge --ff-only` on main. Every restart drops AirPlay, so put several things live in one go, when no music plays.
+- A conflict over a whole file is CRLF against LF: take the three versions with `git show :1:f | tr -d '\r'` (also :2 and :3) and run `git merge-file -p`.
+- Open pages need a real reload after a change; changing only the `#` part doesn't reload.
+- Page tests use a stub document without `querySelector`: find elements by id.
+- PowerShell 5.1: `[Console]::In.ReadLineAsync()` blocks and silenced the song watcher. Read the raw stdin stream, as `watch.ps1` does now.
+- The full `npm test` takes over 5 minutes when the PC is busy; one module takes 10-20 s.
+- AirPlay can't control the iPhone (UxPlay only exports keys), so there's no back, next or seek. Wi-Fi is "Public" in Windows and AirPlay works anyway.
+- A browser can't send DDP (UDP); it could drive WLED over its websocket on the home network. GPU processing isn't worth it (0.2-0.6 ms a frame; the page preview is the real cost).
 
-## Everything done on 19 Dec 2026
-- Now playing watcher fixed (reads stdin without blocking); playback controls live (slider, back/restart, play/pause, next).
-- Live/Delayed pill on the Use page and a top-bar delay indicator (ready, filling, problem).
-- Light timing (-300..+300 ms, saved for Live and Delayed separately; Live can only go later) and Sync check (20 s white flashes at 120 BPM with page clicks).
-- AirPlay receiver: UxPlay 1.74 built under C:\Users\user\.tools (MSYS2 portable + UCRT64 GStreamer, nothing on PATH), Setup switch with status, works from the owner's iPhone.
-- Redesign prototype on proto/approachable-ui (not live): Setup in 5 groups, simpler Use page, phone grid of systems, pads fix. Proposal in docs/ui-redesign-proposal.md on that branch. Owner OK'd putting it live after the fixes.
-- Research: docs/receivers-research.md (Spotify go-librespot, AirPlay UxPlay, YouTube cast, Google Cast not possible).
-- Roadmap ideas: Pi/Radxa always-on box (Radxa Zero 3W 2 GB budget pick), ESP-served remote page, cheaper box options, pre-planned showcase shows (one file per song; first Trust Issues and STT, maybe later Petrol and Be The One).
-- Answered: GPU processing not worth it (frame cost 0.2-0.6 ms; the page preview is the real cost); a browser can't send DDP (UDP), but can drive WLED over its websocket from a page on the home network.
-- Watch: Delay audio log showed 7,000-32,000 samples dropped per 10 s in Delayed mode (possible small skips).
+## Watch
+- Echo in Delayed mode with AirPlay (sound twice, 3 s apart) went away by itself, cause unknown. Joining item 1 should prevent it: UxPlay then plays into CABLE Input in Delayed mode.
+- The delay audio log showed 7,000-32,000 samples dropped and 1-6 underruns per 10 s at times: possible small skips, not investigated.
+- Not checked: PC cover thumbnails with a real player, Sync check on the real strip. MusicBrainz was still answering 503 on 19 Dec.
+
+## Later
+Simulator lag (fire beat-locked flashes on the predicted beat), `test:changed`, one file per effect, compare anything. Old worktrees whose branches are live can be cleaned up with the owner's OK.
