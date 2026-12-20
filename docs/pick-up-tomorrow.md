@@ -4,7 +4,7 @@
 Redesigned page, AirPlay receiver with song name and artwork, playback controls, Live/Delayed pill and delay indicator, Light timing and Sync check, small drops, build-length fix, auto themes, ambient looks. Nothing from the three branches below is live.
 
 ## Start the show and AirPlay
-- Show: start the `light-show` entry in `.claude/launch.json` with the app's preview (runs `node --watch main.js --no-open`, port 4100), or `npm start`. It stops when the Claude desktop app closes, so check http://127.0.0.1:4100 at the start of a session. The owner wants it left running.
+- Show: start the `light-show` entry in `.claude/launch.json` with the app's preview (runs `node --watch main.js --no-open`, port 4100), or `npm start`. It stops when the Claude desktop app closes, so check http://127.0.0.1:4100 at the start of a session. The owner wants it left running. On 20 Dec it was not running when this note was written: start it first.
 - AirPlay: switch it on in Setup, then on the iPhone Control Center > AirPlay > "Light show". The show starts UxPlay itself (paths and arguments: `docs/modules/airplay.md`). Built in `C:\Users\user\.tools` (`uxplay`, `msys64`), nothing on PATH, and the owner wants it kept that way.
 - The strip was switched off at last check (19 Dec); the page preview works without it.
 
