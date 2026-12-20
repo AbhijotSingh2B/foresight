@@ -20,6 +20,8 @@ const EVENTS = {
   900: [{ type: 'drop', time: 9, strength: 0.9 }],
 };
 // Taken from the show loop as it was before Delayed mode, on this same scripted song.
+// Concert's build looks and hold limit came later, so this test turns them back to how they were.
+const OLD_CONCERT = { systemSliders: { concert: { buildVariety: 0, holdCap: 60 } } };
 const TODAY = '8f4d195ef1ad282b59b63cbe0808458373bbb233';
 
 /** A show that notes when, in drawn time, each event and warning arrives. */
@@ -44,10 +46,10 @@ const run = (options) => runSong({ LoopClass: ShowLoop, ...options });
 const turnOn = (seconds, at = 0) => (ctx, i) => { if (i === at) ctx.audio.emit('delay', READY(seconds)); };
 
 test('with no delay the frames are exactly what they were before Delayed mode', () => {
-  assert.equal(digest(run({ events: EVENTS }).frames), TODAY);
-  const off = run({ events: EVENTS, hook: (ctx, i) => { if (i === 0) ctx.audio.emit('delay', { on: false, seconds: 1.5, ready: true, problem: '' }); } });
+  assert.equal(digest(run({ store: OLD_CONCERT, events: EVENTS }).frames), TODAY);
+  const off = run({ store: OLD_CONCERT, events: EVENTS, hook: (ctx, i) => { if (i === 0) ctx.audio.emit('delay', { on: false, seconds: 1.5, ready: true, problem: '' }); } });
   assert.equal(digest(off.frames), TODAY);
-  const dead = run({ events: EVENTS, hook: (ctx, i) => { if (i === 0) ctx.audio.emit('delay', READY(1.5, { ready: false, problem: 'no helper' })); } });
+  const dead = run({ store: OLD_CONCERT, events: EVENTS, hook: (ctx, i) => { if (i === 0) ctx.audio.emit('delay', READY(1.5, { ready: false, problem: 'no helper' })); } });
   assert.equal(digest(dead.frames), TODAY, 'a dead helper never changes the show');
 });
 
