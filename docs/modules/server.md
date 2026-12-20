@@ -11,6 +11,7 @@ WebSocket `/live`, messages from server:
 
 Messages from page, all JSON:
 - `{ type: 'set', settings }`, `{ type: 'pad', pad, on }`, `{ type: 'tap' }`, `{ type: 'notDrop' }`
+- `{ type: 'previewStrip', perMetre, metres }` (30/60/96/144 and 1-5; sets the LED count only while no ESP32 is connected, the real strip always wins). `hello` and `state` carry `previewStrip: { perMetre, metres, count, real }`.
 - `{ type: 'sim', typeId | null }` (null follows the device), `{ type: 'output', on }`, `{ type: 'watch', on }`
 - `{ type: 'slider', system, id, value }` sets one slider (`system` is a system id or `'auto'`); the server clamps it to the config's min and max, ignores unknown ids, saves it in `settings.json` as `systemSliders`, and broadcasts `sliders`
 - `{ type: 'teachSongs', on }`: when off (the default), pads (Drop, "that wasn't a drop") still play live but nothing is written to `data/songs.json`; automatic detection and the Remember button are unchanged. `state.teachSongs` is the current value

@@ -41,7 +41,7 @@
   <div class="now">
     <div class="art" id="art" aria-hidden="true">
       <div class="art-ph" id="art-ph"><svg viewBox="0 0 24 24" width="48" height="48" focusable="false"><path d="M9 17.5V6.2l9-2v11.3"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="16" cy="15.5" r="2.5"/></svg></div>
-      <img class="art-img on" id="art-a" alt="" decoding="async" hidden>
+      <img class="art-img" id="art-a" alt="" decoding="async" hidden>
       <img class="art-img" id="art-b" alt="" decoding="async" hidden>
     </div>
     <div class="song">
@@ -57,7 +57,7 @@
         <div class="transport-row">
           <div class="transport-buttons" role="group" aria-label="Playback">
             <button type="button" class="b icon-b" id="media-back" aria-label="Back: restart this song, press again for the previous song"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M6 5h2v14H6z"/><path d="M20 5v14L9.5 12z"/></svg></button>
-            <button type="button" class="b icon-b icon-main" id="media-toggle" aria-label="Pause"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path id="icon-play" d="M8 5v14l11-7z"/><path id="icon-pause" hidden d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+            <button type="button" class="b icon-b icon-main" id="media-toggle" aria-label="Pause"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path id="icon-play" d="M8 5v14l11-7z"/><path id="icon-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
             <button type="button" class="b icon-b" id="media-next" aria-label="Next song"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M16 5h2v14h-2z"/><path d="M4 5v14l10.5-7z"/></svg></button>
           </div>
           <p class="hint" id="seek-note" role="status" hidden>This player cannot seek.</p>
@@ -75,7 +75,7 @@
     </div>
   </div>
 
-  <!-- The strip, with the one timing choice that matters; the viewing options fold away. -->
+  <!-- The strip, with the one timing choice that matters; the viewing options always show. -->
   <section class="preview" aria-label="LED preview">
     <div class="preview-frame" id="preview-frame">
       <canvas id="preview" role="img" aria-label="Live picture of the LED strip"></canvas>
@@ -148,7 +148,7 @@
     </div>
   </div>
 
-  <!-- Setup: five groups, one at a time. -->
+  <!-- Setup: five groups, all on one page when wide, one at a time on a phone. -->
   <div class="panel setup" id="panel-setup" role="tabpanel" aria-labelledby="tab-setup" hidden>
     <div class="setup-shell">
       <div class="sg-nav" id="sg-nav" role="tablist" aria-label="Setup group">

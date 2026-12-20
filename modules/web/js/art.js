@@ -9,7 +9,9 @@ export function createArt() {
   const placeholder = $('art-ph');
   const imgs = [$('art-a'), $('art-b')];
   const canvases = [$('backdrop-a'), $('backdrop-b')];
-  let front = 0; // index of the visible image and canvas
+  let frontImg = 0; // index of the visible image
+  let frontCanvas = 0; // index of the visible backdrop
+  let wanted = null; // the art path asked for last (loading, on screen or failed), or null for the placeholder
   let shown = null; // the art path on screen, or null for the placeholder
   let theme = [];
   let token = 0;
@@ -26,11 +28,12 @@ export function createArt() {
 
   function paintBackdrop(pixels) {
     if (typeof ImageData !== 'function') return;
-    const next = 1 - front;
+    const next = 1 - frontCanvas;
     const ctx = canvases[next].getContext('2d');
     ctx.putImageData(new ImageData(backdropPixels(pixels), SIZE, SIZE), 0, 0);
     canvases[next].classList.add('on');
-    canvases[front].classList.remove('on');
+    canvases[frontCanvas].classList.remove('on');
+    frontCanvas = next;
   }
 
   function showPlaceholder() {
@@ -40,7 +43,6 @@ export function createArt() {
     for (const img of imgs) img.classList.remove('on');
     tile.dataset.art = 'none';
     paintBackdrop(themePixels(theme));
-    front = 1 - front;
   }
 
   function samplePixels(img) {
@@ -53,7 +55,7 @@ export function createArt() {
 
   function load(path) {
     const mine = ++token;
-    const next = 1 - front;
+    const next = 1 - frontImg;
     const img = imgs[next];
     img.onload = () => {
       if (mine !== token) return;
@@ -66,11 +68,11 @@ export function createArt() {
       shown = path;
       img.hidden = false;
       img.classList.add('on');
-      imgs[front].classList.remove('on');
+      imgs[frontImg].classList.remove('on');
       placeholder.classList.remove('on');
       tile.dataset.art = 'yes';
       paintBackdrop(pixels ?? themePixels(theme));
-      front = next;
+      frontImg = next;
     };
     img.onerror = () => {
       if (mine === token) showPlaceholder();
@@ -81,10 +83,11 @@ export function createArt() {
   showPlaceholder();
 
   return {
-    /** Called with every state; does work only when the artwork path changes. */
+    /** Called with every state; does work only when the artwork path changes, so a slow or broken image is asked for once. */
     apply(song) {
       const path = artUrl(song?.art);
-      if (path === shown) return;
+      if (path === wanted) return;
+      wanted = path;
       if (path === null) showPlaceholder();
       else load(path);
     },
@@ -97,10 +100,7 @@ export function createArt() {
       tile.style.setProperty('--ph-a', list[0] ?? '#35506b');
       tile.style.setProperty('--ph-b', list[1] ?? list[0] ?? '#1b2733');
       tile.style.setProperty('--ph-c', list[2] ?? list[1] ?? list[0] ?? '#0f1720');
-      if (shown === null) {
-        paintBackdrop(themePixels(theme));
-        front = 1 - front;
-      }
+      if (shown === null) paintBackdrop(themePixels(theme));
     },
     get shown() {
       return shown;

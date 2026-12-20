@@ -111,8 +111,7 @@ export function createTransport({ send }) {
         shown = '';
       }
       toggle.setAttribute('aria-label', view.playing ? 'Pause' : 'Play');
-      $('icon-play').hidden = view.playing;
-      $('icon-pause').hidden = !view.playing;
+      toggle.dataset.playing = String(view.playing);
       next.disabled = !view.canNext;
       back.disabled = !view.canBack;
     },
