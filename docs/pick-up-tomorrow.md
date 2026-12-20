@@ -4,10 +4,10 @@
 Everything from before, plus (20 Dec, e0c60ba, joined through `join/all`):
 - Speaker picker in Setup, Music sources (up to 4 speakers, 0-500 ms each); UxPlay plays into CABLE Input when speakers are chosen or Delayed mode is on.
 - Seven build-up looks and the hold limit in Concert (`holdCap`, `buildVariety`).
-- Use page with artwork and a soft backdrop, strip size for the preview (30/60/96/144 per m, 1-5 m), preview buttons always showing, a description on every light style (on the phone only the chosen one), Setup on one page from 900 px.
+- Use page with artwork and a soft backdrop, strip size for the preview (30/60/96/144 per m, 1-5 m), preview buttons always showing, a description on every light style on the PC (the phone keeps its short names: its layout was to stay as it was; ask if it should show them too), Setup on one page from 900 px.
 - Fixed: play/pause icon never changed, transport icons were squashed, title letters cut off, Pads and theme columns at 1213 px.
 
-Checked: full test suite, the page at 375, 793, 1213 and 1280, and a trial with 720 preview LEDs (39.6 fps). Not checked: anything on the real strip (it was off), real music or AirPlay with the new version, real cover art, two speakers at once.
+Checked: full test suite (one server test needed the old Concert options pinned), the page at 375, 793, 1213 and 1280, and a trial with 720 preview LEDs (39.6 fps). Not checked: anything on the real strip (it was off), real music or AirPlay with the new version, real cover art, two speakers at once.
 
 ## Start the show and AirPlay
 - Show: start the `light-show` entry in `.claude/launch.json` with the app's preview (runs `node --watch main.js --no-open`, port 4100), or `npm start`. It stops when the Claude desktop app closes, so check http://127.0.0.1:4100 at the start of a session. The owner wants it left running.
