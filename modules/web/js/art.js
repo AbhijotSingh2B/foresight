@@ -91,15 +91,11 @@ export function createArt() {
       if (path === null) showPlaceholder();
       else load(path);
     },
-    /** The light theme's colours: the placeholder and the backdrop of songs without artwork follow them. */
+    /** The light theme's colours: the backdrop follows them while there is no artwork (the default cover keeps its own). */
     setTheme(colors) {
       const key = JSON.stringify(colors ?? []);
       if (key === JSON.stringify(theme)) return;
       theme = Array.isArray(colors) ? colors : [];
-      const list = theme.filter((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c));
-      tile.style.setProperty('--ph-a', list[0] ?? '#35506b');
-      tile.style.setProperty('--ph-b', list[1] ?? list[0] ?? '#1b2733');
-      tile.style.setProperty('--ph-c', list[2] ?? list[1] ?? list[0] ?? '#0f1720');
       if (shown === null) paintBackdrop(themePixels(theme));
     },
     get shown() {
