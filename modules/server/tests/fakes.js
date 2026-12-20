@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { FLASH_LIMITS, FlashLimiter } from '../../show/index.js';
 import { ShowLoop } from '../show-loop.js';
 
 export class FakeAnalyser {
@@ -157,6 +158,8 @@ export function makeLoop(options = {}) {
   const loop = new ShowLoop({
     Analyser: FakeAnalyser,
     Show: FakeShow,
+    FlashLimiter,
+    FLASH_LIMITS,
     leds,
     store: makeStore(),
     audio,

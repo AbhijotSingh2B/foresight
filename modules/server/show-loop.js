@@ -3,7 +3,7 @@ import { AutoSystem } from './auto-system.js';
 import { MAX_LEDS, SHOW_DEFAULTS } from './settings.js';
 import { sanitiseSettings } from './messages.js';
 import { dimToFit, effectiveLimit } from './power.js';
-import { DELAY_DEFAULT, DELAY_RANGE, History, LagEase, NOTHING_YET, clampTiming, validTiming } from './lookahead.js';
+import { DELAY_DEFAULT, DELAY_RANGE, History, LagEase, NOTHING_YET, TIMING_MODES, clampTiming, validTiming } from './lookahead.js';
 import { SyncCheck } from './sync-check.js';
 
 const FRAME_MS = 25;
@@ -28,7 +28,7 @@ const THEME_TAGS_EVERY_S = 5;
 
 /** Joins listen, show, leds, the device and song memory into one 40 fps loop. */
 export class ShowLoop extends EventEmitter {
-  constructor({ Analyser, Show, leds, store, audio = null, device = null, nowPlaying = null, memory = null, refiner = null, Picker = null, autoConfig = null, genres = null, now = () => performance.now(), wall = Date.now, log = () => {} }) {
+  constructor({ Analyser, Show, leds, store, audio = null, device = null, nowPlaying = null, memory = null, refiner = null, Picker = null, autoConfig = null, genres = null, FlashLimiter = null, FLASH_LIMITS = null, now = () => performance.now(), wall = Date.now, log = () => {} }) {
     super();
     Object.assign(this, { Analyser, Show, leds, store, audio, device, nowPlaying, memory, refiner, Picker, autoConfig, genres, now, wall, log });
     this.analyser = null;
@@ -70,7 +70,7 @@ export class ShowLoop extends EventEmitter {
     const saved = store.data.delay;
     this.delayInfo = { on: saved?.on === true, seconds: validSeconds(saved?.seconds) ? saved.seconds : DELAY_DEFAULT, ready: false, input: '', output: '', problem: '' };
     this.delayKey = 'false|';
-    this.sync = new SyncCheck();
+    this.sync = FlashLimiter && FLASH_LIMITS ? new SyncCheck({ FlashLimiter, FLASH_LIMITS }) : null;
     this.themeTags = { key: null, at: -Infinity, list: [] };
   }
 
@@ -94,7 +94,7 @@ export class ShowLoop extends EventEmitter {
     }
     if (this.nowPlaying) {
       this.#listen(this.nowPlaying, 'change', (song) => {
-        this.setSyncCheck(false);
+        if (song && song.playing !== false) this.setSyncCheck(false); // pausing for the check must not end it
         this.#guard('songs', () => this.refiner?.track(song));
       });
       this.#listen(this.nowPlaying, 'seek', (seek) => this.#guard('songs', () => this.#onSeek(seek)));
@@ -214,7 +214,7 @@ export class ShowLoop extends EventEmitter {
 
   /** Light timing in ms for 'live' or 'delayed'; positive fires the lights later. Live mode can't run ahead of the sound. */
   setTiming(mode, ms) {
-    if (!['live', 'delayed'].includes(mode) || !validTiming(ms)) return;
+    if (!TIMING_MODES.includes(mode) || !validTiming(ms)) return;
     const timing = (this.store.data.timing ??= { live: 0, delayed: 0 });
     const next = clampTiming(mode, ms);
     if (timing[mode] === next) return;
@@ -240,7 +240,7 @@ export class ShowLoop extends EventEmitter {
   }
 
   setSyncCheck(on) {
-    if (on === this.sync.on) return;
+    if (!this.sync || on === this.sync.on) return;
     if (on) this.sync.begin(this.wall());
     else this.sync.end();
     this.emit('syncCheck', { on });
@@ -369,7 +369,7 @@ export class ShowLoop extends EventEmitter {
       audio: { ...this.audioInfo },
       delay: { ...this.delayInfo, active: this.#wantedDelay() },
       timing: this.timing,
-      syncCheck: this.sync.info(),
+      syncCheck: this.sync?.info() ?? { on: false },
       rate: this.rate,
     };
   }
@@ -675,23 +675,26 @@ export class ShowLoop extends EventEmitter {
       this.count = target.count;
       this.show.resize(this.count);
     }
-    if (this.sync.on) {
-      const wall = this.wall();
-      if (this.sync.finished(wall)) this.setSyncCheck(false);
-      else {
-        this.lastFrame = this.sync.frame(this.count, wall, this.#offsetMs(), this.now() / 1000);
-        this.#guard('leds', () => this.#output(this.lastFrame, target));
-        return;
-      }
-    }
     const heard = this.#stepDelay();
     this.#guard('songs', () => this.#applySongHints(heard ? heard.time : this.music.time, this.ease.lag));
     this.#guard('songs', () => this.#noteTempo());
     this.#guard('system', () => this.#applySystem(heard));
     this.#guard('show', () => this.#applyAutoTheme(heard));
-    const frame = heard ? this.show.render(heard.time, heard.view) : this.show.render(this.music.time, this.music);
+    const drawn = heard ? this.show.render(heard.time, heard.view) : this.show.render(this.music.time, this.music);
+    const frame = this.#syncFrame() ?? drawn;
     this.lastFrame = frame;
     this.#guard('leds', () => this.#output(frame, target));
+  }
+
+  // The sync check's frame while it runs, else null. The show keeps running underneath, so nothing has to catch up after.
+  // The flashes wait for the delay too: the page's clicks go through the same delayed sound path as the music.
+  #syncFrame() {
+    if (!this.sync?.on) return null;
+    const wall = this.wall();
+    const shiftMs = this.#lagTarget() * 1000;
+    if (!this.sync.finished(wall, shiftMs)) return this.sync.frame(this.count, wall, shiftMs, this.now() / 1000);
+    this.setSyncCheck(false);
+    return null;
   }
 
   // Moves the lag towards the delay in force and works out what the listener hears this frame; null when there is no lag.

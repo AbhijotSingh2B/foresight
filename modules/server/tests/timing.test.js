@@ -168,3 +168,44 @@ test('a dragged timing slider logs one line, with its final value', async () => 
   for (const fn of [...timers.values()]) fn();
   assert.deepEqual(lines, ['live 300', 'delayed -40']);
 });
+
+test('sync check: in Delayed mode the flashes wait for the delay, and all 40 are played', () => {
+  const ctx = makeLoop();
+  ctx.audio.emit('delay', ready(1.2));
+  ctx.loop.setTiming('delayed', -50);
+  const { frames, start } = runSync(ctx, 24);
+  const lit = frames.filter((f) => f.mean > 0.5).map((f) => f.wall - start - 1150);
+  assert.ok(lit[0] >= -1 && lit[0] < 26, `first lit at ${lit[0]}`);
+  assert.equal(new Set(lit.map((t) => Math.round(t / SYNC_CHECK.periodMs))).size, 40);
+  assert.equal(ctx.loop.sync.on, false);
+  ctx.loop.stop();
+});
+
+test('sync check: the show keeps up underneath, so there is no jump after it', () => {
+  const ctx = makeLoop();
+  ctx.audio.emit('delay', ready(1.5));
+  for (let i = 0; i < 1200; i++) ctx.feed();
+  ctx.loop.setSyncCheck(true);
+  const before = ctx.show().rendered.length;
+  for (let i = 0; i < 500; i++) ctx.feed();
+  assert.ok(ctx.show().rendered.length - before > 190);
+  const lag = ctx.analyser().time - ctx.show().rendered.at(-1).time;
+  assert.ok(Math.abs(lag - 1.5) < 0.03, `lag ${lag}`);
+  ctx.loop.stop();
+});
+
+test('sync check: pausing or losing the song leaves it running, and without a limiter it never starts', () => {
+  const nowPlaying = new FakeNowPlaying();
+  const ctx = makeLoop({ nowPlaying });
+  ctx.loop.setSyncCheck(true);
+  nowPlaying.emit('change', { key: 'x', playing: false });
+  nowPlaying.emit('change', null);
+  assert.equal(ctx.loop.sync.on, true);
+  nowPlaying.emit('change', { key: 'x', playing: true });
+  assert.equal(ctx.loop.sync.on, false);
+  ctx.loop.stop();
+  const bare = makeLoop({ FlashLimiter: null });
+  bare.loop.setSyncCheck(true);
+  assert.equal(bare.loop.state().syncCheck.on, false);
+  bare.loop.stop();
+});

@@ -48,11 +48,17 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   const currentPort = () => boundPort ?? listenPort();
 
   const audio = modules.AudioCapture && tryCreate(log, 'Audio capture', () => new modules.AudioCapture());
-  const nowPlaying = modules.NowPlaying && tryCreate(log, 'Now playing', () => new modules.NowPlaying());
+  const pcPlaying = modules.NowPlaying && tryCreate(log, 'Now playing', () => new modules.NowPlaying());
+  const airPlaying = modules.NowSource && modules.AirPlay && pcPlaying && tryCreate(log, 'AirPlay now playing', () => new modules.NowPlaying({ source: 'airplay', external: true }));
+  const nowPlaying = airPlaying ? tryCreate(log, 'Now playing source', () => new modules.NowSource({ pc: pcPlaying, air: airPlaying })) ?? pcPlaying : pcPlaying;
   const memory = modules.SongMemory && tryCreate(log, 'Song memory', () => new modules.SongMemory(join(dataDir, 'songs.json')));
   const device = modules.WledDevice && tryCreate(log, 'LED device', () => new modules.WledDevice(store.data.device));
   const airplay = modules.AirPlay && tryCreate(log, 'AirPlay receiver', () => new modules.AirPlay(store.data.airplay));
   airplay?.on('log', (message) => log(message));
+  if (airPlaying) {
+    airplay?.on('now', (info) => airPlaying.feed(info));
+    airplay?.on('art', (image) => airPlaying.setArt(image));
+  }
   airplay?.on('status', (info) => {
     if (store.data.airplay.on !== info.on) {
       store.data.airplay.on = info.on;
@@ -65,7 +71,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   genres?.on('problem', (message) => log(`Genre lookup: ${message}`));
 
   const loop = new ShowLoop({
-    Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, autoConfig: modules.autoConfig, genres, log,
+    Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, autoConfig: modules.autoConfig, FlashLimiter: modules.FlashLimiter, FLASH_LIMITS: modules.FLASH_LIMITS, genres, log,
   });
 
   eventLog = new EventLog({
@@ -99,7 +105,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   function makeServer(kind, hosts) {
     const server = createServer(
       { maxHeaderSize: 8192 },
-      createHttpHandler({ kind, hosts, roots, access, pairPage, demoWav, log, onLockout: () => phone.set(false) }),
+      createHttpHandler({ kind, hosts, roots, access, pairPage, demoWav, art: (hash) => nowPlaying?.artFor?.(hash) ?? null, log, onLockout: () => phone.set(false) }),
     );
     server.on('upgrade', createUpgradeHandler({ kind, hosts, access, hub }));
     return server;

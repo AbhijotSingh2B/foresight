@@ -38,9 +38,9 @@ The analyser hears the music `d` seconds before the listener does. `ShowLoop` fe
 `state.wled` is `WledDevice.status` plus `output: bool`. `state.sim` is `{ typeId, following, milliamps, limited, fps, count }`. `state.audio` is `{ ok, device, message }`. `state.song` is `NowPlaying.current` plus `{ drops, known }`.
 
 ### Light timing and sync check
-- Setting `timing: { live, delayed }` in ms, -300 to 300, saved in `settings.json`; positive fires the lights later. Live is clamped to 0 or more ("Live mode can't run ahead of the sound"). `{ type: 'timing', mode: 'live'|'delayed', ms }` (whole ms). `defaults.timing` is `{ live: 0, delayed: 0 }`; `state.timing` is `{ live, delayed, mode }` (mode in force). The event log gets "Light timing delayed +40 ms".
+- Setting `timing: { live, delayed }` in ms, -300 to 300, saved in `settings.json`; positive fires the lights later. Live is clamped to 0 or more ("Live mode can't run ahead of the sound"). `{ type: 'timing', mode: 'live'|'delayed', ms }` (whole ms). `defaults.timing` is `{ live: 0, delayed: 0 }`; `state.timing` is `{ live, delayed, mode }` (mode in force); hello carries `timingRange: { min, max }`. The event log gets "Light timing delayed +40 ms" once the value has been still for 1 s (`settle.js`).
 - It is applied as an extra lag target (delay + offset) in the show loop's `LagEase`/`History`, so it shifts which audio time a frame is drawn for; it works in both modes and the page preview shows the same frames.
-- `{ type: 'syncCheck', on }` (PC page only): `modules/server/sync-check.js` flashes the whole strip white 60 ms on a 120 BPM grid for 20 s, through the flash limiter, ignoring the music. `state.syncCheck` is `{ on, id, start, periodMs, flashMs, durationMs }`; `start` is on the server clock. It stops at 20 s, on the button, or when a song starts.
+- `{ type: 'syncCheck', on }` (PC page only): `modules/server/sync-check.js` flashes the whole strip white 60 ms on a 120 BPM grid for 20 s, through the flash limiter (handed in from `main.js`; without it there is no sync check), ignoring the music. The flashes are moved by the delay plus the timing offset, so in Delayed mode the browser playing the clicks must go to CABLE Input like the music. The show keeps running underneath. `state.syncCheck` is `{ on, id, start, periodMs, flashMs, durationMs }`; `start` is on the server clock. It stops after 20 s, on the button, or when a song starts playing (pausing leaves it running).
 - `{ type: 'ping', t }` is answered with `{ type: 'pong', t, server }` (server `Date.now()`); the page keeps the fastest sample as its clock offset and plays Web Audio clicks on the grid (`web/js/timing.js`).
 
 ### LedFx comparison (testing only)
@@ -49,3 +49,6 @@ The analyser hears the music `d` seconds before the listener does. `ShowLoop` fe
 - `state.ledfx` is `{ active, fps, milliamps }`. The page shows it under LedFx, and as a fourth strip in Compare while LedFx is sending.
 - LedFx 2.2.1 lives outside the project in `C:\Users\user\.tools\ledfx`, with its own config. Start it with `start-ledfx.bat` or the `ledfx` entry in `.claude/launch.json`; its page is http://127.0.0.1:8888.
 - LedFx has no flash limit. Do not add the real ESP32 to it without deciding on one.
+
+## Cover art route
+`GET /art/<16 hex>` serves the current cover image of the shown player (`nowPlaying.artFor(hash)`), after the same checks as every other page file (loopback, or a paired phone's cookie; host check; GET/HEAD only). Content type is from the image's first bytes, `nosniff`, `Cache-Control: private, max-age=3600` (the address is a hash of the bytes), a sandbox CSP. Unknown or malformed hashes give 404.
