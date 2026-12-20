@@ -5,6 +5,7 @@ Everything from before, plus (20 Dec, e0c60ba, joined through `join/all`):
 - Speaker picker in Setup, Music sources (up to 4 speakers, 0-500 ms each); UxPlay plays into CABLE Input when speakers are chosen or Delayed mode is on.
 - Seven build-up looks and the hold limit in Concert (`holdCap`, `buildVariety`).
 - Use page with artwork and a soft backdrop, strip size for the preview (30/60/96/144 per m, 1-5 m), preview buttons always showing, a description on every light style on the PC (the phone keeps its short names: its layout was to stay as it was; ask if it should show them too), Setup on one page from 900 px.
+- Preview strip: one row a metre, as long at any density; with no ESP32 the assumed power supply grows with the strip (720 LEDs were black).
 - Fixed: play/pause icon never changed, transport icons were squashed, title letters cut off, Pads and theme columns at 1213 px.
 
 Checked: full test suite (one server test needed the old Concert options pinned), the page at 375, 793, 1213 and 1280, and a trial with 720 preview LEDs (39.6 fps). Not checked: anything on the real strip (it was off), real music or AirPlay with the new version, real cover art, two speakers at once.
@@ -16,7 +17,8 @@ Checked: full test suite (one server test needed the old Concert options pinned)
 
 ## Not live, in order
 1. Two speakers for real, with the owner, who has to pair a Bluetooth speaker in Windows first.
-2. Lights hear silence when Windows' default output is CABLE Input (cause 2 in `docs/to-fix.md`, AirPlay section). Not started. `fix/cable-input` (../WLED-cable-input) holds only an uncommitted merge of `feat/speakers`, and main has that now, so the merge isn't needed; start from main. Ask the owner before dropping it.
+2. Check by ear, with Windows' output on CABLE Input: the lights should now follow the music (they listen to the real speakers; `docs/to-fix.md`, AirPlay section).
+3. Not agreed yet: a hold-off so Delayed mode doesn't flap between the cable and the speakers (same section). `fix/cable-input` (../WLED-cable-input) holds only an unneeded, uncommitted merge: ask the owner before dropping it.
 
 ## What the owner decided
 - Phone layout is good now: keep it, only add artwork. Wants an Apple Music-like Use page (big artwork, title and artist, scrubber and controls, blurred artwork colours behind).
