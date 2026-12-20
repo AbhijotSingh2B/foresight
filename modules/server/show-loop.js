@@ -5,7 +5,7 @@ import { sanitiseSettings } from './messages.js';
 import { dimToFit, effectiveLimit } from './power.js';
 import { DELAY_DEFAULT, DELAY_RANGE, History, LagEase, NOTHING_YET, TIMING_MODES, clampTiming, validTiming } from './lookahead.js';
 import { SyncCheck } from './sync-check.js';
-import { cleanPreviewStrip, previewCount, validPreviewStrip } from './preview-strip.js';
+import { cleanPreviewStrip, previewCount, previewMilliamps, validPreviewStrip } from './preview-strip.js';
 
 const FRAME_MS = 25;
 const FALLBACK_AFTER_MS = 100;
@@ -756,7 +756,7 @@ export class ShowLoop extends EventEmitter {
   #output(fullFrame, target) {
     const { LED_TYPES, encode, Simulator } = this.leds;
     const simType = this.simOverride ?? target.typeId;
-    const power = target.connected ? { ...DEFAULT_POWER, ...pickPower(target.status) } : { ...DEFAULT_POWER };
+    const power = target.connected ? { ...DEFAULT_POWER, ...pickPower(target.status) } : { ...DEFAULT_POWER, maxMilliamps: previewMilliamps(this.count, DEFAULT_POWER.maxMilliamps) };
     power.maxMilliamps = effectiveLimit(this.store.data.powerLimit, power.maxMilliamps);
     const frame = this.#fitPower(fullFrame, target.typeId, power);
     const planned = encode(frame, PLANNED_TYPE);

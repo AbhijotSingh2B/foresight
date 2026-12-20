@@ -14,3 +14,6 @@ export function cleanPreviewStrip(input) {
 }
 
 export const previewCount = ({ perMetre, metres }) => perMetre * metres;
+
+/** The supply to assume with no ESP32: `base` is enough for 30 LEDs, and a longer strip gets a bigger one. */
+export const previewMilliamps = (count, base) => base * Math.max(1, count / 30);

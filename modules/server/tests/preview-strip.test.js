@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { METRES, PER_METRE, cleanPreviewStrip, previewCount } from '../preview-strip.js';
+import { METRES, PER_METRE, cleanPreviewStrip, previewCount, previewMilliamps } from '../preview-strip.js';
+import { dimToFit } from '../power.js';
 import { loadStore } from '../settings.js';
 import { FlashLimiter, FLASH_LIMITS } from '../../show/index.js';
 import { Observer } from '../../show/tests/fake-systems.js';
@@ -11,6 +12,13 @@ test('the choices are 30/60/96/144 per metre and 1 to 5 metres, defaulting to 30
   assert.deepEqual(cleanPreviewStrip(undefined), { perMetre: 30, metres: 1 });
   assert.deepEqual(cleanPreviewStrip({ perMetre: 99, metres: 2 }), { perMetre: 30, metres: 2 });
   assert.equal(previewCount({ perMetre: 144, metres: 5 }), 720);
+});
+
+test('the supply assumed for a preview strip grows with it, so a long one is as bright as a short one', () => {
+  assert.equal(previewMilliamps(30, 850), 850);
+  assert.equal(previewMilliamps(12, 850), 850);
+  const share = (count) => dimToFit(120 + count * 41, previewMilliamps(count, 850), count); // every LED well lit
+  for (const count of [60, 144, 720]) assert.ok(share(count) >= share(30), `${count} LEDs: ${share(count)} against ${share(30)}`);
 });
 
 test('saved settings are cleaned on load', () => {
