@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { sanitiseSettings } from './messages.js';
 import { DELAY_DEFAULT, DELAY_RANGE, clampTiming, validTiming } from './lookahead.js';
@@ -39,14 +39,35 @@ function cleanShape(input) {
 
 const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 
-export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
-  let saved = {};
+// The saved settings, {} when there are none to use. `writable` is false when saving would destroy
+// a file we could neither read nor copy; `damaged` is true when there is a file that could not be used.
+function readSettings(file, log) {
+  let text;
   try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8'));
-    if (parsed && typeof parsed === 'object') saved = parsed;
-  } catch {
-    // first run or unreadable file: start from defaults
+    text = readFileSync(file, 'utf8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return { saved: {}, writable: true, damaged: false };
+    log(`Settings could not be read (${err.message}). Using defaults and leaving ${file} as it is.`);
+    return { saved: {}, writable: false, damaged: true };
   }
+  try {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not a settings object');
+    return { saved: parsed, writable: true, damaged: false };
+  } catch (err) {
+    try {
+      copyFileSync(file, `${file}.bad`);
+    } catch (copyError) {
+      log(`Settings are damaged (${err.message}) and could not be copied (${copyError.message}). Leaving ${file} as it is.`);
+      return { saved: {}, writable: false, damaged: true };
+    }
+    log(`Settings are damaged (${err.message}). Using defaults; the old file is kept as ${file}.bad`);
+    return { saved: {}, writable: true, damaged: true };
+  }
+}
+
+export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
+  const { saved, writable, damaged } = readSettings(file, log);
   const { sensitivity = 0.5, ...showSaved } = sanitiseSettings({ ...saved.show, sensitivity: saved.sensitivity });
   const device = saved.device ?? {};
   const data = {
@@ -92,6 +113,7 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
   const write = () => {
     clearTimeout(timer);
     timer = null;
+    if (!writable) return;
     try {
       mkdirSync(dirname(file), { recursive: true });
       const temp = `${file}.tmp`;
@@ -104,7 +126,7 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
   return {
     data,
     // No settings file yet: this is the first run, so the page opens the guided setup by itself.
-    fresh: Object.keys(saved).length === 0,
+    fresh: !damaged && Object.keys(saved).length === 0,
     save() {
       timer ??= setTimeout(write, delayMs);
     },

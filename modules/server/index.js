@@ -11,6 +11,7 @@ import { Phone } from './phone.js';
 import { SongRefiner } from './refinement.js';
 import { Services } from './services.js';
 import { Setup } from './setup.js';
+import { writeShowMarker } from './show-marker.js';
 import { loadStore } from './settings.js';
 import { Speakers } from './speakers.js';
 import { settled } from './settle.js';
@@ -44,7 +45,9 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     print(message);
     eventLog?.add(message);
   };
-  const version = readVersion(join(here, '..', '..'));
+  const root = join(here, '..', '..');
+  const version = readVersion(root);
+  let removeMarker = () => {};
   const store = loadStore(join(dataDir, 'settings.json'), { log });
   const listenPort = () => port ?? store.data.port;
   let boundPort = null;
@@ -163,6 +166,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
       return boundPort;
     },
     async start() {
+      removeMarker = writeShowMarker({ root, log });
       try {
         await new Promise((resolve, reject) => {
           server.once('error', reject);
@@ -171,6 +175,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
       } catch (err) {
         hub.close();
         server.close();
+        removeMarker();
         throw err;
       }
       boundPort = server.address().port;
@@ -194,6 +199,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
       store.flush();
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
+      removeMarker();
       if (device) await Promise.race([Promise.resolve(device.close()).catch(() => {}), new Promise((r) => setTimeout(r, 1000).unref())]);
     },
   };

@@ -29,7 +29,8 @@ export class WledDevice extends EventEmitter {
   #configAt = 0;
   #nextScanAt = 0;
   #scanDelayMs;
-  #scanning = false;
+  #scanning = null; // the generation a scan is running for
+  #generation = 0; // goes up with each retarget; answers for an older one are dropped
   #udp = null;
   #udpReady = false;
   #watcher = null;
@@ -64,23 +65,27 @@ export class WledDevice extends EventEmitter {
   async #poll(scanNow = false) {
     clearTimeout(this.#pollTimer);
     this.#pollTimer = null;
+    const generation = this.#generation;
     try {
-      await this.#readDevice();
+      await this.#readDevice(generation);
+      if (generation !== this.#generation) return;
       this.#failures = 0;
       this.#scanDelayMs = this.#options.scanFirstDelayMs;
       this.#nextScanAt = 0;
     } catch {
-      if (this.#closed) return;
+      if (this.#closed || generation !== this.#generation) return;
       this.#failures += 1;
       if (this.#failures >= this.#options.offlineAfterFailures && this.#status.connected) {
         this.#setStatus({ connected: false, live: false, fps: 0, milliamps: 0 });
       }
       const offline = this.#failures >= this.#options.offlineAfterFailures;
       if (!this.#status.connected && (scanNow || (offline && Date.now() >= this.#nextScanAt))) {
-        await this.#findDevice();
+        await this.#findDevice(generation);
       }
     }
-    if (!this.#closed) this.#pollTimer = setTimeout(() => this.#poll(), this.#options.pollMs);
+    if (this.#closed || generation !== this.#generation) return;
+    clearTimeout(this.#pollTimer); // two polls can overlap (releaseOverride); keep one chain
+    this.#pollTimer = setTimeout(() => this.#poll(), this.#options.pollMs);
   }
 
   /** Every WLED device on the local network (GET /json/info only); for the setup wizard. */
@@ -94,9 +99,12 @@ export class WledDevice extends EventEmitter {
   /** Follows another WLED device from now on (the owner chose it in setup). Resolves to the new status. */
   async retarget(host) {
     if (this.#closed || typeof host !== 'string') return this.#status;
+    this.#generation += 1;
     this.#host = host;
     this.#mac = null;
     this.#failures = 0;
+    this.#nextScanAt = 0;
+    this.#scanDelayMs = this.#options.scanFirstDelayMs;
     this.#setStatus({ ...BLANK_STATUS, host, mac: null });
     clearTimeout(this.#pollTimer);
     this.#pollTimer = null;
@@ -105,11 +113,12 @@ export class WledDevice extends EventEmitter {
     return this.#status;
   }
 
-  async #readDevice() {
+  async #readDevice(generation) {
     const base = `http://${this.#host}:${this.#options.httpPort}`;
     const { timeoutMs } = this.#options;
     const signal = this.#abort.signal;
     const [info, state] = await Promise.all([getJson(`${base}/json/info`, timeoutMs, signal), getJson(`${base}/json/state`, timeoutMs, signal)]);
+    if (generation !== this.#generation) return;
     if (!looksLikeWled(info)) throw new Error('not a WLED device');
     if (this.#mac && normaliseMac(info.mac) !== normaliseMac(this.#mac)) throw new Error('another WLED device answered');
     this.#mac ??= info.mac;
@@ -117,7 +126,9 @@ export class WledDevice extends EventEmitter {
     if (this.#status.connected && Date.now() - this.#configAt < CONFIG_REFRESH_MS && info.leds.count === this.#status.count) {
       config = this.#cachedConfig();
     } else {
-      config = this.#parseConfig(await getJson(`${base}/json/cfg`, timeoutMs, signal));
+      const cfg = await getJson(`${base}/json/cfg`, timeoutMs, signal);
+      if (generation !== this.#generation) return;
+      config = this.#parseConfig(cfg);
       this.#configAt = Date.now();
     }
     this.#setStatus({
@@ -165,22 +176,23 @@ export class WledDevice extends EventEmitter {
     };
   }
 
-  async #findDevice() {
-    if (this.#scanning || this.#closed) return;
-    this.#scanning = true;
+  async #findDevice(generation) {
+    if (this.#scanning === generation || this.#closed) return;
+    this.#scanning = generation;
     try {
       const subnet = subnetOf(this.#host);
       const { httpPort, scanTimeoutMs, scanConcurrency } = this.#options;
       const found = subnet && await scanSubnet({ subnet, port: httpPort, mac: this.#mac, timeoutMs: scanTimeoutMs, concurrency: scanConcurrency, signal: this.#abort.signal });
+      if (generation !== this.#generation) return;
       this.#nextScanAt = Date.now() + this.#scanDelayMs;
       this.#scanDelayMs = Math.min(this.#scanDelayMs * 2, this.#options.scanMaxDelayMs);
       if (found && !this.#closed) {
         this.#host = found;
-        await this.#readDevice().then(() => { this.#failures = 0; }, () => {});
-        this.#restartWatching();
+        await this.#readDevice(generation).then(() => { this.#failures = 0; }, () => {});
+        if (generation === this.#generation) this.#restartWatching();
       }
     } finally {
-      this.#scanning = false;
+      if (this.#scanning === generation) this.#scanning = null;
     }
   }
 

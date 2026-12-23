@@ -105,7 +105,7 @@ test('defaults cover every setting the page can reset', () => {
   assert.ok(defaults.delay.seconds > 0);
 });
 
-test('the version is package version plus commit, "+dirty" when changed, "unknown" without git', () => {
+test('the version is package version plus commit, "+dirty" when changed, no "+dirty" without git', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ver-'));
   try {
     writeFileSync(join(dir, 'package.json'), '{"version":"2.0.0"}');

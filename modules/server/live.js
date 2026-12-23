@@ -8,7 +8,7 @@ const MAX_MESSAGES_PER_SECOND = 100;
 
 /** Web socket clients: pages and phones. */
 export class LiveHub {
-  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, setup = null, services = null, eventLog = null, log = () => {}, maxClients = 16, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
+  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, setup = null, services = null, eventLog = null, log = () => {}, maxClients = 16, maxRemoteClients = 12, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
     this.version = version;
     this.loop = loop;
     this.phone = phone;
@@ -23,6 +23,7 @@ export class LiveHub {
     this.eventLog = eventLog;
     if (eventLog) eventLog.onLine = (line) => this.#broadcastJson({ type: 'log', line });
     this.maxClients = maxClients;
+    this.maxRemoteClients = maxRemoteClients;
     this.maxBuffered = maxBuffered;
     this.clients = new Set();
     this.wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
@@ -40,11 +41,14 @@ export class LiveHub {
   }
 
   attach(ws, { kind, address }) {
-    if (this.clients.size >= this.maxClients) {
+    const local = kind === 'loopback';
+    // This PC and the phones are counted apart, so phones can never take the PC page's place.
+    const sameSide = [...this.clients].filter((c) => c.local === local).length;
+    if (sameSide >= (local ? this.maxClients : this.maxRemoteClients)) {
       ws.close(1013, 'Too many connections');
       return null;
     }
-    const client = { ws, kind, address, local: kind === 'loopback', watching: false, alive: true, windowStart: 0, windowCount: 0 };
+    const client = { ws, kind, address, local, watching: false, alive: true, windowStart: 0, windowCount: 0 };
     this.clients.add(client);
     ws.on('message', (data, isBinary) => this.#onMessage(client, data, isBinary));
     ws.on('pong', () => {

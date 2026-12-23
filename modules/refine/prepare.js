@@ -103,13 +103,14 @@ function positionWithinSong(values, heard, minRange) {
   return out;
 }
 
-function onsetStrength(onset, kick, heard) {
+function* onsetStrength(onset, kick, heard) {
   const n = onset.length;
   const combined = new Float32Array(n);
   for (const source of [onset, kick]) {
     const used = [];
     for (let i = 0; i < n; i++) if (heard[i] && source[i] > 0) used.push(source[i]);
     const scale = percentile(used, 0.95);
+    yield;
     if (!(scale > 0)) continue;
     for (let i = 0; i < n; i++) if (heard[i]) combined[i] += source[i] / scale;
   }
@@ -118,40 +119,46 @@ function onsetStrength(onset, kick, heard) {
   return combined;
 }
 
-export function prepare(snapshot, duration) {
+/** The features the study works from, built one short step at a time. */
+export function* prepare(snapshot, duration) {
   const n = Math.min(snapshot.used, Math.ceil(duration * GRID_RATE));
   const gains = runGains(snapshot, n);
+  yield;
   const heard = new Uint8Array(n);
   const raw = {};
-  FIELDS.forEach((name, f) => {
+  for (const [f, name] of FIELDS.entries()) {
     raw[name] = new Float32Array(n);
     for (let c = 0; c < n; c++) {
       const id = snapshot.runOf[c];
       if (id > 0) raw[name][c] = snapshot.fields[f][c] * gains[id];
     }
-  });
+    yield;
+  }
   for (let c = 0; c < n; c++) heard[c] = snapshot.runOf[c] > 0 ? 1 : 0;
 
   const smoothing = Math.round(0.15 * GRID_RATE);
   const loudSmooth = maskedMean(raw.loud, heard, smoothing);
+  yield;
   const bassSmooth = maskedMean(raw.bass, heard, smoothing);
+  yield;
   const brightness = new Float32Array(n);
   for (let c = 0; c < n; c++) {
     const total = raw.low[c] + raw.mid[c] + raw.high[c] + raw.air[c];
     brightness[c] = total > 0 ? (raw.high[c] + raw.air[c]) / total : 0;
   }
+  const brightSmooth = maskedMean(brightness, heard, 2 * smoothing);
+  yield;
 
   const bassFlux = new Float32Array(n);
   for (let c = 1; c < n; c++) if (heard[c] && heard[c - 1]) bassFlux[c] = Math.max(0, raw.bass[c] - raw.bass[c - 1]);
 
-  return {
-    n,
-    heard,
-    bass: levelWithinSong(bassSmooth, heard, 24),
-    loud: levelWithinSong(loudSmooth, heard, 14),
-    bright: positionWithinSong(maskedMean(brightness, heard, 2 * smoothing), heard, 0.12),
-    bassRaw: raw.bass,
-    bassFlux,
-    onsets: onsetStrength(raw.onset, raw.kick, heard),
-  };
+  const bass = levelWithinSong(bassSmooth, heard, 24);
+  yield;
+  const loud = levelWithinSong(loudSmooth, heard, 14);
+  yield;
+  const bright = positionWithinSong(brightSmooth, heard, 0.12);
+  yield;
+  const onsets = yield* onsetStrength(raw.onset, raw.kick, heard);
+
+  return { n, heard, bass, loud, bright, bassRaw: raw.bass, bassFlux, onsets };
 }

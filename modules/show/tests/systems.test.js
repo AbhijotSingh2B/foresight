@@ -304,7 +304,8 @@ test('during a blend both systems draw to an unlimited gate and the real limiter
   real.render(1, fakeMusic());
   real.update({ system: 'legacy' });
   for (let f = 1; f < 20; f++) real.render(1 + f / FPS, fakeMusic());
-  assert.ok(zonesSeen.every((zones) => zones === false), 'Concert and Legacy are limited as they always were');
+  assert.equal(zonesSeen[0], false, 'Concert alone is limited as it always was');
+  assert.ok(zonesSeen.slice(1).every((zones) => zones === true), 'Legacy brings its quarter limits into the blend and keeps them');
   real.update({ system: 'club' });
   real.render(2, fakeMusic());
   assert.equal(zonesSeen.at(-1), true);

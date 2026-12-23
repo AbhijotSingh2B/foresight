@@ -155,9 +155,9 @@ export class SongRecorder {
     this.#considerJump(frame, offset);
   }
 
-  coverage(duration) {
+  /** Share of the song heard; pass a snapshot() you already have to save building another. */
+  coverage(duration, grid = this.#view()) {
     if (!(duration > 0)) return 0;
-    const grid = this.#view();
     const limit = Math.min(grid.used, Math.floor(duration * GRID_RATE));
     let heard = 0;
     for (let c = 0; c < limit; c++) if (grid.runOf[c] > 0) heard++;

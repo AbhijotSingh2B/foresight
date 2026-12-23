@@ -159,6 +159,19 @@ test('ignores a missing position and can be cleared', () => {
   assert.equal(recorder.coverage(10), 0);
 });
 
+function longestStepMs(makeSteps, runs = 5) {
+  const best = [];
+  for (let run = 0; run < runs; run++) {
+    const steps = makeSteps();
+    for (let i = 0, done = false; !done; i++) {
+      const from = performance.now();
+      done = steps.next().done;
+      best[i] = Math.min(best[i] ?? Infinity, performance.now() - from);
+    }
+  }
+  return Math.max(...best);
+}
+
 // One five-minute song serves the beat grid, the speed claim and the stepped version, so it is built and recorded once.
 slow('five minutes at 174 BPM: drops, beat grid within 30 ms, refined in under a second, stepped version agrees', () => {
   const bpm = 174;
@@ -199,6 +212,10 @@ slow('five minutes at 174 BPM: drops, beat grid within 30 ms, refined in under a
   while (!(step = steps.next()).done) count++;
   assert.ok(count > 10);
   assert.deepEqual(step.value, map);
+
+  // The show loop runs these steps between frames. Each step's best time over a few runs leaves out a busy machine and GC.
+  const longest = longestStepMs(() => refineSongInSteps(recorder, song.duration + OFFSET));
+  assert.ok(longest < 10, `longest step ${longest.toFixed(1)} ms`);
 });
 
 slow('end to end through listen', async (t) => {

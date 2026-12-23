@@ -16,9 +16,11 @@ const DEFAULT_BAR_SECONDS = 2;
  */
 export function* refineSongInSteps(recorder, duration) {
   if (!(duration > 0)) return null;
-  const coverage = recorder.coverage(duration);
+  const grid = recorder.snapshot();
+  yield;
+  const coverage = recorder.coverage(duration, grid);
   if (coverage < MIN_COVERAGE) return null;
-  const features = prepare(recorder.snapshot(), duration);
+  const features = yield* prepare(grid, duration);
   yield;
 
   const fit = yield* findBeats(features);

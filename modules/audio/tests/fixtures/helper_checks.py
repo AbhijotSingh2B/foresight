@@ -667,6 +667,32 @@ def speakers():
 
 
 
+def clean_exit():
+    import types
+    closed = []
+
+    class Source:
+        def __init__(self, name):
+            self.name = name
+
+        def close(self):
+            closed.append(self.name)
+
+    class EndingSession(helper.Session):
+        def run(self):
+            self.cable, self.loop = Source('cable'), Source('loop')
+
+    sys.modules['pyaudiowpatch'] = types.ModuleType('pyaudiowpatch')
+    helper.watch_parent = lambda settings=None: None
+    helper.Session = EndingSession
+    try:
+        code = helper.main()
+    except Exception as error:
+        code = repr(error)
+    check('a clean exit returns 0', code == 0, code)
+    check('a clean exit closes both sources', closed == ['cable', 'loop'], closed)
+
+
 if __name__ == '__main__':
     mode = sys.argv[1]
     extra = {}
@@ -674,6 +700,8 @@ if __name__ == '__main__':
         logic()
     elif mode == 'speakers':
         speakers()
+    elif mode == 'exit':
+        clean_exit()
     elif mode == 'line':
         line()
     elif mode == 'stalls':

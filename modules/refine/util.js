@@ -1,16 +1,45 @@
 export const GRID_RATE = 94;
 
+/**
+ * Puts the value that sorting would put at index k there, with nothing larger before it.
+ * Linear time: a full sort of a whole song's cells takes too long for one study step. No NaNs.
+ */
+function select(list, k) {
+  let low = 0;
+  let high = list.length - 1;
+  while (low < high) {
+    const pivot = list[(low + high) >> 1];
+    let i = low;
+    let j = high;
+    while (i <= j) {
+      while (list[i] < pivot) i++;
+      while (list[j] > pivot) j--;
+      if (i > j) break;
+      const swap = list[i];
+      list[i++] = list[j];
+      list[j--] = swap;
+    }
+    if (k <= j) high = j;
+    else if (k >= i) low = i;
+    else break;
+  }
+  return list[k];
+}
+
 export function median(values) {
   if (values.length === 0) return 0;
-  const sorted = Float64Array.from(values).sort();
-  const mid = sorted.length >> 1;
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  const list = new Float64Array(values);
+  const mid = list.length >> 1;
+  const upper = select(list, mid);
+  if (list.length % 2) return upper;
+  let lower = list[0];
+  for (let i = 1; i < mid; i++) if (list[i] > lower) lower = list[i];
+  return (lower + upper) / 2;
 }
 
 export function percentile(values, fraction) {
   if (values.length === 0) return 0;
-  const sorted = Float64Array.from(values).sort();
-  return sorted[Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))];
+  return select(new Float64Array(values), Math.min(values.length - 1, Math.floor(fraction * values.length)));
 }
 
 export function prefixSums(values) {

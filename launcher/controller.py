@@ -160,7 +160,7 @@ def draw_logo(label):
 
 
 def find_shows():
-    """Every light show server on this PC (node running main.js), read with launcher/find-shows.ps1. [] on any problem."""
+    """Every light show server on this PC (see launcher/shows.ps1), read with launcher/find-shows.ps1. [] on any problem."""
     script = os.path.join(ROOT, 'launcher', 'find-shows.ps1')
     try:
         out = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], capture_output=True, text=True, creationflags=NO_WINDOW, timeout=20).stdout

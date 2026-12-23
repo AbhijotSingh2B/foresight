@@ -31,6 +31,11 @@ test('speakers: several outputs, own lines, missing ones skipped, devices coming
   assert.ok(result.passed >= 25);
 });
 
+test('clean exit: the helper closes its sources and returns 0', { skip }, () => {
+  const result = runChecks(['exit']);
+  assert.deepEqual(result.failed, []);
+});
+
 test('delay line: exact delay, priming, resizing, underrun, no feedback of old audio', { skip }, () => {
   const result = runChecks(['line']);
   assert.deepEqual(result.failed, []);

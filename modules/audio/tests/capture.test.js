@@ -168,3 +168,17 @@ test('Python is looked up from LIGHTSHOW_PYTHON, then the venv, then py', () => 
   const noVenv = pythonCandidates({ env: {}, home, exists: () => false });
   assert.deepEqual(noVenv.map((c) => c.command), ['py']);
 });
+
+test('stop and giving up both report that the cable is gone', async () => {
+  const gone = { devices: [], cableId: '', cable: false, usingDefault: true, speakers: [] };
+  const stopped = capture('steady');
+  const seen = [];
+  stopped.on('outputs', (o) => seen.push(o));
+  stopped.start();
+  stopped.stop();
+  assert.deepEqual(seen, [gone]);
+  const failing = new AudioCapture({ candidates: [{ command: 'no-such-program-here', args: [] }], helperPath: FAKE });
+  const outputs = waitFor(failing, 'outputs');
+  failing.start();
+  assert.deepEqual((await outputs)[0].value, gone);
+});

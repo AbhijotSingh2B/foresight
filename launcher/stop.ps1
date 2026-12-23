@@ -1,7 +1,7 @@
 # Stops a light show server and the processes it started (audio helper, AirPlay receiver).
 #   stop.ps1 -Port 4100        the show LISTENING on that port
 #   stop.ps1 -ProcessId 1234   one show by its process id (for one that has no port yet)
-# Safety: it only stops a process that is node running main.js; anything else is left alone.
+# Safety: it only stops a process that is this project's show (see shows.ps1); anything else is left alone.
 param([int]$Port = 4100, [int]$ProcessId = 0)
 if ($ProcessId -gt 0) {
   $id = $ProcessId
@@ -12,8 +12,8 @@ if ($ProcessId -gt 0) {
 }
 $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $id"
 if (-not $proc) { Write-Host "No process $id."; exit 0 }
-$cmd = [string]$proc.CommandLine
-if ($proc.Name -notmatch '^node' -or $cmd -notmatch 'main\.js') {
+. (Join-Path $PSScriptRoot 'shows.ps1')
+if (-not (Test-LightShow $proc)) {
   Write-Host "Process $id is not the light show ($($proc.Name)). Nothing was stopped."
   exit 1
 }
