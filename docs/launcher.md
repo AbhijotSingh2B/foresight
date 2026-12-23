@@ -5,3 +5,5 @@
 - `launcher\make-shortcuts.ps1` makes Desktop shortcuts "Light show" and "Stop light show" with `launcher/light-show.ico` (drawn in the repo, nothing downloaded). Run it only when you want them: `powershell -ExecutionPolicy Bypass -File launcher\make-shortcuts.ps1`. `-Folder <dir>` puts them elsewhere (use a throwaway folder to test). **Start at Windows login is off by default**: add `-StartAtLogin` to also put a (minimised) "Light show" shortcut in the Startup folder, and `-RemoveStartAtLogin` to remove it. With it on, the show starts every time you sign in.
 - The first-run checklist has an optional "Start the show next time" card that points here.
 - Not done on purpose: a packaged .exe. That comes once a version is stable; no packaging tool is added now.
+
+The checklist's "Make shortcuts" button sends `setupShortcuts` (PC page only); the server runs `launcher/make-shortcuts.ps1` for the Desktop (never start at login), reports the result in `setup.shortcuts` and marks the launcher card answered.

@@ -230,11 +230,15 @@ export function createControls({ send }) {
     send({ type: 'genreLookup', on: genreSwitch.checked });
   });
 
-  const output = $('output-switch');
-  output.addEventListener('change', () => {
-    sync.edit('output', output.checked);
-    send({ type: 'output', on: output.checked });
-  });
+  // The same switch lives in Setup, Device and under the preview on Use; every copy follows the server.
+  const outputs = [$('output-switch'), $('output-switch-use'), $('output-switch-common')];
+  for (const output of outputs) {
+    output.addEventListener('change', () => {
+      sync.edit('output', output.checked);
+      for (const other of outputs) other.checked = output.checked;
+      send({ type: 'output', on: output.checked });
+    });
+  }
   const ledType = segmented($('led-type'), {
     name: 'ledType',
     label: 'LED type in the preview',
@@ -530,7 +534,7 @@ export function createControls({ send }) {
       applyAirplay(state.airplay);
       if (state.wled) {
         const { output: on } = sync.merge({ output: Boolean(state.wled.output) });
-        if (on !== undefined) output.checked = on;
+        if (on !== undefined) for (const output of outputs) output.checked = on;
       }
       if (state.sim) {
         const { ledType: type } = sync.merge({ ledType: state.sim.following ? 'follow' : state.sim.typeId });

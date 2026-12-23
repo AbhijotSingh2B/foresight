@@ -61,7 +61,7 @@ function sendItem({ wled }) {
   if (wled.override || !wled.live) {
     return item('send', 'device', 'problem', 'Send the show to the strip', 'The ESP32 is not taking the show (WLED or an app is overriding it).', [act('reconnect', 'Reconnect DDP')], { needsPc: true });
   }
-  return item('send', 'device', 'ok', 'Send the show to the strip', 'The ESP32 is receiving the show.');
+  return item('send', 'device', 'ok', 'Send the show to the strip', 'The ESP32 is receiving the show.', [act('output-off', 'Stop streaming')]);
 }
 
 function powerItem({ power, wled }) {
@@ -94,9 +94,9 @@ function soundItems({ audio, mic, speakers, delay }) {
   }
   out.push(item('cable', 'sound', 'ok', 'VB-CABLE', 'Found. The show can delay the sound to line it up with the lights.'));
   if (delay?.problem && /nothing is playing into cable/i.test(delay.problem)) {
-    out.push(item('route', 'sound', 'problem', 'Send your music to CABLE Input', 'Nothing is playing into CABLE Input. In Windows Settings, System, Sound, Volume mixer, set Spotify or your browser to CABLE Input.', [act('recheck', 'Check again')], { needsPc: true }));
+    out.push(item('route', 'sound', 'problem', 'Send your music to CABLE Input', 'Nothing is playing into CABLE Input. In Windows Settings, System, Sound, Volume mixer, set Spotify or your browser to CABLE Input.', [act('delay-off', 'Turn Delayed mode off')], { needsPc: true }));
   } else if (delay?.problem) {
-    out.push(item('route', 'sound', 'problem', 'Delayed mode', delay.problem, [act('recheck', 'Check again')], { needsPc: true }));
+    out.push(item('route', 'sound', 'problem', 'Delayed mode', delay.problem, [act('delay-off', 'Turn Delayed mode off'), act('recheck', 'Check again')], { needsPc: true }));
   } else if (!delay?.on) {
     out.push(item('route', 'sound', 'todo', 'Delayed mode', 'Delayed mode is off. Turn it on (recommended) so the lights know what is coming, then send your music to CABLE Input.', [act('delay-on', 'Turn on Delayed mode')]));
   } else if (!delay.ready || !(delay.active > 0)) {
@@ -150,7 +150,7 @@ export function buildChecklist(input) {
   if (local) {
     items.push(setup.answered.includes('launcher')
       ? item('launcher', 'music', 'ok', 'Start the show next time', 'Start it with the Light show icon (or Light show.bat); Stop light show ends it. See docs/launcher.md.', [], { optional: true })
-      : item('launcher', 'music', 'todo', 'Start the show next time', 'Start the show from the Desktop icon next time, with no terminal. Run launcher\\make-shortcuts.ps1 once to make the icons (it does not start at login unless you add -StartAtLogin), or double-click Light show.bat.', [act('answer:launcher', 'Got it')], { optional: true, needsPc: true }));
+      : item('launcher', 'music', 'todo', 'Start the show next time', 'Start the show from the Desktop icon next time, with no terminal. Press Make shortcuts to put Light show and Stop light show icons on the Desktop (it does not start at login), or double-click Light show.bat.', [act('make-shortcuts', 'Make shortcuts'), act('answer:launcher', 'Got it')], { optional: true, needsPc: true }));
   }
   // Problems first, then choices, then what is done; the order inside each stays as written.
   const rank = { problem: 0, todo: 1, ok: 2 };

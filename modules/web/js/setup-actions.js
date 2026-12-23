@@ -2,7 +2,7 @@
 // into messages, so a server line can never make the page send something it did not mean to.
 
 /** Buttons a phone cannot press: the server ignores these from a phone. */
-const PC_ONLY = new Set(['scan', 'recheck', 'reconnect', 'delay-on', 'genre-on', 'genre-off', 'airplay-on', 'phone-on', 'phone-off']);
+const PC_ONLY = new Set(['scan', 'recheck', 'make-shortcuts', 'delay-off', 'reconnect', 'delay-on', 'genre-on', 'genre-off', 'airplay-on', 'phone-on', 'phone-off']);
 
 export const isPcOnly = (id) => PC_ONLY.has(id) || id.startsWith('speaker:');
 
@@ -16,6 +16,9 @@ export function messagesFor(id, context = {}) {
     case 'scan': return [{ type: 'setupScan' }];
     case 'recheck': return [{ type: 'setupRecheck' }];
     case 'reconnect': return [{ type: 'reconnectDdp' }];
+    case 'make-shortcuts': return [{ type: 'setupShortcuts' }];
+    case 'delay-off': return [{ type: 'delay', on: false, seconds: context.seconds || 1.5 }];
+    case 'output-off': return [{ type: 'output', on: false }];
     case 'output-on': return [{ type: 'output', on: true }];
     case 'delay-on': return [{ type: 'delay', on: true, seconds: context.seconds || 1.5 }];
     case 'genre-on': return [{ type: 'genreLookup', on: true }, { type: 'setupAnswer', id: 'genre' }];
@@ -49,5 +52,14 @@ export function nudgeText(setup) {
   if (!setup) return '';
   if (setup.problems) return `Setup found ${setup.problems} thing${setup.problems === 1 ? '' : 's'} to fix.`;
   if (!setup.done && setup.remaining) return 'Setup is not finished.';
+  return '';
+}
+
+const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/** A line under an item's buttons that proves a press did something: when the last check ran, or what the shortcut maker did. */
+export function noteFor(item, setup) {
+  if (item.id === 'launcher' && setup?.shortcuts?.message) return setup.shortcuts.message;
+  if (item.actions.some((a) => a.id === 'recheck') && setup?.checkedAt) return `Last checked ${clock(setup.checkedAt)}.`;
   return '';
 }

@@ -1,5 +1,5 @@
 import { $, make, setText } from './dom.js';
-import { messagesFor, nudgeText, progressText, usable } from './setup-actions.js';
+import { messagesFor, noteFor, nudgeText, progressText, usable } from './setup-actions.js';
 
 const STATUS_WORDS = { ok: 'Done', todo: 'To do', problem: 'Fix this' };
 
@@ -22,7 +22,13 @@ export function createSetup({ send, isPhone = () => false, context = () => ({}),
   function button(label, id, primary = false) {
     const b = make('button', primary ? 'b chip primary' : 'b chip', label);
     b.type = 'button';
-    b.addEventListener('click', () => press(id));
+    // Say something happened: the answer comes back a moment later (a scan or a registry read takes a second or more).
+    b.addEventListener('click', () => {
+      press(id);
+      b.disabled = true;
+      b.textContent = 'Working...';
+      setTimeout(() => { b.disabled = false; b.textContent = label; }, 1500);
+    });
     return b;
   }
 
@@ -46,6 +52,8 @@ export function createSetup({ send, isPhone = () => false, context = () => ({}),
       row.append(a);
     }
     if (row.childElementCount) root.append(row);
+    const note = noteFor(item, setup);
+    if (note) root.append(make('p', 'hint', note));
     return root;
   }
 
@@ -68,7 +76,7 @@ export function createSetup({ send, isPhone = () => false, context = () => ({}),
 
   function paint() {
     setText(progress, progressText(setup));
-    const key = JSON.stringify([setup?.items, isPhone()]);
+    const key = JSON.stringify([setup?.items, setup?.checkedAt, setup?.shortcuts, isPhone()]);
     if (key !== shape) {
       shape = key;
       list.replaceChildren(...(setup?.items ?? []).map(card));

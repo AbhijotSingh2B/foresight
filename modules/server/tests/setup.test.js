@@ -131,8 +131,8 @@ test('optional questions: genre, AirPlay and phone ask once; a phone gets no PIN
 test('launcher card: asked once, PC only, mentions the shortcut script', () => {
   const ask = get(buildChecklist(base()), 'launcher');
   assert.equal(ask.status, 'todo');
-  assert.match(ask.line, /make-shortcuts\.ps1/);
-  assert.deepEqual(ask.actions.map((a) => a.id), ['answer:launcher']);
+  assert.match(ask.line, /Make shortcuts/);
+  assert.deepEqual(ask.actions.map((a) => a.id), ['make-shortcuts', 'answer:launcher']);
   assert.equal(get(buildChecklist(base({ setup: setupData({ answered: ['launcher'] }) })), 'launcher').status, 'ok');
   assert.equal(get(buildChecklist(base({ local: false })), 'launcher'), undefined);
   assert.deepEqual(parse({ type: 'setupAnswer', id: 'launcher' }), { type: 'setupAnswer', id: 'launcher' });
@@ -211,4 +211,36 @@ test('settings: setup answers are cleaned when loaded', () => {
   const store = loadStore('Z:/definitely/missing/settings.json');
   assert.deepEqual(store.data.setup, { done: false, answered: [], speakerKind: '' });
   assert.equal(store.fresh, true, 'no settings file means first run');
+});
+
+test('Make shortcuts runs the script once for the Desktop, never with start at login, and answers the card', () => {
+  const r = rig();
+  const runs = [];
+  let finish;
+  r.setup.run = (cmd, args, opts, cb) => { runs.push([cmd, ...args]); finish = cb; };
+  r.setup.platform = 'win32';
+  r.setup.makeShortcuts();
+  r.setup.makeShortcuts();
+  assert.equal(runs.length, 1, 'a second press while it runs does nothing');
+  assert.match(runs[0].at(-1), /launcher[\\/]make-shortcuts\.ps1$/);
+  assert.ok(!runs[0].includes('-StartAtLogin'));
+  assert.equal(r.setup.info().shortcuts.state, 'running');
+  finish(null);
+  assert.equal(r.setup.info().shortcuts.state, 'done');
+  assert.ok(r.store.data.setup.answered.includes('launcher'));
+  r.setup.makeShortcuts();
+  finish(new Error('boom'));
+  assert.match(r.setup.info().shortcuts.message, /boom/);
+  r.setup.platform = 'linux';
+  r.setup.makeShortcuts();
+  assert.match(r.setup.info().shortcuts.message, /only be made on Windows/);
+  assert.deepEqual(parse({ type: 'setupShortcuts' }), { type: 'setupShortcuts' });
+});
+
+test('buttons that were dead now have an answer: Delayed mode problems offer Turn off, streaming can be stopped', () => {
+  const route = get(buildChecklist(base({ delay: { on: true, problem: "Nothing is playing into CABLE Input, so lights aren't ahead" } })), 'route');
+  assert.deepEqual(route.actions.map((a) => a.id), ['delay-off']);
+  assert.ok(get(buildChecklist(base({ delay: { on: true, problem: 'The audio helper stopped' } })), 'route').actions.some((a) => a.id === 'delay-off'));
+  assert.deepEqual(get(buildChecklist(base()), 'send').actions.map((a) => a.id), ['output-off']);
+  assert.deepEqual(get(buildChecklist(base()), 'launcher').actions.map((a) => a.id), ['make-shortcuts', 'answer:launcher']);
 });

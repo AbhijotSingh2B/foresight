@@ -1,9 +1,12 @@
 import { execFile } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ANSWER_IDS, SPEAKER_KINDS, buildChecklist, combineConsent, parseConsent, remaining } from './setup-checks.js';
 
 const CONSENT = 'Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone';
 const MIC_KEYS = [`HKCU\\${CONSENT}`, `HKCU\\${CONSENT}\\NonPackaged`, `HKLM\\${CONSENT}`];
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MIC_RECHECK_MS = 30_000;
 
 /** Reads one registry value with `reg query` (read only). Resolves to the printed text, or '' when it fails. */
@@ -29,9 +32,11 @@ export async function readMicrophoneAccess(read = readRegistry) {
  * scanning only asks each address for /json/info.
  */
 export class Setup extends EventEmitter {
-  constructor({ store, loop, device = null, speakers = null, airplay = null, phone = null, readMic = readMicrophoneAccess, log = () => {}, now = Date.now }) {
+  constructor({ store, loop, device = null, speakers = null, airplay = null, phone = null, readMic = readMicrophoneAccess, root = ROOT, run = execFile, platform = process.platform, log = () => {}, now = Date.now }) {
     super();
-    Object.assign(this, { store, loop, device, speakers, airplay, phone, readMic, log, now });
+    Object.assign(this, { store, loop, device, speakers, airplay, phone, readMic, root, run, platform, log, now });
+    this.shortcuts = { state: 'idle', message: '' };
+    this.checkedAt = 0;
     this.mic = 'unknown';
     this.micAt = 0;
     this.micBusy = false;
@@ -72,10 +77,38 @@ export class Setup extends EventEmitter {
     try {
       this.mic = await this.readMic();
       this.micAt = this.now();
+      this.checkedAt = this.micAt;
     } catch {
       this.mic = 'unknown';
     } finally {
       this.micBusy = false;
+    }
+    this.last = '';
+  }
+
+  /** Runs launcher/make-shortcuts.ps1 for the Desktop: "Light show" and "Stop light show". Never start-at-login. */
+  makeShortcuts() {
+    if (this.shortcuts.state === 'running') return;
+    if (this.platform !== 'win32') {
+      this.shortcuts = { state: 'error', message: 'Shortcuts can only be made on Windows.' };
+      this.last = '';
+      return;
+    }
+    this.shortcuts = { state: 'running', message: 'Making shortcuts.' };
+    const script = join(this.root, 'launcher', 'make-shortcuts.ps1');
+    try {
+      this.run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { timeout: 20_000, windowsHide: true }, (err) => {
+        if (err) {
+          this.shortcuts = { state: 'error', message: `Could not make the shortcuts: ${err.message}` };
+        } else {
+          this.shortcuts = { state: 'done', message: 'Made "Light show" and "Stop light show" on the Desktop.' };
+          this.answer('launcher');
+        }
+        this.log(`Setup: ${this.shortcuts.message}`);
+        this.last = '';
+      });
+    } catch (err) {
+      this.shortcuts = { state: 'error', message: `Could not make the shortcuts: ${err.message}` };
     }
     this.last = '';
   }
@@ -161,6 +194,8 @@ export class Setup extends EventEmitter {
       remaining: remaining(items),
       problems: items.filter((i) => i.status === 'problem').length,
       mic: this.mic,
+      checkedAt: this.checkedAt,
+      shortcuts: this.shortcuts,
       scan: local ? { running: this.scanState.running, found: this.scanState.found } : { running: false, found: [] },
       items,
     };

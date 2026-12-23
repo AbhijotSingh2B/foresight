@@ -41,3 +41,13 @@ test('progress and nudge lines', () => {
   assert.equal(nudgeText({ done: false, remaining: 1, problems: 0 }), 'Setup is not finished.');
   assert.equal(nudgeText(null), '');
 });
+
+test('new buttons: delay off, stop streaming, make shortcuts; notes prove a press did something', async () => {
+  const { noteFor } = await import('../js/setup-actions.js');
+  assert.deepEqual(messagesFor('delay-off', { seconds: 2 }), [{ type: 'delay', on: false, seconds: 2 }]);
+  assert.deepEqual(messagesFor('output-off'), [{ type: 'output', on: false }]);
+  assert.deepEqual(messagesFor('make-shortcuts'), [{ type: 'setupShortcuts' }]);
+  assert.match(noteFor({ id: 'mic', actions: [{ id: 'recheck' }] }, { checkedAt: Date.now() }), /^Last checked /);
+  assert.equal(noteFor({ id: 'mic', actions: [{ id: 'recheck' }] }, { checkedAt: 0 }), '');
+  assert.equal(noteFor({ id: 'launcher', actions: [] }, { shortcuts: { message: 'Made it.' } }), 'Made it.');
+});

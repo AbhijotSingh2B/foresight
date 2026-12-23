@@ -67,3 +67,4 @@ The analyser hears the music `d` seconds before the listener does. `ShowLoop` fe
 - Fake server (`web/dev/fake-server.js`) runs the real checklist over pretend facts: `MIC=denied`, `SCAN=none`, `FIRST=1`, `ESP=off`.
 
 - Launcher (double-click start/stop, shortcuts, start at login): see docs/launcher.md. The checklist's optional launcher card is answered with `setupAnswer { id: 'launcher' }`.
+- Setup page groups: Start here, Common (strip streaming switch, Delayed mode, power limit, genre lookup, phone remote: the real sections, moved, not copies), Lights, Sound, Music sources, Device, Advanced. The streaming (`output`) switch also sits under the preview on Use and in Device; all three follow `state.wled.output`. Checklist buttons that only re-read something show "Last checked" (`setup.checkedAt`); Delayed mode problems offer `delay-off`.

@@ -148,6 +148,7 @@ export class LiveHub {
       case 'speakerPreset': if (client.local && this.speakers) (msg.action === 'save' ? this.speakers.savePreset(msg.name) : this.speakers.forgetPreset(msg.name)); break;
       case 'setupScan': if (client.local) this.setup?.scan(); break;
       case 'setupRecheck': if (client.local) this.setup?.recheck(); break;
+      case 'setupShortcuts': if (client.local) this.setup?.makeShortcuts(); break;
       case 'setupUse': if (client.local) this.setup?.useDevice(msg.host); break;
       case 'setupAnswer': this.setup?.answer(msg.id); break;
       case 'setupSpeaker': if (client.local) this.setup?.setSpeakerKind(msg.kind); break;

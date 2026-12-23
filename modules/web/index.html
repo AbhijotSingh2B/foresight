@@ -93,6 +93,7 @@
         <span class="preview-note" id="preview-note" role="status" hidden></span>
       </p>
       <div class="view-opts">
+        <div class="vo-row"><span class="tb-label">ESP32</span><label class="switch"><span class="switch-text">Stream the show to the strip (DDP)</span><input type="checkbox" role="switch" id="output-switch-use"><span class="switch-track" aria-hidden="true"></span></label></div>
         <div class="vo-row"><span class="tb-label">Look</span><div class="seg-group pill look-quick" data-n="4" id="look-switch-use"></div></div>
         <div class="vo-row" id="diffuser-row" hidden><span class="tb-label">Diffuser</span><div class="seg-group pill look-quick" data-n="2" id="diffuser-switch"></div></div>
         <div class="vo-row"><span class="tb-label">Show</span><div class="seg-group pill flow" id="view-switch"></div></div>
@@ -155,6 +156,7 @@
     <div class="setup-shell">
       <div class="sg-nav" id="sg-nav" role="tablist" aria-label="Setup group">
         <button type="button" class="sg-tab" role="tab" id="sgtab-guide" aria-controls="sg-guide" aria-selected="true">Start here</button>
+        <button type="button" class="sg-tab" role="tab" id="sgtab-common" aria-controls="sg-common" aria-selected="false" tabindex="-1">Common</button>
         <button type="button" class="sg-tab" role="tab" id="sgtab-lights" aria-controls="sg-lights" aria-selected="false" tabindex="-1">Lights</button>
         <button type="button" class="sg-tab" role="tab" id="sgtab-sound" aria-controls="sg-sound" aria-selected="false" tabindex="-1">Sound</button>
         <button type="button" class="sg-tab" role="tab" id="sgtab-music" aria-controls="sg-music" aria-selected="false" tabindex="-1">Music sources</button>
@@ -169,6 +171,48 @@
           <div class="wiz-scan" id="setup-scan" hidden></div>
           <ol class="wiz" id="setup-items" aria-label="Setup checklist"></ol>
           <div class="btn-row"><button type="button" class="b" id="setup-done" hidden>Mark setup as finished</button></div>
+        </div>
+
+        <div class="sg" id="sg-common" role="tabpanel" aria-labelledby="sgtab-common" hidden>
+          <header class="sg-head"><h2 class="sg-title" id="sgh-common" tabindex="-1">Common</h2><p class="hint">The settings you reach for most. Each one is the real setting; nothing here is a copy.</p></header>
+          <section class="rows" aria-labelledby="h-stream">
+            <h3 class="h" id="h-stream">Strip streaming</h3>
+            <label class="switch"><span class="switch-text">Stream the show to the strip (DDP)</span><input type="checkbox" role="switch" id="output-switch-common"><span class="switch-track" aria-hidden="true"></span></label>
+            <p class="hint">Off leaves the ESP32 showing WLED's own colour. The preview keeps running.</p>
+          </section>
+<section class="rows" id="delay-box" aria-labelledby="h-delay" hidden>
+            <h3 class="h" id="h-delay">Match lights to sound</h3>
+            <div class="with-reset"><label class="switch"><span class="switch-text">Delay the sound so it lines up with the lights</span><input type="checkbox" role="switch" id="delay-switch" aria-describedby="delay-hint delay-state"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-delayOn"></span></div>
+            <div class="slider">
+              <div class="slider-head"><label for="delay-seconds">Delay</label><output id="o-delay-seconds" for="delay-seconds">--</output><span class="rhost" id="rh-delaySeconds"></span></div>
+              <input id="delay-seconds" type="range" min="0.5" max="3" step="0.1" value="1.5">
+            </div>
+            <p class="problem" id="delay-problem" role="alert" hidden></p>
+            <p class="hint" id="delay-state" role="status"></p>
+            <p class="hint" id="delay-hint">To use it, send Spotify or your browser to CABLE Input in Windows sound settings.</p>
+          </section>
+<section id="sec-power" aria-label="Power limit">
+            <div class="slider">
+              <div class="slider-head"><label for="power-limit">Power limit</label><output id="o-power-limit" for="power-limit">--</output><span class="rhost" id="rh-powerLimit"></span></div>
+              <input id="power-limit" type="range" min="200" max="850" step="50" value="850" aria-describedby="power-hint">
+              <p class="hint" id="power-hint"></p>
+            </div>
+          </section>
+<section class="rows" id="sec-genre" aria-labelledby="h-genre">
+            <h3 class="h" id="h-genre">Song info</h3>
+            <div class="with-reset"><label class="switch"><span class="switch-text">Look up each song's genre online</span><input type="checkbox" role="switch" id="genre-switch" aria-describedby="genre-hint"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-genreLookup"></span></div>
+            <p class="hint" id="genre-hint">Sends only the title and artist to MusicBrainz, so Auto can pick a better style.</p>
+          </section>
+<section class="rows" id="pc-only" aria-labelledby="h-pc" hidden>
+            <h3 class="h" id="h-pc">Phone remote</h3>
+            <label class="switch"><span class="switch-text">Control from a phone</span><input type="checkbox" role="switch" id="phone-switch"><span class="switch-track" aria-hidden="true"></span></label>
+            <div class="phone-info" id="phone-info" hidden>
+              <p class="hint">On the same Wi-Fi, open</p>
+              <p class="big-url" id="phone-url"></p>
+              <p class="hint">PIN</p>
+              <p class="big-pin" id="phone-pin"></p>
+            </div>
+          </section>
         </div>
 
         <div class="sg" id="sg-lights" role="tabpanel" aria-labelledby="sgtab-lights" hidden>
@@ -213,17 +257,7 @@
             <h3 class="h" id="h-heard">What it hears</h3>
             <dl class="facts"><div><dt>Sound</dt><dd id="sound-status">--</dd></div></dl>
           </section>
-          <section class="rows" id="delay-box" aria-labelledby="h-delay" hidden>
-            <h3 class="h" id="h-delay">Match lights to sound</h3>
-            <div class="with-reset"><label class="switch"><span class="switch-text">Delay the sound so it lines up with the lights</span><input type="checkbox" role="switch" id="delay-switch" aria-describedby="delay-hint delay-state"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-delayOn"></span></div>
-            <div class="slider">
-              <div class="slider-head"><label for="delay-seconds">Delay</label><output id="o-delay-seconds" for="delay-seconds">--</output><span class="rhost" id="rh-delaySeconds"></span></div>
-              <input id="delay-seconds" type="range" min="0.5" max="3" step="0.1" value="1.5">
-            </div>
-            <p class="problem" id="delay-problem" role="alert" hidden></p>
-            <p class="hint" id="delay-state" role="status"></p>
-            <p class="hint" id="delay-hint">To use it, send Spotify or your browser to CABLE Input in Windows sound settings.</p>
-          </section>
+          
           <!-- Slot: the "Light timing" section from the timing branch goes here. -->
           <section class="slot" id="slot-light-timing" aria-label="Light timing">
             <section class="rows" id="timing-box" aria-labelledby="h-timing" hidden>
@@ -276,11 +310,7 @@
             <button type="button" class="b" id="demo-button" aria-pressed="false">Play demo track</button>
             <p class="hint" id="demo-note" role="status"></p>
           </section>
-          <section class="rows" id="sec-genre" aria-labelledby="h-genre">
-            <h3 class="h" id="h-genre">Song info</h3>
-            <div class="with-reset"><label class="switch"><span class="switch-text">Look up each song's genre online</span><input type="checkbox" role="switch" id="genre-switch" aria-describedby="genre-hint"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-genreLookup"></span></div>
-            <p class="hint" id="genre-hint">Sends only the title and artist to MusicBrainz, so Auto can pick a better style.</p>
-          </section>
+          
           <section class="rows" id="teach-box" aria-labelledby="h-teach" hidden>
             <h3 class="h" id="h-teach">Song memory</h3>
             <div class="with-reset"><label class="switch"><span class="switch-text">Let the pads teach song memory</span><input type="checkbox" role="switch" id="teach-switch" aria-describedby="teach-hint"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-teachSongs"></span></div>
@@ -298,28 +328,13 @@
               <div><dt>Current</dt><dd><span id="current-value">--</span><span class="fact-note" id="current-note" hidden></span></dd></div>
             </dl>
           </section>
-          <section id="sec-power" aria-label="Power limit">
-            <div class="slider">
-              <div class="slider-head"><label for="power-limit">Power limit</label><output id="o-power-limit" for="power-limit">--</output><span class="rhost" id="rh-powerLimit"></span></div>
-              <input id="power-limit" type="range" min="200" max="850" step="50" value="850" aria-describedby="power-hint">
-              <p class="hint" id="power-hint"></p>
-            </div>
-          </section>
+          
           <section aria-labelledby="h-led">
             <h3 class="h" id="h-led">LED type in the preview</h3>
             <div class="seg-group g2" id="led-type"></div>
             <p class="hint">Only changes how the preview is drawn. Follow ESP32 matches your strip.</p>
           </section>
-          <section class="rows" id="pc-only" aria-labelledby="h-pc" hidden>
-            <h3 class="h" id="h-pc">Phone remote</h3>
-            <label class="switch"><span class="switch-text">Control from a phone</span><input type="checkbox" role="switch" id="phone-switch"><span class="switch-track" aria-hidden="true"></span></label>
-            <div class="phone-info" id="phone-info" hidden>
-              <p class="hint">On the same Wi-Fi, open</p>
-              <p class="big-url" id="phone-url"></p>
-              <p class="hint">PIN</p>
-              <p class="big-pin" id="phone-pin"></p>
-            </div>
-          </section>
+          
         </div>
 
         <div class="sg" id="sg-advanced" role="tabpanel" aria-labelledby="sgtab-advanced" hidden>
