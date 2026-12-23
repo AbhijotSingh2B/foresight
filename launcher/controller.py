@@ -239,7 +239,7 @@ def run_window(host, port, autostart=True):
     # identity makes the taskbar show Foresight's icon instead.
     try:
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Foresight.LightShow.Controller')
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Foresight.LightShow.Controller.2')
     except Exception as err:
         log(f'taskbar identity not set: {err}')
     root = tk.Tk()
