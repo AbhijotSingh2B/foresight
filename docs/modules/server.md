@@ -65,3 +65,5 @@ The analyser hears the music `d` seconds before the listener does. `ShowLoop` fe
 - Settings: `setup: { done, answered: [id], speakerKind }` in `settings.json`.
 - Windows microphone privacy: `readMicrophoneAccess()` runs `reg query ... /v Value` (read only) on the user, desktop-apps (`NonPackaged`) and device-wide `ConsentStore\microphone` keys; any `Deny` means 'denied'. Denied matters (a problem item) only when VB-CABLE is present or the PC's sound is not heard. It is read at start, on `setupRecheck`, and every 30 s while the audio or Delayed mode has a problem. It never changes a Windows setting.
 - Fake server (`web/dev/fake-server.js`) runs the real checklist over pretend facts: `MIC=denied`, `SCAN=none`, `FIRST=1`, `ESP=off`.
+
+- Launcher (double-click start/stop, shortcuts, start at login): see docs/launcher.md. The checklist's optional launcher card is answered with `setupAnswer { id: 'launcher' }`.

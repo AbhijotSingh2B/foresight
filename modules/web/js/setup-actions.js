@@ -23,7 +23,7 @@ export function messagesFor(id, context = {}) {
     case 'airplay-on': return [{ type: 'airplay', on: true }, { type: 'setupAnswer', id: 'airplay' }];
     case 'phone-on': return [{ type: 'phone', on: true }, { type: 'setupAnswer', id: 'phone' }];
     case 'phone-off': return [{ type: 'phone', on: false }];
-    case 'answer': return ['strip', 'speakers', 'genre', 'phone', 'airplay'].includes(arg) ? [{ type: 'setupAnswer', id: arg }] : [];
+    case 'answer': return ['strip', 'speakers', 'genre', 'phone', 'airplay', 'launcher'].includes(arg) ? [{ type: 'setupAnswer', id: arg }] : [];
     case 'speaker': return [{ type: 'setupSpeaker', kind: arg }];
     case 'power': return Number(arg) >= 200 ? [{ type: 'powerLimit', milliamps: Number(arg) }] : [];
     case 'perMetre': {

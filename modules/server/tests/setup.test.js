@@ -128,6 +128,16 @@ test('optional questions: genre, AirPlay and phone ask once; a phone gets no PIN
   assert.equal(get(buildChecklist(base({ genre: { on: false }, setup: setupData({ answered: ['genre'] }) })), 'genre').status, 'ok');
 });
 
+test('launcher card: asked once, PC only, mentions the shortcut script', () => {
+  const ask = get(buildChecklist(base()), 'launcher');
+  assert.equal(ask.status, 'todo');
+  assert.match(ask.line, /make-shortcuts\.ps1/);
+  assert.deepEqual(ask.actions.map((a) => a.id), ['answer:launcher']);
+  assert.equal(get(buildChecklist(base({ setup: setupData({ answered: ['launcher'] }) })), 'launcher').status, 'ok');
+  assert.equal(get(buildChecklist(base({ local: false })), 'launcher'), undefined);
+  assert.deepEqual(parse({ type: 'setupAnswer', id: 'launcher' }), { type: 'setupAnswer', id: 'launcher' });
+});
+
 test('remaining counts everything that is not done', () => {
   assert.equal(remaining([{ status: 'ok' }, { status: 'todo' }, { status: 'problem' }]), 2);
 });

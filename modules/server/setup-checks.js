@@ -3,7 +3,7 @@
 // maps to messages (web/js/setup-actions.js); nothing here changes anything.
 
 /** Choices the owner answers once; kept in settings.json as `setup.answered`. */
-export const ANSWER_IDS = ['strip', 'speakers', 'genre', 'phone', 'airplay'];
+export const ANSWER_IDS = ['strip', 'speakers', 'genre', 'phone', 'airplay', 'launcher'];
 export const SPEAKER_KINDS = {
   wired: { label: 'Wired or PC speakers', ms: 0 },
   bluetooth: { label: 'Bluetooth speaker', ms: 200 },
@@ -146,6 +146,11 @@ export function buildChecklist(input) {
     items.push(on
       ? item('phone', 'music', 'ok', 'Control from a phone', `On the same Wi-Fi, open ${phone.url} and enter PIN ${phone.pin}.`, [act('phone-off', 'Turn off')], { optional: true, needsPc: true })
       : yesNo('phone', 'music', setup, 'Control from a phone', '', 'Off.', 'Want a remote on your phone? It shows a web address and a PIN to type on the phone.', ['phone-on', 'Turn on the phone remote'], ['answer:phone', 'Skip'], false));
+  }
+  if (local) {
+    items.push(setup.answered.includes('launcher')
+      ? item('launcher', 'music', 'ok', 'Start the show next time', 'Start it with the Light show icon (or Light show.bat); Stop light show ends it. See docs/launcher.md.', [], { optional: true })
+      : item('launcher', 'music', 'todo', 'Start the show next time', 'Start the show from the Desktop icon next time, with no terminal. Run launcher\\make-shortcuts.ps1 once to make the icons (it does not start at login unless you add -StartAtLogin), or double-click Light show.bat.', [act('answer:launcher', 'Got it')], { optional: true, needsPc: true }));
   }
   // Problems first, then choices, then what is done; the order inside each stays as written.
   const rank = { problem: 0, todo: 1, ok: 2 };
