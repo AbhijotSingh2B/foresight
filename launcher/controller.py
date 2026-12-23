@@ -188,13 +188,20 @@ def run_window(host, port, autostart=True):
     import tkinter as tk
     from tkinter import messagebox, ttk
 
+    # Windows groups a window under its program's icon, which for pythonw is the Python logo. Giving the process its own
+    # identity makes the taskbar show Foresight's icon instead.
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Foresight.LightShow.Controller')
+    except Exception as err:
+        log(f'taskbar identity not set: {err}')
     root = tk.Tk()
     root.title('Foresight')
     root.geometry('580x520')
     root.minsize(460, 300)
     apply_dark(root, ttk)
     try:
-        root.iconbitmap(os.path.join(ROOT, 'launcher', 'light-show.ico'))
+        root.iconbitmap(default=os.path.join(ROOT, 'launcher', 'light-show.ico'))
     except tk.TclError:
         pass  # no icon file or not Windows: the default feather is fine
     header = ttk.Frame(root, padding=(12, 10, 12, 0))
