@@ -1,7 +1,8 @@
 """The Foresight mark: an arc of halftone dots (a light trail) with one white lead dot ahead of it, so the
 lights fire before the sound. Dots are baby-rose to pale pink, with a thin dark edge so it reads on any background.
 Standard library only.
-  python launcher/logo.py            rewrites launcher/light-show.ico (16, 32, 48 px, a smooth stroke at these sizes) and docs/foresight-logo.png
+  python launcher/logo.py            rewrites launcher/light-show.ico (16, 32, 48 px, a smooth stroke at these sizes), docs/foresight-logo.png
+                                     and the phone home-screen icon (modules/web/apple-touch-icon.png, icon.svg)
   photo_rows(size)                   the mark for tkinter's PhotoImage.put, on the window's dark background
   mark_dots(size) / lockup_dots()    the dots (x, y, radius, colour) in a -1..1 square; lockup adds FORESIGHT below"""
 import math
@@ -9,7 +10,8 @@ import os
 import struct
 import zlib
 
-BG = (10, 11, 13)
+BG = (10, 11, 13)       # the controller window
+PAGE_BG = (10, 10, 11)  # the web page
 ROSE, PALE, WHITE, EDGE = (255, 110, 165), (255, 205, 225), (255, 255, 255), (16, 16, 26)
 TEXT_PINK = (255, 170, 205)
 CX, CY, R, HALF = 0.0, 0.06, 0.56, 0.125            # the arc: centre, radius, half thickness
@@ -178,16 +180,37 @@ def write_ico(path, sizes=(48, 32, 16)):
         f.write(struct.pack('<HHH', 0, 1, len(images)) + directory + blob)
 
 
+def home_dots():
+    """The mark filling a home-screen tile: centred on the arc with room for the corner rounding."""
+    return [(x * 0.98, (y - CY) * 0.98, r * 0.98, c) for x, y, r, c in mark_dots()]
+
+
+def write_home_icons(folder):
+    """The phone's home-screen icon: apple-touch-icon.png (opaque, iOS rounds the corners) and icon.svg, on the page's black."""
+    dots = home_dots()
+    rows = rasterise(dots, 180, 180, 3)
+    raw = b''.join(b'\x00' + bytes(v for pixel in row for v in mix(PAGE_BG, straight(pixel)[:3], straight(pixel)[3] / 255)) for row in rows)
+    write_png_rows(os.path.join(folder, 'apple-touch-icon.png'), raw, 180, 180, 2)
+    circles = ''.join('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#%02x%02x%02x"/>' % ((x + 1) * 90, (y + 1) * 90, r * 90, *c)
+                      for x, y, r, c in dots)
+    with open(os.path.join(folder, 'icon.svg'), 'w') as f:
+        f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" fill="#0a0a0b"/>'
+                '<g stroke="#101018" stroke-opacity=".5" stroke-width="1">' + circles + '</g></svg>\n')
+
+
+def write_png_rows(path, raw, width, height, colour_type):
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    with open(path, 'wb') as f:
+        f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, colour_type, 0, 0, 0))
+                + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+
+
 def write_png(path, width=480, height=560):
     """The lockup (mark + FORESIGHT) as a transparent PNG, for the README or any page."""
     rows = rasterise(lockup_dots(), width, height, 3)
     raw = b''.join(b'\x00' + bytes(v for pixel in row for v in straight(pixel)) for row in rows)
-
-    def chunk(kind, data):
-        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
-    with open(path, 'wb') as f:
-        f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0))
-                + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+    write_png_rows(path, raw, width, height, 6)
 
 
 if __name__ == '__main__':
@@ -195,3 +218,4 @@ if __name__ == '__main__':
     write_ico(os.path.join(here, 'light-show.ico'))
     os.makedirs(os.path.join(here, '..', 'docs'), exist_ok=True)
     write_png(os.path.join(here, '..', 'docs', 'foresight-logo.png'))
+    write_home_icons(os.path.join(here, '..', 'modules', 'web'))
