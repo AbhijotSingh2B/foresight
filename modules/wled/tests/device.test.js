@@ -185,3 +185,22 @@ test('releaseOverride posts lor 0 to the state, and does nothing while offline',
   assert.equal(ok, true);
   assert.equal(posted, true);
 });
+
+test('readSegments reads WLED segments with GET only and maps them', async () => {
+  const fake = await new FakeWled({ seg: [{ id: 0, start: 0, stop: 10, n: 'Left' }, { id: 1, start: 10, stop: 30, rev: true }] }).start();
+  const device = new WledDevice({ host: '127.0.0.1', httpPort: fake.port, ...FAST });
+  await device.connect();
+  fake.requests.length = 0;
+  const got = await device.readSegments();
+  await device.close();
+  await fake.stop();
+  assert.equal(got.source, 'segments');
+  assert.deepEqual(got.list.map((s) => [s.name, s.start, s.length, s.reverse]), [['Left', 0, 10, false], ['', 10, 20, true]]);
+  assert.ok(fake.requests.every((r) => r.startsWith('GET ')), fake.requests.join());
+});
+
+test('readSegments fails clearly when the device is not connected', async () => {
+  const device = new WledDevice({ host: '127.0.0.1', httpPort: 1, ...FAST });
+  await assert.rejects(device.readSegments(), /not connected/);
+  await device.close();
+});

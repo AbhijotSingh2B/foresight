@@ -5,6 +5,7 @@ import { sanitiseSettings } from './messages.js';
 import { dimToFit, effectiveLimit } from './power.js';
 import { DELAY_DEFAULT, DELAY_RANGE, History, LagEase, NOTHING_YET, TIMING_MODES, clampTiming, validTiming } from './lookahead.js';
 import { SyncCheck } from './sync-check.js';
+import { Segments } from './segments.js';
 import { cleanPreviewStrip, previewCount, previewMilliamps, validPreviewStrip } from './preview-strip.js';
 
 const FRAME_MS = 25;
@@ -38,6 +39,8 @@ export class ShowLoop extends EventEmitter {
     this.show = null;
     this.rate = 48000;
     this.count = store.data.count;
+    this.showCount = this.count;
+    this.segments = new Segments(store);
     this.nextFrameAt = 0;
     this.lastChunkAt = -Infinity;
     this.fedUntil = 0;
@@ -77,6 +80,7 @@ export class ShowLoop extends EventEmitter {
 
   start() {
     this.show = new this.Show({ count: this.count, settings: { ...this.store.data.show } });
+    this.#placeSegments();
     const sliders = this.#cleanSliders();
     for (const [id, values] of Object.entries(sliders)) if (id !== 'auto') this.#guard('show', () => this.show.setSliders?.(id, values));
     this.system = new AutoSystem({ picker: this.Picker && new this.Picker({ sliders: this.store.data.systemSliders?.auto }), genres: this.genres, memory: this.memory, ids: this.systems.map(({ id }) => id) });
@@ -209,6 +213,28 @@ export class ShowLoop extends EventEmitter {
   }
 
   /** Our own limit in mA for the whole strip; 0 leaves it to the ESP32's limit. */
+  /** Reads the ESP32's own segments into ours (GET only); the outcome is in `state.segments.read`. */
+  async readSegments() {
+    await this.segments.readFrom(this.device, this.count);
+    this.#placeSegments();
+  }
+
+  setSegments(list) {
+    if (!this.segments.set(list, this.count)) return false;
+    this.#placeSegments();
+    return true;
+  }
+
+  // Brings the show's length and flash regions in line with the segments. The show draws the show line;
+  // #output puts it on the real LEDs.
+  #placeSegments() {
+    const { layout, changed } = this.segments.update(this.count);
+    if (!changed || !this.show) return;
+    this.showCount = layout.showCount;
+    this.show.resize(this.showCount);
+    this.show.setParts?.(layout.identity ? null : layout.parts);
+  }
+
   setPowerLimit(milliamps) {
     this.store.data.powerLimit = milliamps;
     this.store.save();
@@ -373,6 +399,7 @@ export class ShowLoop extends EventEmitter {
       refining: Boolean(this.refiner?.refining),
       wled: { connected: false, count: target.count, typeId: target.typeId, ...this.device?.status, output: this.store.data.output },
       previewStrip: this.previewStripInfo(),
+      segments: this.segments.info(this.count),
       sim: {
         typeId: this.simOverride ?? target.typeId,
         following: this.simOverride === null,
@@ -695,7 +722,9 @@ export class ShowLoop extends EventEmitter {
     if (target.count !== this.count) {
       this.count = target.count;
       this.show.resize(this.count);
+      this.showCount = this.count;
     }
+    this.#placeSegments();
     const heard = this.#stepDelay();
     this.#guard('songs', () => this.#applySongHints(heard ? heard.time : this.music.time, this.ease.lag));
     this.#guard('songs', () => this.#noteTempo());
@@ -713,7 +742,7 @@ export class ShowLoop extends EventEmitter {
     if (!this.sync?.on) return null;
     const wall = this.wall();
     const shiftMs = this.#lagTarget() * 1000;
-    if (!this.sync.finished(wall, shiftMs)) return this.sync.frame(this.count, wall, shiftMs, this.now() / 1000);
+    if (!this.sync.finished(wall, shiftMs)) return this.sync.frame(this.showCount, wall, shiftMs, this.now() / 1000);
     this.setSyncCheck(false);
     return null;
   }
@@ -758,8 +787,9 @@ export class ShowLoop extends EventEmitter {
     return { ...frame, rgb: frame.rgb.map((v) => v * this.dimmed), strobe: frame.strobe * this.dimmed };
   }
 
-  #output(fullFrame, target) {
+  #output(showFrame, target) {
     const { LED_TYPES, encode, Simulator } = this.leds;
+    const fullFrame = this.segments.place(showFrame);
     const simType = this.simOverride ?? target.typeId;
     const power = target.connected ? { ...DEFAULT_POWER, ...pickPower(target.status) } : { ...DEFAULT_POWER, maxMilliamps: previewMilliamps(this.count, DEFAULT_POWER.maxMilliamps) };
     power.maxMilliamps = effectiveLimit(this.store.data.powerLimit, power.maxMilliamps);

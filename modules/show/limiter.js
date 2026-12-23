@@ -45,6 +45,17 @@ export class FlashLimiter {
     this.rises = new Float64Array(HISTORY);
     this.riseCount = 0;
     this.zoneLimiters = null;
+    this.parts = null;
+    this.partLimiters = null;
+  }
+
+  /**
+   * Segments of the strip, `[{ from, to }]` in LEDs of the show line, or null for none. With segments, each one is
+   * limited too, as well as the whole strip (and the quarters of a zoned system), see limitParts().
+   */
+  setParts(parts) {
+    this.parts = parts?.length ? parts : null;
+    this.partLimiters = null;
   }
 
   recentRises(time) {
@@ -101,6 +112,7 @@ export class FlashLimiter {
     if (!this.zoneLimiters) this.zoneLimiters = Array.from({ length: ZONES }, () => new FlashLimiter());
     const leds = Math.floor(length / 3);
     const quartered = leds >= MIN_ZONE_LEDS;
+    if (this.parts) return this.limitParts(rgb, length, leds, time, maxPerSecond, zones && quartered);
     if (zones && quartered) return this.limitZones(rgb, length, leds, time, maxPerSecond);
     const mean = clampInPlace(rgb, length) / length;
     const cap = this.ceiling(mean, time, maxPerSecond);
@@ -165,6 +177,64 @@ export class FlashLimiter {
     for (let i = 0; i < length; i++) sum += rgb[i];
     this.observe(sum / length, time);
     return average;
+  }
+
+  // The same settling as limitZones() for any set of overlapping regions: the whole strip, every segment and, for a zoned
+  // system, every quarter. A region's shown mean is worked out from the raw frame times the scales of every region
+  // an LED is in, so a turn-down anywhere is seen by all the others, and the passes only ever turn things down.
+  limitParts(rgb, length, leds, time, maxPerSecond, quartered) {
+    clampInPlace(rgb, length);
+    const quarters = leds >= MIN_ZONE_LEDS ? Array.from({ length: ZONES }, (_, z) => ({ from: quarterStart(leds, z), to: quarterEnd(leds, z) })) : [];
+    const spans = [{ from: 0, to: leds }, ...this.parts, ...quarters];
+    this.partLimiters ??= spans.slice(1).map(() => new FlashLimiter());
+    const limiters = [this, ...this.partLimiters];
+    const active = spans.map((_, r) => r < spans.length - quarters.length || quartered);
+    const raw = Float32Array.from(rgb.subarray(0, length));
+    const scale = new Float64Array(spans.length).fill(1);
+    const seen = new Float64Array(leds);
+    const shownMeans = () => {
+      seen.fill(1);
+      spans.forEach((span, r) => {
+        if (scale[r] === 1) return;
+        for (let i = span.from; i < span.to; i++) seen[i] *= scale[r];
+      });
+      return spans.map((span) => {
+        let sum = 0;
+        for (let i = span.from; i < span.to; i++) sum += (raw[i * 3] + raw[i * 3 + 1] + raw[i * 3 + 2]) * seen[i];
+        return sum / ((span.to - span.from) * 3);
+      });
+    };
+    const rounds = MAX_ROUNDS + spans.length * 2;
+    for (let round = 0; round < rounds; round++) {
+      let changed = false;
+      for (let r = 0; r < spans.length; r++) {
+        if (!active[r]) continue;
+        const m = shownMeans()[r];
+        const cap = limiters[r].ceiling(m, time, maxPerSecond, CAREFUL_RISE);
+        if (cap !== Infinity) {
+          scale[r] *= cap / m;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    shownMeans();
+    let before = 0;
+    let after = 0;
+    for (let i = 0; i < leds; i++) {
+      for (let c = 0; c < 3; c++) {
+        before += raw[i * 3 + c];
+        rgb[i * 3 + c] = raw[i * 3 + c] * seen[i];
+        after += rgb[i * 3 + c];
+      }
+    }
+    // Each limiter remembers what is really shown, measured from the stored values.
+    spans.forEach((span, r) => {
+      let sum = 0;
+      for (let i = span.from * 3; i < span.to * 3; i++) sum += rgb[i];
+      limiters[r].observe(sum / ((span.to - span.from) * 3), time);
+    });
+    return before > 0 ? after / before : 1;
   }
 }
 
