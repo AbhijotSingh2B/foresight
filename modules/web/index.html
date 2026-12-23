@@ -207,11 +207,19 @@
             <h3 class="h" id="h-pc">Phone remote</h3>
             <label class="switch"><span class="switch-text">Control from a phone</span><input type="checkbox" role="switch" id="phone-switch"><span class="switch-track" aria-hidden="true"></span></label>
             <div class="phone-info" id="phone-info" hidden>
-              <p class="hint">On the same Wi-Fi, open</p>
+              <div class="phone-qr" id="phone-qr-box">
+                <canvas id="phone-qr" role="img" aria-label="QR code that connects a phone to the light show"></canvas>
+                <p class="hint">On the same Wi-Fi, point the phone's camera at the code. Nothing to type.</p>
+              </div>
+              <p class="hint">Or open this address on the phone</p>
               <p class="big-url" id="phone-url"></p>
-              <p class="hint">PIN</p>
-              <p class="big-pin" id="phone-pin"></p>
+              <div id="phone-pin-box" hidden>
+                <p class="hint">PIN</p>
+                <p class="big-pin" id="phone-pin"></p>
+              </div>
             </div>
+            <label class="switch"><span class="switch-text">Ask for a PIN instead of the QR code</span><input type="checkbox" role="switch" id="phone-pin-switch" aria-describedby="phone-pin-hint"><span class="switch-track" aria-hidden="true"></span></label>
+            <p class="hint" id="phone-pin-hint">Off by default. Without a PIN the phone must scan the QR code, which holds a secret link, so another device on your Wi-Fi cannot just open the address and take over the show or the PC's playback. Turning this on shows a 6-digit PIN to type instead and signs every phone out.</p>
           </section>
         </div>
 

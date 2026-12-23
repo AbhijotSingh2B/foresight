@@ -2,7 +2,7 @@
 // into messages, so a server line can never make the page send something it did not mean to.
 
 /** Buttons a phone cannot press: the server ignores these from a phone. */
-const PC_ONLY = new Set(['scan', 'recheck', 'make-shortcuts', 'delay-off', 'reconnect', 'delay-on', 'genre-on', 'genre-off', 'airplay-on', 'phone-on', 'phone-off']);
+const PC_ONLY = new Set(['scan', 'recheck', 'make-shortcuts', 'delay-off', 'reconnect', 'delay-on', 'genre-on', 'genre-off', 'airplay-on', 'phone-on', 'phone-off', 'phone-pin-on', 'phone-pin-off']);
 
 export const isPcOnly = (id) => PC_ONLY.has(id) || id.startsWith('speaker:');
 
@@ -25,6 +25,8 @@ export function messagesFor(id, context = {}) {
     case 'genre-off': return [{ type: 'genreLookup', on: false }, { type: 'setupAnswer', id: 'genre' }];
     case 'airplay-on': return [{ type: 'airplay', on: true }, { type: 'setupAnswer', id: 'airplay' }];
     case 'phone-on': return [{ type: 'phone', on: true }, { type: 'setupAnswer', id: 'phone' }];
+    case 'phone-pin-on': return [{ type: 'phonePin', on: true }];
+    case 'phone-pin-off': return [{ type: 'phonePin', on: false }];
     case 'phone-off': return [{ type: 'phone', on: false }];
     case 'answer': return ['strip', 'speakers', 'genre', 'phone', 'airplay', 'launcher'].includes(arg) ? [{ type: 'setupAnswer', id: arg }] : [];
     case 'speaker': return [{ type: 'setupSpeaker', kind: arg }];

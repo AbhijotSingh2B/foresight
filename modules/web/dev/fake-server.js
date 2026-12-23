@@ -92,7 +92,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
     return { done: wizard.done, first: process.env.FIRST === '1' && !wizard.done, remaining: remaining(items), problems: items.filter((i) => i.status === 'problem').length, mic: wizard.mic, scan: isPhone ? { running: false, found: [] } : wizard.scan, items };
   };
   const pushSetup = () => { for (const ws of clients) if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'setup', setup: setupInfo(ws.isPhone) })); };
-  const phoneInfo = () => ({ on: world.phone, url: 'http://192.168.1.20:4100', pin: '4821' });
+  const phoneInfo = () => ({ on: world.phone, url: 'http://192.168.1.20:4100', pinRequired: world.pinRequired === true, ...(world.pinRequired ? { pin: '4821' } : { link: 'http://192.168.1.20:4100/?k=0123456789abcdef0123456789abcdef' }) });
   const watchers = new Set();
   const clients = new Set();
 
@@ -330,6 +330,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
         case 'output': world.output = Boolean(message.on); break;
         case 'watch': if (message.on) watchers.add(ws); else watchers.delete(ws); break;
         case 'phone': world.phone = Boolean(message.on); break;
+        case 'phonePin': world.pinRequired = message.on === true; break;
         case 'system':
           world.system = message.id;
           if (message.id === 'auto' || world.remembered) world.remembered = false;

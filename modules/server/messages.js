@@ -132,6 +132,7 @@ export function parseMessage(data, ledTypes) {
     case 'phone':
     case 'airplay':
     case 'setupDone':
+    case 'phonePin':
       return typeof msg.on === 'boolean' ? { type: msg.type, on: msg.on } : null;
     default:
       return null;

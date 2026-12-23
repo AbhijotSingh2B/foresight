@@ -121,7 +121,7 @@ test('optional questions: genre, AirPlay and phone ask once; a phone gets no PIN
   assert.deepEqual(get(items, 'genre').actions.map((a) => a.id), ['genre-on', 'genre-off']);
   assert.deepEqual(get(items, 'airplay').actions.map((a) => a.id), ['airplay-on', 'answer:airplay']);
   assert.deepEqual(get(items, 'phone').actions.map((a) => a.id), ['phone-on', 'answer:phone']);
-  const on = get(buildChecklist(base({ phone: { on: true, url: 'http://192.168.1.5:4101', pin: '123456' } })), 'phone');
+  const on = get(buildChecklist(base({ phone: { on: true, url: 'http://192.168.1.5:4101', pinRequired: true, pin: '123456' } })), 'phone');
   assert.match(on.line, /123456/);
   assert.equal(get(buildChecklist(base({ local: false, phone: null })), 'phone'), undefined);
   assert.equal(get(buildChecklist(base({ airplay: { status: 'missing', exe: 'C:/x/uxplay.exe', name: 'Light show' } })), 'airplay').actions[0].id, 'answer:airplay');
@@ -136,6 +136,20 @@ test('launcher card: asked once, PC only, mentions the shortcut script', () => {
   assert.equal(get(buildChecklist(base({ setup: setupData({ answered: ['launcher'] }) })), 'launcher').status, 'ok');
   assert.equal(get(buildChecklist(base({ local: false })), 'launcher'), undefined);
   assert.deepEqual(parse({ type: 'setupAnswer', id: 'launcher' }), { type: 'setupAnswer', id: 'launcher' });
+});
+
+test('phone card: a QR code by default, the PIN only when asked for, and the way can be switched', () => {
+  const qr = get(buildChecklist(base({ phone: { on: true, url: 'http://192.168.1.20:4101', pinRequired: false, link: 'http://192.168.1.20:4101/?k=abc' } })), 'phone');
+  assert.equal(qr.qr, 'http://192.168.1.20:4101/?k=abc');
+  assert.match(qr.line, /scan this QR code/);
+  assert.ok(!/PIN/.test(qr.line));
+  assert.deepEqual(qr.actions.map((a) => a.id), ['phone-off', 'phone-pin-on']);
+  const pin = get(buildChecklist(base({ phone: { on: true, url: 'http://192.168.1.20:4101', pinRequired: true, pin: '123456' } })), 'phone');
+  assert.equal(pin.qr, undefined);
+  assert.match(pin.line, /PIN 123456/);
+  assert.deepEqual(pin.actions.map((a) => a.id), ['phone-off', 'phone-pin-off']);
+  assert.deepEqual(parse({ type: 'phonePin', on: true }), { type: 'phonePin', on: true });
+  assert.equal(parse({ type: 'phonePin', on: 'yes' }), null);
 });
 
 test('remaining counts everything that is not done', () => {

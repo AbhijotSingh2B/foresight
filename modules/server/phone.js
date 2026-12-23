@@ -1,7 +1,8 @@
 /** Opens and closes the phone (LAN) listener and owns its PIN. */
 export class Phone {
-  constructor({ access, port, makeServer, findAddress, onOff, log = () => {} }) {
+  constructor({ access, port, makeServer, findAddress, onOff, store = null, log = () => {} }) {
     this.access = access;
+    this.store = store;
     this.port = port;
     this.makeServer = makeServer;
     this.findAddress = findAddress;
@@ -19,7 +20,23 @@ export class Phone {
 
   info(local) {
     if (!local) return { on: this.on };
-    return { on: this.on, url: this.url, pin: this.access.pin, ...(this.error && { error: this.error }) };
+    const { pinRequired } = this.access;
+    return {
+      on: this.on, url: this.url, pinRequired,
+      // PIN way: the PIN to type. QR way: the link the QR code holds (it carries the secret, so only the PC page gets it).
+      ...(pinRequired ? { pin: this.access.pin } : this.url && { link: `${this.url}/?k=${this.access.token}` }),
+      ...(this.error && { error: this.error }),
+    };
+  }
+
+  /** Choose the way phones pair: false = scan the QR code (default), true = type a PIN. */
+  setPinRequired(on) {
+    this.access.setPinRequired(on);
+    if (this.store) {
+      this.store.data.phonePin = on;
+      this.store.save();
+    }
+    if (this.on) this.onOff();
   }
 
   set(on) {

@@ -6,6 +6,7 @@ import { editorHint, effectOptions, flashText, lookActive, patternSteps, powerVi
 import { airplayText, delayIndicator, delayText } from './status.js';
 import { createSystemCards } from './system-cards.js';
 import { createResets, sameValue, showDefaults } from './resets.js';
+import { drawQr } from './qr.js';
 
 const SLIDERS = ['brightness', 'energy', 'strobePower'];
 const DELAY_RANGE = { min: 0.5, max: 3, fallback: 1.5 };
@@ -273,6 +274,13 @@ export function createControls({ send }) {
     send({ type: 'phone', on: phoneSwitch.checked });
   });
 
+  const phonePinSwitch = $('phone-pin-switch');
+  phonePinSwitch.addEventListener('change', () => {
+    sync.edit('phonePin', phonePinSwitch.checked);
+    send({ type: 'phonePin', on: phonePinSwitch.checked });
+  });
+  let qrDrawn = '';
+
   const delaySwitch = $('delay-switch');
   const delayInput = $('delay-seconds');
   const delaySender = new BatchSender(() => send({ type: 'delay', on: delayOn, seconds: delaySeconds }));
@@ -469,7 +477,16 @@ export function createControls({ send }) {
     const info = $('phone-info');
     info.hidden = !(phone.on && phone.url);
     setText($('phone-url'), phone.url ?? '');
+    const pinRequired = Boolean(phone.pinRequired);
+    const pinNow = sync.merge({ phonePin: pinRequired }).phonePin;
+    if (pinNow !== undefined) phonePinSwitch.checked = pinNow;
+    $('phone-qr-box').hidden = pinRequired || !phone.link;
+    $('phone-pin-box').hidden = !pinRequired;
     setText($('phone-pin'), phone.pin ?? '');
+    if (!pinRequired && phone.link && phone.link !== qrDrawn) {
+      qrDrawn = phone.link;
+      drawQr($('phone-qr'), phone.link, 5);
+    }
   }
 
   return {
