@@ -30,7 +30,7 @@ const socket = new LiveSocket({
   onBinary: handleBinary,
 });
 const send = (message) => socket.send(message);
-const status = createStatusView();
+const status = createStatusView({ send });
 const speakers = createSpeakers({ send, isPhone: () => document.body.dataset.phone === 'true' });
 const transport = createTransport({ send });
 const art = createArt();

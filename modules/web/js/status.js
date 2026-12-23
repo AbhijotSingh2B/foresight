@@ -34,6 +34,11 @@ export function songText(state) {
   return { title: song.title || 'Unknown title', artist, album, source, learning };
 }
 
+/** True when the show is sending but the ESP32 isn't taking it: WLED's live override is on, or it isn't receiving DDP. */
+export function ddpLost(wled) {
+  return Boolean(wled?.connected && wled.output && (wled.override || !wled.live));
+}
+
 export function espText(wled) {
   if (!wled) return '--';
   if (!wled.connected) return 'Not found';

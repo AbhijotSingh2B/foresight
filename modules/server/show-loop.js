@@ -198,6 +198,11 @@ export class ShowLoop extends EventEmitter {
     return { ...strip, count: this.count, real: Boolean(this.device?.status?.connected) };
   }
 
+  /** Hands the ESP32 back to the show after something else (WLED's own page, an app) took it over. */
+  reconnectDdp() {
+    return Promise.resolve(this.device?.releaseOverride?.()).catch(() => false);
+  }
+
   setOutput(on) {
     this.store.data.output = on;
     this.store.save();

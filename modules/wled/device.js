@@ -13,7 +13,7 @@ const RECONNECT_MAX_MS = 5000;
 
 const BLANK_STATUS = {
   connected: false, host: null, name: null, version: null, count: 0, typeId: 'ws2812b', brightness: 255,
-  maxMilliamps: 0, milliampsPerLed: 55, live: false, fps: 0, signal: 0, milliamps: 0, mac: null,
+  maxMilliamps: 0, milliampsPerLed: 55, live: false, override: false, fps: 0, signal: 0, milliamps: 0, mac: null,
 };
 
 export class WledDevice extends EventEmitter {
@@ -99,9 +99,22 @@ export class WledDevice extends EventEmitter {
     }
     this.#setStatus({
       connected: true, host: this.#host, mac: info.mac, name: info.name, version: info.ver, count: info.leds.count,
-      brightness: state.on ? state.bri : 0, live: Boolean(info.live), fps: info.leds.fps ?? 0, signal: info.wifi?.signal ?? 0,
+      brightness: state.on ? state.bri : 0, live: Boolean(info.live), override: Number(state.lor) > 0, fps: info.leds.fps ?? 0, signal: info.wifi?.signal ?? 0,
       milliamps: info.leds.pwr ?? 0, ...config,
     });
+  }
+
+  /** Ends WLED's live override (`lor`), so the ESP32 listens to the show's DDP again. Only the runtime flag changes. */
+  async releaseOverride() {
+    if (!this.#status.connected || this.#closed) return false;
+    const url = `http://${this.#host}:${this.#options.httpPort}/json/state`;
+    const response = await fetch(url, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lor: 0 }),
+      signal: AbortSignal.any([AbortSignal.timeout(this.#options.timeoutMs), this.#abort.signal]),
+    }).catch(() => null);
+    if (!response?.ok) return false;
+    this.#poll();
+    return true;
   }
 
   #cachedConfig() {

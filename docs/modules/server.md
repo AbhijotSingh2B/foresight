@@ -38,6 +38,9 @@ The analyser hears the music `d` seconds before the listener does. `ShowLoop` fe
 
 `state.wled` is `WledDevice.status` plus `output: bool`. `state.sim` is `{ typeId, following, milliamps, limited, fps, count }`. `state.audio` is `{ ok, device, message }`. `state.song` is `NowPlaying.current` plus `{ drops, known }`.
 
+### Reconnect DDP
+`{ type: 'reconnectDdp' }` (PC page only) calls `ShowLoop.reconnectDdp()` -> `WledDevice.releaseOverride()`. `state.wled.override` is WLED's `lor > 0`. The page shows a "Reconnect DDP" button beside the ESP32 line when the show is sending and the ESP32 is overriding, or has not been receiving DDP for 4 s (`ddpLost` in `web/js/status.js`).
+
 ### Light timing and sync check
 - Setting `timing: { live, delayed }` in ms, -300 to 300, saved in `settings.json`; positive fires the lights later. Live is clamped to 0 or more ("Live mode can't run ahead of the sound"). `{ type: 'timing', mode: 'live'|'delayed', ms }` (whole ms). `defaults.timing` is `{ live: 0, delayed: 0 }`; `state.timing` is `{ live, delayed, mode }` (mode in force); hello carries `timingRange: { min, max }`. The event log gets "Light timing delayed +40 ms" once the value has been still for 1 s (`settle.js`).
 - It is applied as an extra lag target (delay + offset) in the show loop's `LagEase`/`History`, so it shifts which audio time a frame is drawn for; it works in both modes and the page preview shows the same frames.

@@ -66,6 +66,7 @@ export function parseMessage(data, ledTypes) {
       return { type: 'pad', pad: msg.pad, on: true };
     case 'tap':
     case 'notDrop':
+    case 'reconnectDdp':
       return { type: msg.type };
     case 'sim':
       if (msg.typeId === null || (typeof msg.typeId === 'string' && Object.hasOwn(ledTypes, msg.typeId))) {
