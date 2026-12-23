@@ -32,21 +32,38 @@ test('blendPixels copes with missing and odd colours', () => {
   assert.deepEqual([...blendPixels(['#ff0000', '#0000ff']).slice(0, 4)], [255, 0, 0, 255]);
 });
 
-test('the default cover follows the mood, metal when silent, without flicking between the two', async () => {
+test('the cover group follows the mood, calm when silent, without flicking between the two', async () => {
   const { coverPicker } = await import('../js/art.js');
   let time = 0;
   const pick = coverPicker(() => time);
-  assert.equal(pick('silence'), 'metal');
-  assert.equal(pick('groove'), 'circles');
+  assert.equal(pick('silence'), 'calm');
+  assert.equal(pick('groove'), 'lively');
   time = 3000;
-  assert.equal(pick('calm'), 'circles', 'held');
+  assert.equal(pick('calm'), 'lively', 'held');
   time = 6000;
-  assert.equal(pick('drop'), 'circles');
-  assert.equal(pick('calm'), 'metal');
+  assert.equal(pick('drop'), 'lively');
+  assert.equal(pick('calm'), 'calm');
   time = 12_000;
-  assert.equal(pick('build'), 'circles');
+  assert.equal(pick('build'), 'lively');
   time = 18_000;
-  assert.equal(pick(undefined), 'metal');
+  assert.equal(pick(undefined), 'calm');
+});
+
+test('a song keeps its default cover, and every cover has backdrop colours and draws without error', async () => {
+  const { COVERS, COVER_SETS, coverFor } = await import('../js/covers.js');
+  assert.equal(coverFor('calm', 'Midnight Run|Kite'), coverFor('calm', 'Midnight Run|Kite'));
+  const seen = new Set(Array.from({ length: 60 }, (_, i) => coverFor('calm', `song ${i}`)));
+  assert.deepEqual([...seen].sort(), [...COVER_SETS.calm].sort(), 'songs spread over the whole calm set');
+  assert.ok(COVER_SETS.lively.includes(coverFor('lively', 'x')) && COVER_SETS.calm.includes(coverFor('nonsense', null)));
+  let calls = 0;
+  const ctx = new Proxy({}, { get: (_, key) => (key === 'createLinearGradient' || key === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => { calls++; }), set: () => true });
+  globalThis.Path2D ??= class { moveTo() {} lineTo() {} };
+  for (const [id, draw] of Object.entries(COVERS)) {
+    calls = 0;
+    draw(ctx, 64);
+    assert.ok(calls > 10, id);
+  }
+  for (const id of [...COVER_SETS.calm, ...COVER_SETS.lively]) assert.ok(COVER_COLORS[id], `colours for ${id}`);
 });
 
 test('artwork is asked for once per song, also when it is slow or broken', async () => {

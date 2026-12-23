@@ -20,6 +20,10 @@ export const artUrl = (path) => (typeof path === 'string' && /^\/art\/[\w-]{1,64
 export const COVER_COLORS = {
   metal: ['#2a50b4', '#2b2e36', '#3a3d45', '#a01f32'],
   circles: ['#1f3fff', '#14141c', '#e8192c'],
+  ridge: ['#4a5bb8', '#101018', '#b03444'],
+  'ridge-metal': ['#2a50b4', '#2b2e36', '#3a3d45', '#a01f32'],
+  bauhaus: ['#1f3fff', '#14141c', '#e8192c'],
+  aurora: ['#2a50c8', '#7a2a9a', '#c8223a', '#1496aa'],
 };
 
 /** A soft diagonal blend of colours, as RGBA pixels, for songs without artwork. */

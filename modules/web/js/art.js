@@ -1,20 +1,23 @@
 import { $ } from './dom.js';
 import { COVER_COLORS, SIZE, artUrl, backdropPixels, blendPixels } from './art-colors.js';
+import { COVERS, coverFor } from './covers.js';
 
 const LIVELY = ['groove', 'build', 'drop'];
 const COVER_HOLD_MS = 6000;
 
-/** Picks the default cover by mood: metal when silent or calm, circles when lively, with at least 6 s between swaps. */
+const GEN_SIZE = 360; // pixels of the drawn covers: sharp at 15 rem on a phone or a laptop, drawn only when the cover changes
+
+/** Picks the mood group of the default cover: 'calm' when silent or calm, 'lively' when not, with at least 6 s between swaps. */
 export function coverPicker(now = () => performance.now()) {
-  let cover = 'metal';
+  let group = 'calm';
   let since = -Infinity;
   return (moment) => {
-    const next = LIVELY.includes(moment) ? 'circles' : 'metal';
-    if (next !== cover && now() - since >= COVER_HOLD_MS) {
-      cover = next;
+    const next = LIVELY.includes(moment) ? 'lively' : 'calm';
+    if (next !== group && now() - since >= COVER_HOLD_MS) {
+      group = next;
       since = now();
     }
-    return cover;
+    return group;
   };
 }
 
@@ -31,6 +34,9 @@ export function createArt() {
   let wanted = null; // the art path asked for last (loading, on screen or failed), or null for the placeholder
   let shown = null; // the art path on screen, or null for the placeholder
   let cover = 'metal'; // the default cover in use
+  let group = 'calm'; // the mood group it is chosen from
+  let songKey = ''; // title and artist: the same song keeps the same default cover
+  const generated = $('art-gen');
   let token = 0;
   let sampler = null;
   const pickCover = coverPicker();
@@ -52,6 +58,27 @@ export function createArt() {
     canvases[next].classList.add('on');
     canvases[frontCanvas].classList.remove('on');
     frontCanvas = next;
+  }
+
+  /** Chooses the default cover for the mood and the song, and draws it when it is one of the canvas covers. */
+  function chooseCover() {
+    const next = coverFor(group, songKey);
+    if (next === cover) return false;
+    cover = next;
+    paintCover();
+    return true;
+  }
+
+  function paintCover() {
+    placeholder.dataset.cover = cover;
+    const draw = COVERS[cover];
+    const ctx = draw ? generated.getContext?.('2d') : null;
+    if (!ctx) return;
+    if (generated.width !== GEN_SIZE) {
+      generated.width = GEN_SIZE;
+      generated.height = GEN_SIZE;
+    }
+    draw(ctx, GEN_SIZE);
   }
 
   function showPlaceholder() {
@@ -98,11 +125,14 @@ export function createArt() {
     img.src = path;
   }
 
+  paintCover();
   showPlaceholder();
 
   return {
     /** Called with every state; does work only when the artwork path changes, so a slow or broken image is asked for once. */
     apply(song) {
+      songKey = song ? `${song.title ?? ''}|${song.artist ?? ''}` : '';
+      if (chooseCover() && shown === null) paintBackdrop(blendPixels(COVER_COLORS[cover]));
       const path = artUrl(song?.art);
       if (path === wanted) return;
       wanted = path;
@@ -111,11 +141,8 @@ export function createArt() {
     },
     /** The show's mood, with every state; it chooses which default cover shows while there is no artwork. */
     setMood(moment) {
-      const next = pickCover(moment);
-      if (next === cover) return;
-      cover = next;
-      placeholder.dataset.cover = cover;
-      if (shown === null) paintBackdrop(blendPixels(COVER_COLORS[cover]));
+      group = pickCover(moment);
+      if (chooseCover() && shown === null) paintBackdrop(blendPixels(COVER_COLORS[cover]));
     },
     get shown() {
       return shown;
