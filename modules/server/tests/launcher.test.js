@@ -36,3 +36,19 @@ test('find-shows sees a node running main.js, and stop-by-pid stops it but never
     other.kill();
   }
 });
+
+test('Foresight looks for shows rarely, and at once when the show comes or goes', { skip }, () => {
+  const out = py([
+    's = controller.ScanSchedule()',
+    's.CONNECTED_S = s.WAITING_S = 0.4',
+    'import time',
+    'def took():\n    t = time.monotonic(); s.wait(); return time.monotonic() - t > 0.3',
+    's.link(True); first = took()',
+    's.link(True); same = took()',
+    's.link(False); gone = took()',
+    's.ask(); asked = took()',
+    'print(first, same, gone, asked)',
+  ].join('\n'));
+  assert.equal(out, 'False True False False');
+  assert.ok(Number(py('print(controller.ScanSchedule.CONNECTED_S)')) >= 60);
+});

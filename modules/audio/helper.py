@@ -56,6 +56,7 @@ OUTPUT_CHUNK_SECONDS = 0.03   # the speakers' buffer: bigger than the capture's,
 HEALTH_EVERY = 10.0
 MAX_SPEAKERS = 4
 MAX_SPEAKER_MS = 500
+IDLE_SLEEP = 0.01       # the capture delivers a chunk every 10 ms, so waking more often finds nothing
 DEVICE_CHECK_EVERY = 2.0
 PA_INPUT_OVERFLOW, PA_OUTPUT_UNDERFLOW = 2, 4
 
@@ -778,6 +779,7 @@ class Session:
         self.next_retry = 0.0
         self.next_default_check = 0.0
         self.opened_default = ''
+        self.current_default = ''  # as last asked: asking Windows costs too much to do on every pass
         self.failed = False
         self.reported_silent = False
         self.last_error = None
@@ -814,7 +816,7 @@ class Session:
         if self.endpoints is None or self.found is None:
             return
         devices = clean_endpoints(self.found)
-        current = self.default_id()
+        current = self.current_default
         chosen = list(self.settings.speakers)
         cable = self.cable
         states = {s['name'].lower(): s for s in (cable.states if cable else [])}
@@ -881,7 +883,7 @@ class Session:
     def open_all(self):
         self.close_all()
         self.problem = ''
-        self.opened_default = self.default_id()
+        self.opened_default = self.current_default = self.default_id()
         self.opened_names = self.speaker_names()
         if self.endpoints is not None:
             self.found = self.endpoints()
@@ -1027,7 +1029,7 @@ class Session:
                 due = due or (silent and now >= self.next_retry)
             if now >= self.next_default_check:
                 self.next_default_check = now + DEFAULT_CHECK_EVERY
-                current = self.default_id()
+                current = self.current_default = self.default_id()
                 due = due or (current != '' and self.opened_default != '' and current != self.opened_default)
         if due:
             self.reopen(now)
@@ -1043,7 +1045,7 @@ class Session:
             self.report()
             self.report_health(time.monotonic())
             if not got:
-                time.sleep(0.004)
+                time.sleep(IDLE_SLEEP)
 
 
 def main():

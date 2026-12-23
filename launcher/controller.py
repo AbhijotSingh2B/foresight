@@ -149,6 +149,29 @@ def stop_show(port):
     subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Port', str(port)], creationflags=NO_WINDOW, timeout=30)
 
 
+class ScanSchedule:
+    """When Foresight next looks for running shows. A look starts PowerShell and costs seconds of CPU, so it waits a
+    long time while connected to the show, and looks at once when the show comes or goes or the owner does something."""
+    CONNECTED_S = 60
+    WAITING_S = 15
+
+    def __init__(self):
+        self.connected = None
+        self._wake = threading.Event()
+
+    def link(self, connected):
+        if connected != self.connected:
+            self.connected = connected
+            self.ask()
+
+    def ask(self):
+        self._wake.set()
+
+    def wait(self):
+        self._wake.wait(self.CONNECTED_S if self.connected else self.WAITING_S)
+        self._wake.clear()
+
+
 def draw_logo(label):
     """The Foresight mark (launcher/logo.py), drawn pixel by pixel into a tkinter image shown by `label`."""
     import tkinter as tk
@@ -290,6 +313,7 @@ def run_window(host, port, autostart=True):
     bar = ttk.Frame(root, padding=(12, 0))
     bar.pack(fill='x')
     show_buttons = {}
+    scans = ScanSchedule()
 
     def background(work):
         def run():
@@ -297,6 +321,7 @@ def run_window(host, port, autostart=True):
                 work()
             except Exception:
                 pass
+            scans.ask()
         threading.Thread(target=run, daemon=True).start()
 
     def restart_show():
@@ -483,6 +508,7 @@ def run_window(host, port, autostart=True):
             try:
                 ws = WebSocket(host, port)
                 state['ws'] = ws
+                scans.link(True)
                 while state['alive']:
                     text = ws.receive()
                     if text is None:
@@ -503,6 +529,7 @@ def run_window(host, port, autostart=True):
                 if not isinstance(err, (OSError, ConnectionError, ValueError)):
                     log('listener: ' + traceback.format_exc())
             state['ws'] = None
+            scans.link(False)
             if state['alive']:
                 inbox.put(('lost', 'The show is not running (or is restarting). Waiting for it.'))
                 time.sleep(2)
@@ -533,8 +560,9 @@ def run_window(host, port, autostart=True):
             if json.dumps(shows, sort_keys=True) != json.dumps(state['shows'], sort_keys=True):
                 state['shows'] = shows
                 inbox.put(('shows', None))
-            time.sleep(4)
+            scans.wait()
 
+    root.bind('<FocusIn>', lambda e: scans.ask() if e.widget is root else None, add='+')
     threading.Thread(target=scan_shows, daemon=True).start()
     root.report_callback_exception = lambda *info: log('tk: ' + ''.join(traceback.format_exception(*info)))
     root.after(200, drain)

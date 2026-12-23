@@ -636,9 +636,14 @@ def speakers():
             self.device, self.rate, self.channels, self.chunks = 'Loop', 48000, 2, _q.Queue()
 
     state = {'found': list(found)}
-    sess = helper.Session(lambda s: FakeCable(s), FakeLoop, st, default_id=lambda: 'id-main', endpoints=lambda: list(state['found']))
+    lookups = []
+    sess = helper.Session(lambda s: FakeCable(s), FakeLoop, st, default_id=lambda: lookups.append(1) or 'id-main', endpoints=lambda: list(state['found']))
     sess.reopen(0.0)
     out = [m for m in sent if m.get('type') == 'outputs'][-1]
+    before = len(lookups)
+    for _ in range(200):
+        sess.report()
+    check('report: Windows is not asked for the default output on every pass', len(lookups) == before, len(lookups) - before)
     check('outputs: real devices only, default marked', out['devices'] == [{'name': 'Speakers (Realtek(R) Audio)', 'default': True}], out['devices'])
     check('outputs: cable id given', out['cableId'] == 'id-cable' and out['cable'])
     check('outputs: chosen speaker is missing', out['speakers'][0]['state'] == 'missing' and out['speakers'][0]['delayMs'] == 20)
