@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { FLASH_LIMITS, FlashLimiter } from '../../show/index.js';
 import { ShowLoop } from '../show-loop.js';
+import { parseMessage } from '../messages.js';
 
 export class FakeAnalyser {
   static instances = [];
@@ -177,3 +178,6 @@ export function makeLoop(options = {}) {
   };
   return { loop, time, leds, audio, feed, show: () => FakeShow.instances.at(-1), analyser: () => FakeAnalyser.instances.at(-1) };
 }
+
+/** A page message as it arrives on the socket, read by the real parser. */
+export const parse = (m) => parseMessage(Buffer.from(JSON.stringify(m)), {});

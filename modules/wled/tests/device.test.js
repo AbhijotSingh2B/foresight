@@ -5,6 +5,8 @@ import { WledDevice } from '../index.js';
 import { FakeWled, waitFor } from './fake-wled.js';
 
 const FAST = { pollMs: 40, timeoutMs: 1000, scanTimeoutMs: 800, scanFirstDelayMs: 100, scanMaxDelayMs: 400 };
+// For scans that must find the device: the fake shares this process with 254 probes, which can delay its answer.
+const SCAN = { ...FAST, timeoutMs: 3000, scanTimeoutMs: 3000 };
 
 function openHandles() {
   const kinds = process.getActiveResourcesInfo();
@@ -44,7 +46,7 @@ test('going offline and coming back are both detected', async () => {
 
 test('a dead saved host triggers a scan that finds the device by MAC', async () => {
   const fake = await new FakeWled().start();
-  const device = new WledDevice({ host: '127.0.0.77', mac: 'A1:B2:C3:D4:E5:F6', httpPort: fake.port, ...FAST });
+  const device = new WledDevice({ host: '127.0.0.77', mac: 'A1:B2:C3:D4:E5:F6', httpPort: fake.port, ...SCAN });
   const status = await device.connect();
   await device.close();
   await fake.stop();
@@ -63,7 +65,7 @@ test('a device with another MAC is not adopted', async () => {
 
 test('without a known MAC the scan takes any WLED', async () => {
   const fake = await new FakeWled({ mac: 'aaaaaaaaaaaa' }).start();
-  const device = new WledDevice({ host: '127.0.0.77', httpPort: fake.port, ...FAST });
+  const device = new WledDevice({ host: '127.0.0.77', httpPort: fake.port, ...SCAN });
   const status = await device.connect();
   await device.close();
   await fake.stop();
@@ -222,7 +224,7 @@ async function staysOnB(device) {
 
 test('a poll in flight during retarget does not bring the old device back', async () => {
   const { a, stop } = await pair();
-  const device = new WledDevice({ host: '127.0.0.1', httpPort: a.port, ...FAST });
+  const device = new WledDevice({ host: '127.0.0.1', httpPort: a.port, ...SCAN });
   try {
     await device.connect();
     a.options.delayMs = 300;
@@ -237,12 +239,13 @@ test('a poll in flight during retarget does not bring the old device back', asyn
 test('a scan in flight during retarget does not bring the old device back', async () => {
   const { a, stop } = await pair();
   a.options.delayMs = 300;
-  const device = new WledDevice({ host: '127.0.0.77', mac: 'a1b2c3d4e5f6', httpPort: a.port, ...FAST });
+  const device = new WledDevice({ host: '127.0.0.77', mac: 'a1b2c3d4e5f6', httpPort: a.port, ...SCAN });
   try {
     const connecting = device.connect();
     await waitFor(() => a.inFlight > 0);
     await staysOnB(device);
     await connecting;
+    assert.equal(device.status.host, '127.0.0.2');
   } finally {
     await device.close();
     await stop();

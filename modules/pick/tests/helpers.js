@@ -85,3 +85,23 @@ export class Sim {
 }
 
 export const tags = (...pairs) => pairs.map(([name, count]) => ({ name, count }));
+
+// Plays a described song ({ artist, song, bpm, kit, mood, builds, miss, jitter, ... }) through a new picker.
+export function playSong(s, { genres = true } = {}) {
+  const sim = new Sim(new Picker(), { bpm: s.bpm, kit: s.kit, soft: s.soft, lockAfter: s.lockAfter });
+  if (s.miss || s.jitter) {
+    // The kick detector misses some kicks and places others a little early or late.
+    const hear = sim.picker.hear.bind(sim.picker);
+    sim.picker.hear = (e) => {
+      if (e.type !== 'kick') return hear(e);
+      if (sim.random() < (s.miss ?? 0)) return undefined;
+      return hear({ ...e, time: e.time + (sim.random() - 0.5) * 2 * (s.jitter ?? 0) });
+    };
+  }
+  if (genres) sim.picker.setGenres({ artist: s.artist, song: s.song });
+  const opts = { bpm: s.bpm, vocals: s.vocals, energy: s.energy };
+  let last;
+  if (s.mood === 'calm') last = sim.run(45, { ...opts, moment: 'calm' });
+  else last = s.builds ? sim.show(120, { ...opts, every: s.builds }) : sim.run(60, opts);
+  return { sim, last };
+}

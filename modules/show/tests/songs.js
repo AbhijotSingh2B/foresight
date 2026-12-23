@@ -1,4 +1,5 @@
 import { Palette, THEMES } from '../themes.js';
+import { FPS } from './helpers.js';
 
 // Synthetic songs for the effect tests: levels and events that follow a beat grid, no audio.
 // kick/hat/note: { every, offset } in beats (every 0 = none). levels: resting bass/mid/high.
@@ -15,8 +16,6 @@ export const SONGS = {
   softLoop: { bpm: 88, moment: 'groove', kick: { every: 1 }, kickStrength: 0.4, hat: { every: 0.5 }, levels: { bass: 0.3, mid: 0.3, high: 0.25 }, pump: 0.1, sway: { bass: 0.05, mid: 0.08, high: 0.05, beats: 4 } },
   silence: { bpm: 120, moment: 'silence', kick: { every: 0 }, hat: { every: 0 }, levels: { bass: 0, mid: 0, high: 0 }, pump: 0 },
 };
-
-export const FPS = 40;
 
 export function makeCtx(n = 30) {
   const pal = new Palette();

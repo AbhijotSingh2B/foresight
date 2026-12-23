@@ -1,19 +1,9 @@
 import { makeTrack } from '../track.js';
 import { Analyser } from '../index.js';
+import { seededRandom } from './helpers.js';
 
 const TWO_PI = 2 * Math.PI;
 export const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-
-function seededRandom(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 // Adds `seconds` of a voice at `start`; the last 20 ms fade out so a cut tail cannot click.
 function add(out, rate, start, seconds, gain, sampleAt) {

@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { slow } from './slow.js';
 import { Analyser } from '../index.js';
 import { makeGroove } from './groove-synth.js';
-
-const RATE = 48000;
+import { RATE } from './helpers.js';
 
 // Rap-style half-time beat at 90 BPM with the beat stopping for a vocal line every 8 to 13 s, and a big 808 hit when it comes back.
 export function makeCutBeat({ seconds = 120, bpm = 90 } = {}) {

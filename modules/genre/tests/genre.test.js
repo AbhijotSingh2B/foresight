@@ -6,6 +6,7 @@ import path from 'node:path';
 import { once } from 'node:events';
 import { GenreLookup } from '../index.js';
 import { escapeLucene, normalizeName, artistCandidates, recordingUrl } from '../musicbrainz.js';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const unhandled = [];
 process.on('unhandledRejection', (reason) => unhandled.push(reason));
@@ -59,7 +60,7 @@ async function waitFor(check, ms = 1500) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (check()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await sleep(5);
   }
   assert.fail('timed out waiting');
 }
@@ -111,7 +112,7 @@ describe('lookups', () => {
     lookup.get({ key: 'k2', title: 'Second Tune', artist: 'Zed Quartz' });
     await waitFor(() => fetch.calls.length === before + 1);
     await waitFor(() => lookup.get({ title: 'Second Tune', artist: 'Zed Quartz' })?.song.length > 0);
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await sleep(30);
     assert.equal(fetch.calls.length, before + 1);
     assert.deepEqual(lookup.get({ title: 'Second Tune', artist: 'Zed Quartz' }).artist.map((t) => t.name), ['punjabi', 'folk']);
   });
@@ -124,7 +125,7 @@ describe('lookups', () => {
     assert.deepEqual(lookup.get(SONG), { song: [], artist: [] });
     const count = fetch.calls.length;
     lookup.get(SONG);
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await sleep(30);
     assert.equal(fetch.calls.length, count);
   });
 
@@ -222,7 +223,7 @@ describe('failures', () => {
     assert.equal(fetch.calls.length, 1);
     clock += 1000;
     lookup.get({ title: 'Other', artist: 'Zed Quartz' });
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await sleep(60);
     assert.equal(fetch.calls.length, 1, 'still waiting out the backoff');
   });
 
@@ -259,7 +260,7 @@ describe('switch, queue and shutdown', () => {
     const lookup = make(fetch, { enabled: false });
     assert.equal(lookup.enabled, false);
     assert.equal(lookup.get(SONG), null);
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await sleep(40);
     assert.equal(fetch.calls.length, 0);
   });
 
@@ -278,7 +279,7 @@ describe('switch, queue and shutdown', () => {
     lookup.on('problem', (m) => problems.push(m));
     lookup.enabled = false;
     assert.equal(seen[0].aborted, true);
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await sleep(40);
     assert.equal(seen.length, 1, 'queued songs were not sent');
     assert.deepEqual(problems, [], 'a switch-off is not a failure');
   });
@@ -338,7 +339,7 @@ describe('switch, queue and shutdown', () => {
     assert.ok(Object.keys(saved.entries).length >= 2);
     assert.equal(fs.existsSync(`${file}.tmp`), false);
     assert.equal(lookup.get({ title: 'After Close', artist: 'New Artist' }), null);
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await sleep(30);
     assert.equal(fetch.calls.length, 2);
   });
 
@@ -355,7 +356,7 @@ describe('switch, queue and shutdown', () => {
     lookup.get({ title: 'Advert', artist: 'Zed Quartz', clip: true });
     lookup.get({ title: 'No Artist', artist: '' });
     lookup.get({ title: '', artist: '' });
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await sleep(40);
     assert.equal(fetch.calls.length, 0);
   });
 });
@@ -369,7 +370,7 @@ describe('cache file', () => {
     const fetch = fakeFetch(standard);
     const again = make(fetch);
     assert.equal(again.get(SONG).artist[0].name, 'punjabi');
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await sleep(30);
     assert.equal(fetch.calls.length, 0);
   });
 

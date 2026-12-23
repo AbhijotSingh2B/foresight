@@ -10,6 +10,7 @@ import WebSocket from 'ws';
 import { createApp } from '../index.js';
 import { LiveHub } from '../live.js';
 import { FakeAnalyser, FakeShow, makeLeds, makeLoop } from './fakes.js';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const dir = mkdtempSync(join(tmpdir(), 'show-server-'));
 const roots = {};
@@ -96,7 +97,7 @@ const until = async (check, ms = 2000) => {
   while (Date.now() < end) {
     const value = check();
     if (value) return value;
-    await new Promise((r) => setTimeout(r, 10));
+    await sleep(10);
   }
   throw new Error('timed out');
 };
@@ -290,7 +291,7 @@ test('phone access with a PIN: PIN page, rate limits, cookie, and shutdown', asy
   const phoneState = await until(() => json(phone, 'state'));
   assert.equal(phoneState.phone.pin, undefined);
   phone.send(JSON.stringify({ type: 'phone', on: false }));
-  await new Promise((r) => setTimeout(r, 150));
+  await sleep(150);
   assert.equal(phone.readyState, WebSocket.OPEN);
   assert.equal(second.phone.on, true);
 
@@ -312,7 +313,7 @@ test('phone access without a PIN (the default): the normal address just opens; a
   const pc = await opened(connect());
   pc.send(JSON.stringify({ type: 'phonePin', on: false }));
   pc.send(JSON.stringify({ type: 'phone', on: false }));
-  await new Promise((r) => setTimeout(r, 100));
+  await sleep(100);
   pc.messages.length = 0;
   pc.send(JSON.stringify({ type: 'phone', on: true }));
   const state = await until(() => pc.messages.findLast((m) => !Buffer.isBuffer(m) && m.type === 'state' && m.phone.on && m.phone.url));
@@ -336,9 +337,9 @@ test('phone access without a PIN (the default): the normal address just opens; a
   assert.equal((await lan('/app.js')).status, 401);
   assert.match((await lan('/')).body.toString(), /Enter the PIN/);
   pc.send(JSON.stringify({ type: 'phonePin', on: false }));
-  await new Promise((r) => setTimeout(r, 150));
+  await sleep(150);
   assert.equal((await lan('/app.js')).status, 200, 'and the PIN can be turned off again');
   pc.send(JSON.stringify({ type: 'phone', on: false }));
-  await new Promise((r) => setTimeout(r, 150));
+  await sleep(150);
   pc.close();
 });

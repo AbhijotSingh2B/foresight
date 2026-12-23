@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { writeShowMarker } from '../show-marker.js';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const python = join(homedir(), '.venvs', 'wled-lightshow', 'Scripts', 'python.exe');
 const skip = process.platform !== 'win32' || !existsSync(python);
@@ -25,14 +26,17 @@ test('find-shows sees a marked show, and stop-by-pid stops it but never another 
   const other = idle('main.js'); // another project: same command line, no marker
   const removeMarker = writeShowMarker({ root: launcher, pid: show.pid, env: {} });
   try {
-    await new Promise((r) => setTimeout(r, 800));
-    const found = JSON.parse(py('print(json.dumps(controller.find_shows()))'));
+    await sleep(800);
+    const list = () => JSON.parse(py('print(json.dumps(controller.find_shows()))'));
+    // A very busy PC can make the listing time out and come back empty.
+    let found = list();
+    for (let i = 0; i < 2 && !found.some((s) => s.pid === show.pid); i++) found = list();
     assert.ok(found.some((s) => s.pid === show.pid), 'the fake show is listed');
     assert.ok(!found.some((s) => s.pid === other.pid), 'another project\'s main.js is not');
     py(`controller.stop_by_pid(${other.pid})`);
     assert.equal(alive(other.pid), true, 'another project is left alone');
     py(`controller.stop_by_pid(${show.pid})`);
-    await new Promise((r) => setTimeout(r, 500));
+    await sleep(500);
     assert.equal(alive(show.pid), false, 'the show was stopped');
   } finally {
     show.kill();

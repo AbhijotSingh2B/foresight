@@ -4,8 +4,7 @@ import { slow } from './slow.js';
 import { Analyser } from '../index.js';
 import { Tempo } from '../tempo.js';
 import { makeGroove } from './groove-synth.js';
-
-const RATE = 48000;
+import { RATE } from './helpers.js';
 
 function bpmTrace(samples) {
   const a = new Analyser(RATE);

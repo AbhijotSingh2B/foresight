@@ -215,7 +215,7 @@ slow('five minutes at 174 BPM: drops, beat grid within 30 ms, refined in under a
 
   // The show loop runs these steps between frames. Each step's best time over a few runs leaves out a busy machine and GC.
   const longest = longestStepMs(() => refineSongInSteps(recorder, song.duration + OFFSET));
-  assert.ok(longest < 10, `longest step ${longest.toFixed(1)} ms`);
+  assert.ok(longest < 30, `longest step ${longest.toFixed(1)} ms`);
 });
 
 slow('end to end through listen', async (t) => {

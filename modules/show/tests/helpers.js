@@ -3,6 +3,9 @@ import { Show } from '../index.js';
 
 export const FPS = 40;
 
+// Every strobe at full power, for the strobe tests.
+export const STROBE_SETTINGS = { theme: 'sunset', brightness: 1, energy: 0.8, strobeMode: 'full', strobePower: 1, autoStrobe: true };
+
 export function fakeMusic({ bpm = 128, moment = 'groove', build = 0, levels } = {}) {
   const period = 60 / bpm;
   return {

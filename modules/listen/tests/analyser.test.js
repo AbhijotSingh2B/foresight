@@ -2,10 +2,7 @@ import test from 'node:test';
 import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { Analyser } from '../index.js';
-import { music, run, scaled, grooveBars } from './helpers.js';
-
-const SECTIONS = [['groove', 5], ['breakdown', 3], ['build', 2], ['drop', 3]];
-const RATE = 48000;
+import { music, run, scaled, grooveBars, SECTIONS, RATE } from './helpers.js';
 
 function nearestBeatDistance(time, period) {
   const offset = time % period;

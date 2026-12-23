@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as leds from '../../leds/index.js';
-import { parseMessage } from '../messages.js';
-import { FakeDevice, makeLoop } from './fakes.js';
+import { FakeDevice, makeLoop, parse } from './fakes.js';
 
 const seg = (start, length, reverse = false) => ({ name: '', place: '', start, length, reverse });
-const parse = (value) => parseMessage(Buffer.from(JSON.stringify(value)), {});
 
 function strip(list) {
   const device = new FakeDevice({ connected: true, count: 30, typeId: 'ws2812b', brightness: 255, maxMilliamps: 0, milliampsPerLed: 55 });

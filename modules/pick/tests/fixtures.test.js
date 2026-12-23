@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Picker } from '../picker.js';
-import { Sim, tags } from './helpers.js';
+import { Sim, playSong, tags } from './helpers.js';
 
 // Real MusicBrainz tags; the counts are made up. Sound is a made-up drum pattern, mood and tempo for each song.
 const SONGS = {
@@ -14,14 +14,6 @@ const SONGS = {
   Adele: { artist: [], song: tags(['pop', 5], ['soul', 3], ['soul-jazz', 1], ['vocal', 1], ['happy', 1], ['sad', 2]), kit: 'ballad', bpm: 70, mood: 'calm', vocals: 0.8, expect: 'flow' },
   Nucleya: { artist: tags(['edm', 4], ['electronic', 3], ['dubstep', 2]), song: [], kit: 'dubstep', bpm: 140, builds: 40, expect: 'club' },
 };
-
-export function playSong(s, { genres = true } = {}) {
-  const sim = new Sim(new Picker(), { bpm: s.bpm, kit: s.kit });
-  if (genres) sim.picker.setGenres({ artist: s.artist, song: s.song });
-  const opts = { bpm: s.bpm, vocals: s.vocals };
-  if (s.mood === 'calm') return { sim, last: sim.run(45, { ...opts, moment: 'calm' }) };
-  return { sim, last: s.builds ? sim.show(120, { ...opts, every: s.builds }) : sim.run(60, opts) };
-}
 
 for (const [name, s] of Object.entries(SONGS)) {
   test(`${name} goes to ${s.expect}`, () => {

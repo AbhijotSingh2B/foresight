@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Picker } from '../picker.js';
-import { Sim, tags } from './helpers.js';
+import { playSong, tags } from './helpers.js';
 
 // Real MusicBrainz tags where noted (The Weeknd, After Hours); the other tags and all counts are plausible stand-ins.
 // Sound is a constructed profile: kit, BPM, moment, soft or hard hits, vocals and energy.
@@ -89,28 +88,9 @@ export const SONGS = {
   },
 };
 
-export function play(s) {
-  const sim = new Sim(new Picker(), { bpm: s.bpm, kit: s.kit, soft: s.soft, lockAfter: s.lockAfter });
-  if (s.miss || s.jitter) {
-    // The kick detector misses some kicks and places others a little early or late.
-    const hear = sim.picker.hear.bind(sim.picker);
-    sim.picker.hear = (e) => {
-      if (e.type !== 'kick') return hear(e);
-      if (sim.random() < (s.miss ?? 0)) return undefined;
-      return hear({ ...e, time: e.time + (sim.random() - 0.5) * 2 * (s.jitter ?? 0) });
-    };
-  }
-  sim.picker.setGenres({ artist: s.artist, song: s.song });
-  const opts = { bpm: s.bpm, vocals: s.vocals, energy: s.energy };
-  let last;
-  if (s.mood === 'calm') last = sim.run(45, { ...opts, moment: 'calm' });
-  else last = s.builds ? sim.show(120, { ...opts, every: s.builds }) : sim.run(60, opts);
-  return { sim, last };
-}
-
 for (const [name, s] of Object.entries(SONGS)) {
   test(`${name}: ${s.expect.join(' or ')} (${s.why})`, () => {
-    const { sim, last } = play(s);
+    const { sim, last } = playSong(s);
     assert.ok(s.expect.includes(last.system), `${last.system}: ${last.reason}`);
     const firstHalf = sim.log.filter((x) => x.changed && x.t - sim.start < 60).map((x) => x.system);
     assert.ok(firstHalf.length <= 2, firstHalf.join(','));
@@ -118,25 +98,25 @@ for (const [name, s] of Object.entries(SONGS)) {
 }
 
 test('the Weeknd never visits Legacy or Drums before settling', () => {
-  const { sim } = play(SONGS['Weeknd: The Party & The After Party, first half']);
+  const { sim } = playSong(SONGS['Weeknd: The Party & The After Party, first half']);
   const seen = new Set(sim.log.map((x) => x.system));
   assert.ok(!seen.has('legacy') && !seen.has('drums') && !seen.has('club'), [...seen].join(','));
 });
 
 test('reason lines are short and name the deciding evidence', () => {
-  const r = play(SONGS['Weeknd: The Party & The After Party, first half']).last.reason;
+  const r = playSong(SONGS['Weeknd: The Party & The After Party, first half']).last.reason;
   assert.match(r, /^R&B and a soft groove$/);
-  for (const s of Object.values(SONGS)) assert.ok(play(s).last.reason.length <= 40, play(s).last.reason);
+  for (const s of Object.values(SONGS)) assert.ok(playSong(s).last.reason.length <= 40, playSong(s).last.reason);
 });
 
 test('one minor artist tag does not decide', () => {
   const s = { ...SONGS['Garry Sandhu: Punjabi pop at a medium groove'], artist: tags(['pop', 50], ['hip hop', 2]), kit: 'pop' };
-  assert.notEqual(play(s).last.system, 'drums');
+  assert.notEqual(playSong(s).last.system, 'drums');
 });
 
 test('house with soft kicks is already Club at the first pick, about 10 s in', () => {
   for (const name of Object.keys(SONGS).filter((n) => /Thandaza|Crazy For It|Be The One|Talk To You/.test(n))) {
-    const { sim } = play(SONGS[name]);
+    const { sim } = playSong(SONGS[name]);
     const first = sim.log.find((x) => x.kind === 'first');
     assert.ok(first && first.t - sim.start < 25, name);
     assert.equal(first.system, 'club', `${name}: ${first.system} ${first.reason}`);
