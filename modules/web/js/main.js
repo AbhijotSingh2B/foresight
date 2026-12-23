@@ -315,6 +315,8 @@ demoButton.addEventListener('click', async () => {
     return demoStopped();
   }
   demo.src = '/demo.wav';
+  // The PC sees this title as the playing song and knows not to remember it.
+  if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: 'Foresight demo track' });
   try {
     await demo.play();
     demoButton.textContent = 'Stop demo track';

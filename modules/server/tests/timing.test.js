@@ -91,7 +91,8 @@ function countFlashes(means, fps = 40) {
   return worst;
 }
 
-function runSync(ctx, seconds) {
+/** Every frame sent to the strip from now on: its time and mean light. */
+function recordFrames(ctx) {
   const frames = [];
   const encode = ctx.leds.encode;
   let seen = null;
@@ -100,6 +101,11 @@ function runSync(ctx, seconds) {
     return encode(frame, typeId, opts);
   };
   ctx.loop.on('frame', () => frames.push({ wall: ctx.time.wall, mean: seen }));
+  return frames;
+}
+
+function runSync(ctx, seconds) {
+  const frames = recordFrames(ctx);
   ctx.loop.setSyncCheck(true);
   const start = ctx.loop.sync.start;
   for (let i = 0; i < seconds * 100; i++) ctx.feed();
@@ -208,4 +214,25 @@ test('sync check: pausing or losing the song leaves it running, and without a li
   bare.loop.setSyncCheck(true);
   assert.equal(bare.loop.state().syncCheck.on, false);
   bare.loop.stop();
+});
+
+test('sync check: its flashes and the show\'s share one count, so the two together stay inside the limit', () => {
+  const ctx = makeLoop();
+  // A show that is dark during the check and bursts the moment it ends (a drop), held by a limiter of its own.
+  const own = new FlashLimiter();
+  let n = 0;
+  ctx.show().render = () => {
+    const rgb = new Float32Array(30 * 3).fill(!ctx.loop.sync.on && n % 2 < 1 ? 1 : 0);
+    own.limit(rgb, rgb.length, n++ / 40, FLASH_LIMITS.full, { zones: true });
+    return { rgb, strobe: 0, effect: 'test', strobing: false };
+  };
+  const frames = recordFrames(ctx);
+  ctx.loop.setSyncCheck(true);
+  // The button is pressed again straight after one of the check's flashes.
+  while (!(frames.at(-1)?.mean > 0.5 && frames.length > 100)) ctx.feed();
+  ctx.loop.setSyncCheck(false);
+  for (let i = 0; i < 200; i++) ctx.feed();
+  ctx.loop.stop();
+  const worst = countFlashes(frames.map((f) => f.mean));
+  assert.ok(worst <= FLASH_LIMITS.full, `${worst} flashes in one second`);
 });

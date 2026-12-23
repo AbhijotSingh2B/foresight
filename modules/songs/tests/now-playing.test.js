@@ -1,7 +1,8 @@
 import { test, describe, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { NowPlaying } from '../now-playing.js';
+import { NowPlaying, DEMO_TITLE } from '../now-playing.js';
+import { readFileSync } from 'node:fs';
 
 function fakeSpawn() {
   const children = [];
@@ -382,4 +383,18 @@ describe('album, source and cover art', () => {
     assert.equal(player.current.source, 'airplay');
     assert.equal(player.control('next'), null);
   });
+});
+
+test('the page\'s own demo track is shown but never remembered', () => {
+  const { children, player } = setup();
+  player.start();
+  send(children[0], [JSON.stringify(info({ title: DEMO_TITLE, artist: '', duration: 60, position: 3 }))]);
+  assert.equal(player.current.clip, true);
+  assert.equal(player.positionAt(1_000_000), null);
+  player.stop();
+});
+
+test('the page labels its demo track with the title the player ignores', () => {
+  const page = readFileSync(new URL('../../web/js/main.js', import.meta.url), 'utf8');
+  assert.ok(page.includes(`'${DEMO_TITLE}'`));
 });
