@@ -51,7 +51,7 @@ The analyser hears the music `d` seconds before the listener does. `ShowLoop` fe
 
 - `modules/server/guest-strip.js` listens for DDP on 127.0.0.1:4048 and draws it with our simulator, using the same LED count, type and power limits as our strip. It never reaches the ESP32.
 - `state.ledfx` is `{ active, fps, milliamps }`. The page shows it under LedFx, and as a fourth strip in Compare while LedFx is sending.
-- LedFx 2.2.1 lives outside the project in `C:\Users\user\.tools\ledfx`, with its own config. Start it with `start-ledfx.bat` or the `ledfx` entry in `.claude/launch.json`; its page is http://127.0.0.1:8888.
+- LedFx 2.2.1 lives outside the project in `%USERPROFILE%\.tools\ledfx`, with its own config. Start it with `start-ledfx.bat` or the `ledfx` entry in `.claude/launch.json`; its page is http://127.0.0.1:8888.
 - LedFx has no flash limit. Do not add the real ESP32 to it without deciding on one.
 
 ## Cover art route

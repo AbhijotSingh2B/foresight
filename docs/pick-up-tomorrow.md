@@ -14,7 +14,7 @@ Checked: full test suite (one server test needed the old Concert options pinned)
 
 ## Start the show and AirPlay
 - Show: start the `light-show` entry in `.claude/launch.json` with the app's preview (runs `node --watch main.js --no-open`, port 4100), or `npm start`. It stops when the Claude desktop app closes, so check http://127.0.0.1:4100 at the start of a session. The owner wants it left running.
-- AirPlay: switch it on in Setup, then on the iPhone Control Center > AirPlay > "Light show". The show starts UxPlay itself (paths and arguments: `docs/modules/airplay.md`). Built in `C:\Users\user\.tools` (`uxplay`, `msys64`), nothing on PATH, and the owner wants it kept that way.
+- AirPlay: switch it on in Setup, then on the iPhone Control Center > AirPlay > "Light show". The show starts UxPlay itself (paths and arguments: `docs/modules/airplay.md`). Built in `%USERPROFILE%\.tools` (`uxplay`, `msys64`), nothing on PATH, and the owner wants it kept that way.
 - The strip was switched off at last check (19 Dec); the page preview works without it.
 
 ## Not live, in order
