@@ -8,7 +8,7 @@ param([string]$Folder = [Environment]::GetFolderPath('Desktop'), [switch]$StartA
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $icon = Join-Path $PSScriptRoot 'light-show.ico'
 $shell = New-Object -ComObject WScript.Shell
-function New-Link($dir, $name, $target, $style) {
+function New-Link($dir, $name, $target, $style, $arguments = '') {
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   $link = $shell.CreateShortcut((Join-Path $dir "$name.lnk"))
   $link.TargetPath = Join-Path $root $target
@@ -23,4 +23,4 @@ if ($RemoveStartAtLogin) { Remove-Item $startupLink -ErrorAction SilentlyContinu
 New-Link $Folder 'Light show' 'Light show.bat' 1
 New-Link $Folder 'Stop light show' 'Stop light show.bat' 7
 New-Link $Folder 'Light show services' 'Light show services.bat' 7
-if ($StartAtLogin) { New-Link $StartupFolder 'Light show Controller' 'Light show Controller.bat' 7 }
+if ($StartAtLogin) { New-Link $StartupFolder 'Light show Controller' $py 7 $controller }

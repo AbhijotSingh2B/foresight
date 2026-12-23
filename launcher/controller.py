@@ -111,7 +111,7 @@ def read_services(host, port, wait=6):
 
 
 STATE_WORDS = {'running': 'Running', 'stopped': 'Stopped', 'problem': 'Problem', 'missing': 'Not installed'}
-STATE_COLOURS = {'running': '#1f8f4e', 'stopped': '#6b7280', 'problem': '#c0392b', 'missing': '#6b7280'}
+STATE_COLOURS = {'running': '#1c7c47', 'stopped': '#3a3f48', 'problem': '#b8362a', 'missing': '#3a3f48'}
 VERBS = [('start', 'Start'), ('stop', 'Stop'), ('restart', 'Restart')]
 
 
@@ -132,9 +132,12 @@ NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
 def start_show(port):
-    """Starts the show the way Light show.bat does (its own minimised console), unless it is already there."""
+    """Starts the show with no console window of its own (its output goes to %TEMP%\\light-show.log) and detached,
+    so closing this window leaves it running. Light show.bat is the way to see its console."""
     env = dict(os.environ, LIGHT_SHOW_PORT=str(port))
-    subprocess.Popen('start "Light show" /min "Light show.bat"', shell=True, cwd=ROOT, env=env)
+    flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+    out = open(os.path.join(tempfile.gettempdir(), 'light-show.log'), 'ab')
+    subprocess.Popen(['node', 'main.js', '--no-open', '--port', str(port)], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out, creationflags=flags)
 
 
 def stop_show(port):
@@ -154,6 +157,31 @@ def draw_logo(canvas):
                 canvas.create_line(x, y, x + 1, y, fill='#f7f5f0')
 
 
+BG, PANEL, TEXT, MUTED, EDGE = '#0a0b0d', '#15171b', '#f2f4f7', '#b7bdc8', '#3a3f48'
+
+
+def apply_dark(root, ttk):
+    """Dark colours like the page: black background, soft text, flat buttons; dark title bar on Windows 10/11."""
+    root.configure(bg=BG)
+    style = ttk.Style(root)
+    style.theme_use('clam')
+    style.configure('.', background=BG, foreground=TEXT, fieldbackground=PANEL, bordercolor=EDGE, lightcolor=BG, darkcolor=BG, font=('Segoe UI', 10))
+    style.configure('TFrame', background=BG)
+    style.configure('TLabel', background=BG, foreground=TEXT)
+    style.configure('Muted.TLabel', background=BG, foreground=MUTED)
+    style.configure('TSeparator', background=EDGE)
+    style.configure('TButton', background=PANEL, foreground=TEXT, bordercolor=EDGE, focuscolor=EDGE, padding=(12, 5), relief='flat')
+    style.map('TButton', background=[('disabled', BG), ('pressed', '#2a2e36'), ('active', '#23262c')], foreground=[('disabled', '#5b616c')], bordercolor=[('disabled', '#23262c')])
+    try:
+        import ctypes
+        hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
+        on = ctypes.c_int(1)
+        for attribute in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE on current Windows, the older number before
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(on), ctypes.sizeof(on))
+    except Exception:
+        pass
+
+
 def run_window(host, port, autostart=True):
     import tkinter as tk
     from tkinter import ttk
@@ -162,18 +190,19 @@ def run_window(host, port, autostart=True):
     root.title('Light show Controller')
     root.geometry('580x520')
     root.minsize(460, 300)
+    apply_dark(root, ttk)
     try:
         root.iconbitmap(os.path.join(ROOT, 'launcher', 'light-show.ico'))
     except tk.TclError:
         pass  # no icon file or not Windows: the default feather is fine
     header = ttk.Frame(root, padding=(12, 10, 12, 0))
     header.pack(fill='x')
-    logo = tk.Canvas(header, width=44, height=44, highlightthickness=0, bg='#0a0a0c')
+    logo = tk.Canvas(header, width=44, height=44, highlightthickness=0, bg=BG)
     logo.pack(side='left', padx=(0, 10))
     draw_logo(logo)
     heading = ttk.Frame(header)
     heading.pack(side='left', fill='x', expand=True)
-    ttk.Label(heading, text='Light show Controller', font=('Segoe UI', 13, 'bold')).pack(anchor='w')
+    ttk.Label(heading, text='Light show Controller', font=('Segoe UI', 14, 'bold')).pack(anchor='w')
     top = ttk.Label(heading, text='Looking for the show...')
     top.pack(anchor='w')
     bar = ttk.Frame(root, padding=(12, 0))
@@ -235,9 +264,9 @@ def run_window(host, port, autostart=True):
                 head.pack(fill='x')
                 name = ttk.Label(head, text=s['name'], font=('Segoe UI', 10, 'bold'))
                 name.pack(side='left')
-                badge = tk.Label(head, fg='white', padx=6, font=('Segoe UI', 9))
+                badge = tk.Label(head, fg='white', padx=8, pady=1, font=('Segoe UI', 9, 'bold'), bd=0)
                 badge.pack(side='left', padx=8)
-                detail = ttk.Label(frame, foreground='#555555', wraplength=520)
+                detail = ttk.Label(frame, style='Muted.TLabel', wraplength=520)
                 detail.pack(fill='x')
                 bar = ttk.Frame(frame)
                 bar.pack(fill='x', pady=(4, 0))

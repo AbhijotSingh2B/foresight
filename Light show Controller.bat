@@ -1,4 +1,5 @@
 @echo off
+rem (The Desktop shortcut goes straight to pythonw, so it opens no cmd window; this file is the fallback.)
 rem The Light show Controller: starts the show if it is not running, and Start / Stop / Restart for the show and each service
 rem (AirPlay, audio helper, ESP32 stream, phone remote, genre lookup). It stays open while the show runs and waits while it restarts. Uses the same Python as the audio helper; no packages.
 cd /d "%~dp0"
