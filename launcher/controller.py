@@ -1,20 +1,29 @@
-"""A small window for the light show's connected services: status, and Start / Stop / Restart for each.
+"""The Light show Controller: one small window to start, stop and watch the whole show.
+
+It starts the show for you when it is not running, has Start / Stop / Restart / Open page for the show itself, and
+below that the connected services (AirPlay, audio helper, ESP32 stream, phone remote, genre lookup), each with its own
+Start / Stop / Restart.
 
 Plain tkinter and the standard library only (no packages): run it with the same Python the audio helper uses.
 It talks to the show server on this PC over its /live web socket, so it only shows and controls what the server
 already exposes (messages `setup` for the list, `service` for the buttons). It stays open while the show restarts.
 
-  pythonw launcher\\services_window.py [--port 4100]      the window
-  python  launcher\\services_window.py --once [--port N]  print the services as JSON and exit (used by the tests)
+  pythonw launcher\\controller.py [--port 4100] [--no-autostart]   the window
+  python  launcher\\controller.py --once [--port N]  print the services as JSON and exit (used by the tests)
 """
 import base64
 import json
 import os
+import queue
+import tempfile
+import traceback
 import socket
 import struct
+import subprocess
 import sys
 import threading
 import time
+import webbrowser
 
 
 class WebSocket:
@@ -106,20 +115,94 @@ STATE_COLOURS = {'running': '#1f8f4e', 'stopped': '#6b7280', 'problem': '#c0392b
 VERBS = [('start', 'Start'), ('stop', 'Stop'), ('restart', 'Restart')]
 
 
-def run_window(host, port):
+LOG = os.path.join(tempfile.gettempdir(), 'light-show-controller.log')
+
+
+def log(text):
+    """pythonw has no console, so anything that goes wrong is written here instead of vanishing."""
+    try:
+        with open(LOG, 'a', encoding='utf-8') as f:
+            f.write(f"{time.strftime('%H:%M:%S')} {text}\n")
+    except OSError:
+        pass
+
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+
+def start_show(port):
+    """Starts the show the way Light show.bat does (its own minimised console), unless it is already there."""
+    env = dict(os.environ, LIGHT_SHOW_PORT=str(port))
+    subprocess.Popen('start "Light show" /min "Light show.bat"', shell=True, cwd=ROOT, env=env)
+
+
+def stop_show(port):
+    """Stops only the show on this port and the programs it started (launcher/stop.ps1 checks it is the show)."""
+    script = os.path.join(ROOT, 'launcher', 'stop.ps1')
+    subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Port', str(port)], creationflags=NO_WINDOW, timeout=30)
+
+
+def draw_logo(canvas):
+    """The show's mark: a blue and a red circle overlapping in white, on black (the same as the page's cover and the icon)."""
+    canvas.create_oval(4, 4, 30, 30, fill='#1f3fff', outline='')
+    canvas.create_oval(14, 14, 40, 40, fill='#e8192c', outline='')
+    # the overlap: points inside both circles, drawn as a white lens
+    for y in range(14, 31):
+        for x in range(14, 31):
+            if (x - 17) ** 2 + (y - 17) ** 2 <= 13 ** 2 and (x - 27) ** 2 + (y - 27) ** 2 <= 13 ** 2:
+                canvas.create_line(x, y, x + 1, y, fill='#f7f5f0')
+
+
+def run_window(host, port, autostart=True):
     import tkinter as tk
     from tkinter import ttk
 
     root = tk.Tk()
-    root.title('Light show services')
-    root.geometry('560x430')
+    root.title('Light show Controller')
+    root.geometry('580x520')
     root.minsize(460, 300)
-    top = ttk.Label(root, text='Connecting to the show...', padding=(12, 10))
-    top.pack(fill='x')
+    try:
+        root.iconbitmap(os.path.join(ROOT, 'launcher', 'light-show.ico'))
+    except tk.TclError:
+        pass  # no icon file or not Windows: the default feather is fine
+    header = ttk.Frame(root, padding=(12, 10, 12, 0))
+    header.pack(fill='x')
+    logo = tk.Canvas(header, width=44, height=44, highlightthickness=0, bg='#0a0a0c')
+    logo.pack(side='left', padx=(0, 10))
+    draw_logo(logo)
+    heading = ttk.Frame(header)
+    heading.pack(side='left', fill='x', expand=True)
+    ttk.Label(heading, text='Light show Controller', font=('Segoe UI', 13, 'bold')).pack(anchor='w')
+    top = ttk.Label(heading, text='Looking for the show...')
+    top.pack(anchor='w')
+    bar = ttk.Frame(root, padding=(12, 0))
+    bar.pack(fill='x')
+    show_buttons = {}
+
+    def background(work):
+        def run():
+            try:
+                work()
+            except Exception:
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def restart_show():
+        stop_show(port)
+        time.sleep(2)
+        start_show(port)
+
+    for key, label, work in [('start', 'Start show', lambda: start_show(port)), ('stop', 'Stop show', lambda: stop_show(port)), ('restart', 'Restart show', restart_show), ('open', 'Open page', lambda: webbrowser.open(f'http://127.0.0.1:{port}/'))]:
+        b = ttk.Button(bar, text=label, command=lambda w=work: background(w))
+        b.pack(side='left', padx=(0, 6))
+        show_buttons[key] = b
+    ttk.Separator(root).pack(fill='x', padx=12, pady=8)
     body = ttk.Frame(root, padding=(12, 0, 12, 12))
     body.pack(fill='both', expand=True)
     rows = {}
-    state = {'ws': None, 'services': None, 'alive': True}
+    inbox = queue.Queue()
+    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'since': time.time()}
 
     def send(service_id, action):
         ws = state['ws']
@@ -136,7 +219,10 @@ def run_window(host, port):
                 row['frame'].destroy()
             rows.clear()
             return
-        top.config(text='The show is running. Each service can be started, stopped or restarted on its own.' if services else 'Connected, but the show reports no services.')
+        top.config(text='The show is running.')
+        for key in ('stop', 'restart', 'open'):
+            show_buttons[key].state(['!disabled'])
+        show_buttons['start'].state(['disabled'])
         shape = [s['id'] for s in services]
         if shape != list(rows):
             for row in rows.values():
@@ -176,7 +262,15 @@ def run_window(host, port):
     def lost(message):
         state['services'] = None
         top.config(text=message)
+        for key in ('stop', 'restart', 'open'):
+            show_buttons[key].state(['disabled'])
+        show_buttons['start'].state(['!disabled'])
         paint()
+        # First look found nothing: start the show for you, once.
+        if autostart and not state['started'] and time.time() - state['since'] > 2.5:
+            state['started'] = True
+            top.config(text='Starting the show...')
+            background(lambda: start_show(port))
 
     def listen():
         while state['alive']:
@@ -190,14 +284,32 @@ def run_window(host, port):
                     message = json.loads(text)
                     if message.get('type') in ('hello', 'setup') and message.get('setup') is not None:
                         state['services'] = message['setup'].get('services', [])
-                        root.after(0, paint)
-            except (OSError, ConnectionError, ValueError):
-                pass
+                        inbox.put(('paint', None))
+            except Exception as err:  # never let the listener die: the show may restart at any moment
+                if not isinstance(err, (OSError, ConnectionError, ValueError)):
+                    log('listener: ' + traceback.format_exc())
             state['ws'] = None
             if state['alive']:
-                root.after(0, lambda: lost('The show is not running (or is restarting). Waiting for it...'))
+                inbox.put(('lost', 'The show is not running (or is restarting). Waiting for it.'))
                 time.sleep(2)
 
+    def drain():
+        try:
+            while True:
+                kind, value = inbox.get_nowait()
+                if kind == 'paint':
+                    paint()
+                else:
+                    lost(value)
+        except queue.Empty:
+            pass
+        except Exception:
+            log('window: ' + traceback.format_exc())
+        if state['alive']:
+            root.after(200, drain)
+
+    root.report_callback_exception = lambda *info: log('tk: ' + ''.join(traceback.format_exception(*info)))
+    root.after(200, drain)
     threading.Thread(target=listen, daemon=True).start()
 
     def close():
@@ -215,7 +327,13 @@ def main(argv):
     if '--once' in argv:
         print(json.dumps(read_services('127.0.0.1', port)))
         return 0
-    run_window('127.0.0.1', port)
+    log(f'Controller opened (port {port})')
+    try:
+        run_window('127.0.0.1', port, autostart='--no-autostart' not in argv)
+    except BaseException:
+        log('Controller crashed: ' + traceback.format_exc())
+        raise
+    log('Controller closed')
     return 0
 
 

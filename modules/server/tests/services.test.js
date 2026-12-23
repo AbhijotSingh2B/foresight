@@ -67,11 +67,11 @@ test('messages: only known services and verbs', () => {
 });
 
 const python = join(homedir(), '.venvs', 'wled-lightshow', 'Scripts', 'python.exe');
-test('the services window script reads the real server over its web socket', { skip: !existsSync(python) }, async () => {
+test('the Controller script reads the real server over its web socket', { skip: !existsSync(python) }, async () => {
   const app = createApp({ modules: { Analyser: FakeAnalyser, Show: FakeShow, leds: makeLeds() }, dataDir: mkdtempSync(join(tmpdir(), 'services-')), port: 0, findAddress: async () => '127.0.0.2' });
   await app.start();
   try {
-    const out = await new Promise((resolve, reject) => execFile(python, [join(import.meta.dirname, '..', '..', '..', 'launcher', 'services_window.py'), '--once', '--port', String(app.port)], { timeout: 15_000 }, (err, stdout) => (err ? reject(err) : resolve(stdout))));
+    const out = await new Promise((resolve, reject) => execFile(python, [join(import.meta.dirname, '..', '..', '..', 'launcher', 'controller.py'), '--once', '--port', String(app.port)], { timeout: 15_000 }, (err, stdout) => (err ? reject(err) : resolve(stdout))));
     const list = JSON.parse(out);
     assert.ok(Array.isArray(list));
     assert.ok(list.some((s) => s.id === 'genre' && s.actions.includes('stop')));
