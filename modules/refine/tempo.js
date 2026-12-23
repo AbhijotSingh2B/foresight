@@ -10,6 +10,7 @@ const WINDOW_SECONDS = 15;
 const WINDOW_MIN_CONTRAST = 1.8;
 const WINDOW_PHASE_TOLERANCE = 0.12;
 const MIN_CONSISTENT_SHARE = 0.7;
+const LAGS_PER_STEP = 8;
 
 // Each stage narrows the period. Peak width in period shrinks as more of the song is used,
 // so the early stages use a short stretch and a blurred signal to avoid missing the peak.
@@ -21,7 +22,7 @@ const STAGES = [
   { seconds: Infinity, blur: 1, step: 3e-6, range: 2.4e-5 },
 ];
 
-function autocorrelation(onsets, maxLag) {
+function* autocorrelation(onsets, maxLag) {
   const n = onsets.length;
   const energy = onsets.reduce((sum, value) => sum + value * value, 0) || 1;
   const result = new Float64Array(maxLag + 2);
@@ -29,6 +30,7 @@ function autocorrelation(onsets, maxLag) {
     let sum = 0;
     for (let c = 0; c + lag < n; c++) sum += onsets[c] * onsets[c + lag];
     result[lag] = (sum / energy) * (n / (n - lag));
+    if (lag % LAGS_PER_STEP === 0) yield;
   }
   return result;
 }
@@ -157,12 +159,18 @@ export function* findBeats({ onsets, heard }) {
   const heardCells = heard.reduce((sum, value) => sum + value, 0);
   if (heardCells < MIN_HEARD_SECONDS * GRID_RATE) return null;
 
-  const acf = autocorrelation(boxBlur(onsets, 1), 4 * Math.ceil((GRID_RATE * 60) / MIN_BPM) + 2);
+  const sharp = boxBlur(onsets, 1);
+  yield;
+  const acf = yield* autocorrelation(sharp, 4 * Math.ceil((GRID_RATE * 60) / MIN_BPM) + 2);
   yield;
   let period = pickPeriod(acf);
   if (period === 0) return null;
 
-  const blurred = new Map([3, 2, 1].map((half) => [half, boxBlur(onsets, half)]));
+  const blurred = new Map([[1, sharp]]);
+  for (const half of [3, 2]) {
+    blurred.set(half, boxBlur(onsets, half));
+    yield;
+  }
   const bins = new Float64Array(Math.ceil(period * 1.1 * BINS_PER_CELL) + 2);
   for (const stage of STAGES) {
     const source = blurred.get(stage.blur);

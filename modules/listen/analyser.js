@@ -185,12 +185,7 @@ export class Analyser {
     const end = (this.frames * this.hop) / this.rate;
     const sound = loudness > Math.max(ABSOLUTE_SILENCE, RELATIVE_SILENCE * this.loudnessPeak);
 
-    if (sound) {
-      this.loudnessPeak = Math.max(this.loudnessPeak * this.peakDecay, loudness);
-      for (let b = 0; b < BANDS.length; b++) {
-        this.peak[b] = Math.max(this.peak[b] * this.peakDecay, this.amplitude[b]);
-      }
-    }
+    this.trackPeaks(loudness, sound);
     const floor = BAND_FLOOR * this.loudnessPeak;
     for (let b = 0; b < BANDS.length; b++) {
       this.norm[b] = sound ? Math.min(1, this.amplitude[b] / Math.max(this.peak[b], floor)) : 0;
@@ -240,6 +235,18 @@ export class Analyser {
     const part = this.sectionTracker.update(end, sound, this.amplitude);
     if (part) events.push({ type: 'section', time: part.time, strength: part.strength });
     this.reportFrame(end, loudness, tempoOnset);
+  }
+
+  // The peaks come down through anything that isn't true silence: after a very loud passage, quieter sound that
+  // counts as silence against the old peak is heard again. Only sound can raise them.
+  trackPeaks(loudness, sound) {
+    if (loudness <= ABSOLUTE_SILENCE) return;
+    this.loudnessPeak *= this.peakDecay;
+    if (sound) this.loudnessPeak = Math.max(this.loudnessPeak, loudness);
+    for (let b = 0; b < BANDS.length; b++) {
+      this.peak[b] *= this.peakDecay;
+      if (sound) this.peak[b] = Math.max(this.peak[b], this.amplitude[b]);
+    }
   }
 
   detectOnsets(previousEnd, onsetTime, events) {

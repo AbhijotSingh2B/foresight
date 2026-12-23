@@ -10,6 +10,7 @@ export class SongRefiner {
   #key = null;
   #duration = 0;
   #lastPosition = 0;
+  #playing = true;
   #jobs = [];
 
   constructor({ refine, memory, now = () => performance.now(), sliceMs = 3, log = () => {} }) {
@@ -37,6 +38,7 @@ export class SongRefiner {
       }
       return;
     }
+    this.#playing = song.playing !== false;
     // An advert in the middle of a song must not end that song's recording.
     if (song.clip) return;
     if (song.key !== this.#key) {
@@ -53,7 +55,7 @@ export class SongRefiner {
   }
 
   add(frame, position) {
-    if (!this.#key || !(this.#duration > 0) || position == null) return;
+    if (!this.#key || !this.#playing || !(this.#duration > 0) || position == null) return;
     try {
       this.#recorder ??= new this.refine.SongRecorder();
       this.#recorder.add(frame, position);

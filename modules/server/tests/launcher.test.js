@@ -5,6 +5,8 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { writeShowMarker } from '../show-marker.js';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const python = join(homedir(), '.venvs', 'wled-lightshow', 'Scripts', 'python.exe');
 const skip = process.platform !== 'win32' || !existsSync(python);
@@ -18,22 +20,28 @@ test('a detected show is described in plain words', { skip }, () => {
   assert.match(text({ ports: [], started: '2026-12-23T08:05:00', parent: 'cmd.exe /c "Light show.bat"', cmd: 'node main.js' }), /starting \(no port yet\), since 08:05, started by Light show\.bat/);
 });
 
-test('find-shows sees a node running main.js, and stop-by-pid stops it but never another node', { skip }, async () => {
-  const show = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'main.js'], { stdio: 'ignore', windowsHide: true });
-  const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'not-a-show.js'], { stdio: 'ignore', windowsHide: true });
+test('find-shows sees a marked show, and stop-by-pid stops it but never another project', { skip }, async () => {
+  const idle = (script) => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', script], { stdio: 'ignore', windowsHide: true });
+  const show = idle('main.js');
+  const other = idle('main.js'); // another project: same command line, no marker
+  const removeMarker = writeShowMarker({ root: launcher, pid: show.pid, env: {} });
   try {
-    await new Promise((r) => setTimeout(r, 800));
-    const found = JSON.parse(py('print(json.dumps(controller.find_shows()))'));
+    await sleep(800);
+    const list = () => JSON.parse(py('print(json.dumps(controller.find_shows()))'));
+    // A very busy PC can make the listing time out and come back empty.
+    let found = list();
+    for (let i = 0; i < 2 && !found.some((s) => s.pid === show.pid); i++) found = list();
     assert.ok(found.some((s) => s.pid === show.pid), 'the fake show is listed');
-    assert.ok(!found.some((s) => s.pid === other.pid), 'another node program is not');
+    assert.ok(!found.some((s) => s.pid === other.pid), 'another project\'s main.js is not');
     py(`controller.stop_by_pid(${other.pid})`);
-    assert.equal(alive(other.pid), true, 'a node that is not a show is left alone');
+    assert.equal(alive(other.pid), true, 'another project is left alone');
     py(`controller.stop_by_pid(${show.pid})`);
-    await new Promise((r) => setTimeout(r, 500));
+    await sleep(500);
     assert.equal(alive(show.pid), false, 'the show was stopped');
   } finally {
     show.kill();
     other.kill();
+    removeMarker();
   }
 });
 

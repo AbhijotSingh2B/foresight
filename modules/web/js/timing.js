@@ -50,6 +50,7 @@ export function createTiming({ send, resets, isPhone = () => false }) {
   let delayActive = 0; // Delayed mode's seconds in force, from state.delay
   let mic = null; // the microphone check while it listens: only click times are kept
   let workletReady = false;
+  let starting = null; // the microphone check still being set up; cleared to call it off
 
   const min = () => (mode === 'live' ? 0 : range.min);
   const clamp = (ms) => Math.max(min(), Math.min(range.max, Math.round(ms)));
@@ -133,8 +134,9 @@ export function createTiming({ send, resets, isPhone = () => false }) {
   }
 
   function paintMic() {
-    micButton.setAttribute('aria-pressed', String(Boolean(mic)));
-    setText(micButton, mic ? 'Stop measuring' : 'Measure with microphone');
+    const on = Boolean(mic || starting);
+    micButton.setAttribute('aria-pressed', String(on));
+    setText(micButton, on ? 'Stop measuring' : 'Measure with microphone');
   }
 
   function stopMic() {
@@ -170,18 +172,29 @@ export function createTiming({ send, resets, isPhone = () => false }) {
   async function startMic() {
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return showResult(micResultText({ ok: false, problem: 'unsupported' }));
     audio ??= new (window.AudioContext ?? window.webkitAudioContext)();
+    const attempt = {};
+    starting = attempt;
+    paintMic();
     let stream;
+    const release = () => {
+      for (const track of stream?.getTracks() ?? []) track.stop();
+    };
     try {
       await audio.resume?.();
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      if (!workletReady) {
+      if (starting === attempt && !workletReady) {
         await audio.audioWorklet.addModule(new URL('./mic-worklet.js', import.meta.url));
         workletReady = true;
       }
     } catch (err) {
-      for (const track of stream?.getTracks() ?? []) track.stop();
+      release();
+      if (starting !== attempt) return;
+      starting = null;
+      paintMic();
       return showResult(micResultText({ ok: false, problem: err?.name === 'NotAllowedError' || err?.name === 'SecurityError' ? 'denied' : 'unsupported' }));
     }
+    if (starting !== attempt) return release(); // stopped while starting
+    starting = null;
     const source = audio.createMediaStreamSource(stream);
     const band = audio.createBiquadFilter(); // the click is a 1 kHz beep: keep that band, drop the rest of the room
     band.type = 'bandpass';
@@ -210,6 +223,12 @@ export function createTiming({ send, resets, isPhone = () => false }) {
   }
 
   micButton.addEventListener('click', () => {
+    if (starting) { // nothing is listening yet and no check has been asked for
+      starting = null;
+      paintMic();
+      showResult('');
+      return;
+    }
     if (mic) {
       stopMic();
       showResult('');

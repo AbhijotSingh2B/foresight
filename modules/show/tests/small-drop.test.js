@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FLASH_LIMITS, Show } from '../index.js';
-import { FPS, fakeMusic, flashTimes, quarterMean, rgbMean, worstWindow } from './helpers.js';
+import { FPS, fakeMusic, flashTimes, quarterMean, rgbMean, worstWindow, STROBE_SETTINGS } from './helpers.js';
 
 const BPM = 120; // a bar is 2 s
-const SETTINGS = { theme: 'sunset', brightness: 1, energy: 0.8, strobeMode: 'full', strobePower: 1, autoStrobe: true };
 
 // Plays 6 s of groove, a drop at t=6, and 8 more seconds. Returns the frames after the drop.
 function run(system, drop, extra = {}) {
-  const show = new Show({ count: 32, settings: { ...SETTINGS, system, ...extra } });
+  const show = new Show({ count: 32, settings: { ...STROBE_SETTINGS, system, ...extra } });
   const music = fakeMusic({ bpm: BPM });
   const frames = [];
   for (let f = 0; f < 14 * FPS; f++) {
@@ -43,7 +42,7 @@ for (const system of ['concert', 'club', 'drums', 'flow']) {
 }
 
 test('a small drop is never a whole-strip flash and does not change colour part', () => {
-  const show = new Show({ count: 32, settings: { ...SETTINGS, system: 'club' } });
+  const show = new Show({ count: 32, settings: { ...STROBE_SETTINGS, system: 'club' } });
   const music = fakeMusic({ bpm: BPM });
   let part = 0;
   for (let f = 0; f < 10 * FPS; f++) {
@@ -62,7 +61,7 @@ test('a small drop is never a whole-strip flash and does not change colour part'
 
 test('a strong small drop lasts two bars, a plain one a bar', () => {
   const span = (strength) => {
-    const show = new Show({ count: 32, settings: { ...SETTINGS, system: 'club' } });
+    const show = new Show({ count: 32, settings: { ...STROBE_SETTINGS, system: 'club' } });
     const music = fakeMusic({ bpm: BPM });
     for (let f = 0; f < 6 * FPS; f++) show.render(f / FPS, music);
     show.event({ type: 'drop', time: 6, strength, size: 'small' });
@@ -76,7 +75,7 @@ test('a strong small drop lasts two bars, a plain one a bar', () => {
 for (const mode of ['off', 'soft', 'full']) {
   test(`a small drop stays inside the flash limit in strobe mode ${mode}`, () => {
     for (const bpm of [90, 120, 170]) {
-      const show = new Show({ count: 32, settings: { ...SETTINGS, system: 'club', strobeMode: mode } });
+      const show = new Show({ count: 32, settings: { ...STROBE_SETTINGS, system: 'club', strobeMode: mode } });
       const music = fakeMusic({ bpm });
       const times = [];
       const means = [];
@@ -98,7 +97,7 @@ for (const mode of ['off', 'soft', 'full']) {
 
 test('a big drop and a drop without a size play exactly as before', () => {
   const play = (drop) => {
-    const show = new Show({ count: 32, settings: { ...SETTINGS, system: 'club' } });
+    const show = new Show({ count: 32, settings: { ...STROBE_SETTINGS, system: 'club' } });
     const music = fakeMusic({ bpm: BPM });
     const out = [];
     for (let f = 0; f < 10 * FPS; f++) {

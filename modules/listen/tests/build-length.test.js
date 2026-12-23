@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { slow } from './slow.js';
 import { Analyser } from '../index.js';
 import { makeBuildSong } from './build-synth.js';
-
-const RATE = 48000;
+import { RATE } from './helpers.js';
 
 function run(samples) {
   const a = new Analyser(RATE);

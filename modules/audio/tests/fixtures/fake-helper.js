@@ -1,14 +1,6 @@
 // Stands in for helper.py in tests. FAKE_MODE: steady | crash | split | missing-package | silent-exit | delay
+import { frame, jsonFrame as json, samplesFrame as samples } from './frames.js';
 const mode = process.env.FAKE_MODE;
-
-function frame(type, payload) {
-  const header = Buffer.alloc(5);
-  header[0] = type;
-  header.writeUInt32LE(payload.length, 1);
-  return Buffer.concat([header, payload]);
-}
-const json = (value) => frame(1, Buffer.from(JSON.stringify(value)));
-const samples = (values) => frame(2, Buffer.from(new Float32Array(values).buffer));
 
 if (mode === 'silent-exit') process.exit(1);
 if (mode === 'missing-package') {

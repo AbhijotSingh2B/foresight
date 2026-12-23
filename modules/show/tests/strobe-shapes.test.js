@@ -3,12 +3,11 @@ import test from 'node:test';
 import { Show } from '../index.js';
 import { ALL_ZONES, PulsePicker, STROBE_SHAPES, ShapeWalker, pulseSize, zoneWeights } from '../patterns.js';
 import { FLASH_LIMITS } from '../index.js';
-import { FPS, fakeMusic, quarterMean, seededRandom } from './helpers.js';
+import { FPS, fakeMusic, quarterMean, seededRandom, STROBE_SETTINGS } from './helpers.js';
 import { Observer } from './fake-systems.js';
 import { slow } from './slow.js';
 
-const SETTINGS = { theme: 'sunset', brightness: 1, energy: 0.8, strobeMode: 'full', strobePower: 1, autoStrobe: true };
-const make = (system, extra = {}) => new Show({ count: 32, settings: { ...SETTINGS, system, ...extra } });
+const make = (system, extra = {}) => new Show({ count: 32, settings: { ...STROBE_SETTINGS, system, ...extra } });
 const bits = (rgb) => [0, 1, 2, 3].reduce((sum, z) => sum | ((quarterMean(rgb, z) > 0.6 ? 1 : 0) << z), 0);
 const zonesOf = (rgb) => [0, 1, 2, 3].filter((z) => quarterMean(rgb, z) > 0.6);
 const rose = (rgb, before) => [0, 1, 2, 3].filter((z) => quarterMean(rgb, z) - quarterMean(before, z) > 0.12);

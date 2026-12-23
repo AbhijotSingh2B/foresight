@@ -56,6 +56,11 @@ export class LegacyShow {
     this.resize(count);
   }
 
+  // The quarters are limited all the time, not only during a shaped strobe: the effects can flash a quarter too.
+  get zones() {
+    return true;
+  }
+
   // One slider value; `fallback` is the number the code always used.
   slider(id, fallback) {
     const v = this.sliderValues[id];
@@ -150,7 +155,7 @@ export class LegacyShow {
     const white = clamp01(Math.max(this.strobe.white * level, this.accentWhite(t)));
     const rgb = new Float32Array(n3);
     if (this.blackoutPad) {
-      this.limiter.limit(rgb, n3, t, FLASH_LIMITS[s.strobeMode]);
+      this.limit(rgb, t);
       return { rgb, strobe: 0, effect: this.director.current, strobing: this.strobe.strobing };
     }
     if (shaped) {
@@ -163,9 +168,12 @@ export class LegacyShow {
     } else {
       for (let i = 0; i < n3; i++) rgb[i] = base[i] * (1 - white) + white;
     }
-    // Once a shape is picked the quarters are limited all the time, not only during the strobe: the effects can flash a quarter too.
-    const scale = this.shape !== 'full' ? this.limiter.limit(rgb, n3, t, FLASH_LIMITS[s.strobeMode], { zones: true }) : this.limiter.limit(rgb, n3, t, FLASH_LIMITS[s.strobeMode]);
+    const scale = this.limit(rgb, t);
     return { rgb, strobe: white * scale, effect: this.director.current, strobing: this.strobe.strobing };
+  }
+
+  limit(rgb, t) {
+    return this.limiter.limit(rgb, rgb.length, t, FLASH_LIMITS[this.settings.strobeMode], { zones: this.zones });
   }
 
   readMusic(c, music) {

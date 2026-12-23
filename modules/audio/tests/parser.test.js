@@ -1,15 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MessageParser } from '../parser.js';
-
-function frame(type, payload) {
-  const header = Buffer.alloc(5);
-  header[0] = type;
-  header.writeUInt32LE(payload.length, 1);
-  return Buffer.concat([header, payload]);
-}
-const jsonFrame = (value) => frame(1, Buffer.from(JSON.stringify(value)));
-const samplesFrame = (values) => frame(2, Buffer.from(new Float32Array(values).buffer));
+import { frame, jsonFrame, samplesFrame } from './fixtures/frames.js';
 
 test('parses several messages joined in one chunk', () => {
   const parser = new MessageParser();

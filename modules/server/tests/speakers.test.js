@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import { Speakers, cleanPresets, cleanSpeakers, validSpeakerList } from '../speakers.js';
-import { parseMessage } from '../messages.js';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { parse } from './fakes.js';
 
 const ID = '{0.0.0.00000000}.{42efeb85-679f-4fae-9312-8c448dd55975}';
 
@@ -25,7 +26,6 @@ test('lists are cleaned: unique, no cable, 4 at most, delay 0 to 500', () => {
 });
 
 test('message: only well formed lists get through', () => {
-  const parse = (m) => parseMessage(Buffer.from(JSON.stringify(m)), {});
   assert.deepEqual(parse({ type: 'speakers', list: [{ name: 'A', delayMs: 5 }] }), { type: 'speakers', list: [{ name: 'A', delayMs: 5 }] });
   assert.deepEqual(parse({ type: 'speakers', list: [] }), { type: 'speakers', list: [] });
   assert.equal(parse({ type: 'speakers', list: 'A' }), null);
@@ -58,10 +58,10 @@ test('AirPlay stays on the cable whatever is chosen, so nothing but a lost cable
   r.outputs({ devices: [{ name: 'Headphones', default: true }] });
   r.outputs({ cable: false, cableId: '' }); // a blink while the sound devices are reopened
   r.outputs();
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await sleep(20);
   assert.ok(r.routes.slice(before).every((route) => route?.deviceId === ID), JSON.stringify(r.routes));
   r.outputs({ cable: false, cableId: '' });
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await sleep(20);
   assert.equal(r.airplay.route, null, 'a cable that stays away sends AirPlay to the Windows default');
 });
 
@@ -103,7 +103,6 @@ test('speaker presets: a newly first speaker with a preset sets the timing, othe
 });
 
 test('speaker presets: messages and saved junk are cleaned', () => {
-  const parse = (m) => parseMessage(Buffer.from(JSON.stringify(m)), {});
   assert.deepEqual(parse({ type: 'speakerPreset', action: 'save', name: 'A' }), { type: 'speakerPreset', action: 'save', name: 'A' });
   assert.equal(parse({ type: 'speakerPreset', action: 'wipe', name: 'A' }), null);
   assert.equal(parse({ type: 'speakerPreset', action: 'save', name: '' }), null);

@@ -8,13 +8,13 @@ import WebSocket from 'ws';
 import { createApp } from '../index.js';
 import { messagesFor } from '../../web/js/setup-actions.js';
 import { FakeAnalyser, FakeShow, makeLeds } from './fakes.js';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 let app;
 let ws;
 let setup = null;
 let state = null;
 const waiters = [];
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 before(async () => {
   app = createApp({ modules: { Analyser: FakeAnalyser, Show: FakeShow, leds: makeLeds() }, dataDir: mkdtempSync(join(tmpdir(), 'setup-buttons-')), port: 0, findAddress: async () => '127.0.0.2' });

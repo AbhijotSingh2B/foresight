@@ -16,3 +16,5 @@ await d.close()
 `segmentsFromWled(state, cfg, ledCount)` (`wled/segments.js`, pure) does the mapping: WLED segments become ours (`start`, `stop - start`, `rev`, name `n`); ones that overlap an earlier one are skipped and listed in `skipped`. If WLED only has one segment over the whole strip, its LED outputs (`hw.led.ins`) are used when there are several; otherwise the result is empty (one plain strip).
 
 Never changes any WLED setting.
+
+`retarget` drops any poll or scan still in flight for the previous device.

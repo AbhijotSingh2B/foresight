@@ -1064,8 +1064,7 @@ def main():
     except OSError:
         pass
     finally:
-        if session.source is not None:
-            session.source.close()
+        session.close_all()
     return 0
 
 

@@ -5,8 +5,7 @@ import { Analyser, makeTrack } from '../index.js';
 import { Tempo } from '../tempo.js';
 import { makeGroove } from './groove-synth.js';
 import { repeatRun } from '../repeat.js';
-
-const RATE = 48000;
+import { RATE } from './helpers.js';
 
 function analyse(samples, { rate = RATE, mute = [] } = {}) {
   const a = new Analyser(rate);

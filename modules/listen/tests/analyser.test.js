@@ -2,10 +2,7 @@ import test from 'node:test';
 import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { Analyser } from '../index.js';
-import { music, run, scaled, grooveBars } from './helpers.js';
-
-const SECTIONS = [['groove', 5], ['breakdown', 3], ['build', 2], ['drop', 3]];
-const RATE = 48000;
+import { music, run, scaled, grooveBars, SECTIONS, RATE } from './helpers.js';
 
 function nearestBeatDistance(time, period) {
   const offset = time % period;
@@ -138,4 +135,26 @@ test('tempo does not swap between half and double time on a short lead, but foll
   tempo.expectedBpm = 88;
   for (let i = 0; i < 6; i++) tempo.decide(176, 0.9, 10 + i / 2);
   assert.ok(Math.abs(tempo.bpm - 88) < 1);
+});
+
+const feedFor = (analyser, seconds, loudness) => {
+  const amplitudes = new Array(5).fill(loudness / Math.sqrt(5));
+  for (let i = 0; i < seconds * 93.75; i++) analyser.feedFrame(loudness, amplitudes);
+};
+
+test('quiet sound after a very loud passage is heard again once the loudness peak has come down', () => {
+  const analyser = new Analyser(RATE);
+  feedFor(analyser, 5, 1);
+  feedFor(analyser, 200, 0.005); // under 1% of the loud passage, but far above absolute silence
+  assert.ok(analyser.loudnessPeak < 0.01, `peak ${analyser.loudnessPeak}`);
+  assert.ok(analyser.levels.mid > 0.5, `mid level ${analyser.levels.mid}`);
+});
+
+test('true silence leaves the loudness peak where it was', () => {
+  const analyser = new Analyser(RATE);
+  feedFor(analyser, 5, 1);
+  const peak = analyser.loudnessPeak;
+  feedFor(analyser, 60, 1e-4);
+  assert.equal(analyser.loudnessPeak, peak);
+  assert.equal(analyser.levels.mid < 0.01, true);
 });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AudioCapture as RealCapture, pythonCandidates } from '../index.js';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fake-helper.js');
 // Every capture made here is stopped when the file ends, so a test that fails before its own stop() cannot
@@ -53,7 +54,7 @@ describe('audio capture', { concurrency: true }, () => {
     c.stop();
     let late = 0;
     c.on('samples', () => late++);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await sleep(100);
     assert.equal(late, 0);
   });
 
@@ -99,7 +100,7 @@ describe('audio capture', { concurrency: true }, () => {
     await first;
     c.stop();
     const seen = formats;
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await sleep(300);
     assert.equal(formats, seen);
   });
 
@@ -113,7 +114,7 @@ describe('audio capture', { concurrency: true }, () => {
     assert.match(value.message, /Python 3\.12/);
     assert.match(value.message, /PyAudioWPatch/);
     assert.match(value.message, /LIGHTSHOW_PYTHON/);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await sleep(300);
     assert.ok(!statuses.includes('restarting'));
     assert.ok(statuses.includes('failed'));
   });
@@ -145,7 +146,7 @@ describe('audio capture', { concurrency: true }, () => {
     const failed = waitFor(c, 'status', 1);
     c.start();
     await failed;
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await sleep(400);
     c.stop();
     assert.deepEqual(errors, ['PyAudioWPatch is not installed.']);
   });
@@ -167,4 +168,18 @@ test('Python is looked up from LIGHTSHOW_PYTHON, then the venv, then py', () => 
   assert.deepEqual(all[2].args, ['-3.12']);
   const noVenv = pythonCandidates({ env: {}, home, exists: () => false });
   assert.deepEqual(noVenv.map((c) => c.command), ['py']);
+});
+
+test('stop and giving up both report that the cable is gone', async () => {
+  const gone = { devices: [], cableId: '', cable: false, usingDefault: true, speakers: [] };
+  const stopped = capture('steady');
+  const seen = [];
+  stopped.on('outputs', (o) => seen.push(o));
+  stopped.start();
+  stopped.stop();
+  assert.deepEqual(seen, [gone]);
+  const failing = new AudioCapture({ candidates: [{ command: 'no-such-program-here', args: [] }], helperPath: FAKE });
+  const outputs = waitFor(failing, 'outputs');
+  failing.start();
+  assert.deepEqual((await outputs)[0].value, gone);
 });

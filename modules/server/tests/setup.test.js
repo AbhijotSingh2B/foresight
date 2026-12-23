@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseMessage } from '../messages.js';
 import { Setup, readMicrophoneAccess, readRegistry } from '../setup.js';
 import { buildChecklist, combineConsent, parseConsent, remaining } from '../setup-checks.js';
 import { loadStore } from '../settings.js';
+import { parse } from './fakes.js';
 
-const parse = (m) => parseMessage(Buffer.from(JSON.stringify(m)), {});
 const setupData = (extra = {}) => ({ done: false, answered: [], speakerKind: '', ...extra });
 const base = (extra = {}) => ({
   wled: { connected: true, host: '192.168.1.50', name: 'WLED', count: 30, output: true, live: true, override: false, maxMilliamps: 0 },

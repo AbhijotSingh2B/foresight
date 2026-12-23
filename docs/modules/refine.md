@@ -10,6 +10,8 @@ const map = refineSong(r, duration);   // null if under 60% was heard
 //        sections: [{ from, to, kind: 'quiet'|'calm'|'groove'|'build'|'drop' }], energy: [0..1, one per second] }
 ```
 
+`refineSongInSteps(r, duration)` is the same work as a generator of short steps (a few ms each on a 5-minute song), for the server to run between frames. Don't add frames to `r` until it is done.
+
 Keeps measurements in memory only. It never stores audio.
 
 ### System configs and sliders

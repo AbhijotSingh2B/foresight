@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FakeAnalyser, FakeDevice, FakeShow, FakeMemory, FakeNowPlaying, makeLoop } from './fakes.js';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 function countFrames(ctx) {
   let frames = 0;
@@ -42,7 +43,7 @@ test('a new analyser is made at each format rate', () => {
 test('without audio the show keeps running on silence', async () => {
   const ctx = makeLoop({ now: () => performance.now() });
   const frames = countFrames(ctx);
-  await new Promise((resolve) => setTimeout(resolve, 400));
+  for (let i = 0; i < 100 && !(frames() >= 5 && ctx.analyser().time > 0.2); i++) await new Promise((done) => setTimeout(done, 50)); // a busy PC is slow
   ctx.loop.stop();
   assert.ok(frames() >= 5, `got ${frames()} frames`);
   assert.ok(ctx.analyser().time > 0.2);

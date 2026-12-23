@@ -233,3 +233,16 @@ test('a seek in the loop lets a remembered drop play again, logs it, and media c
   assert.deepEqual(nowPlaying.commands, [{ action: 'back', seconds: undefined }, { action: 'seek', seconds: 42 }]);
   ctx.loop.stop();
 });
+
+test('frames while the player is paused are not written into the map', () => {
+  const refine = makeRefine();
+  const refiner = new SongRefiner({ refine, memory: new FakeMemory() });
+  refiner.track({ ...song('a'), playing: true });
+  refiner.add({}, 10);
+  refiner.track({ ...song('a'), playing: false });
+  refiner.add({}, 11);
+  refiner.add({}, 11);
+  refiner.track({ ...song('a'), playing: true });
+  refiner.add({}, 12);
+  assert.deepEqual(refine.made[0].frames.map(([, at]) => at), [10, 12]);
+});

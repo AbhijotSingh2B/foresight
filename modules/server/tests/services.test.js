@@ -5,11 +5,9 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createApp } from '../index.js';
-import { parseMessage } from '../messages.js';
 import { Services } from '../services.js';
-import { FakeAnalyser, FakeShow, makeLeds } from './fakes.js';
+import { FakeAnalyser, FakeShow, makeLeds, parse } from './fakes.js';
 
-const parse = (m) => parseMessage(Buffer.from(JSON.stringify(m)), {});
 const row = (list, id) => list.find((r) => r.id === id);
 
 function rig({ airplayStatus = 'ready', on = true, connected = true, output = true } = {}) {

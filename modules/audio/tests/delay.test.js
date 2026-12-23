@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AudioCapture as RealCapture } from '../index.js';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fake-helper.js');
 // Every capture made here is stopped when the file ends, so a test that fails before its own stop() cannot
@@ -30,7 +31,7 @@ const until = async (test, ms = 20000) => {
   const end = Date.now() + ms;
   while (!test()) {
     if (Date.now() > end) throw new Error('timed out');
-    await new Promise((r) => setTimeout(r, 10));
+    await sleep(10);
   }
 };
 

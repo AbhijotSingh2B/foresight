@@ -135,6 +135,12 @@ export class AudioCapture extends EventEmitter {
     }
     this.emit('status', { type: 'status', state: 'stopped' });
     this.#emitDelay({ ready: false, input: '', output: '', problem: '' });
+    this.#emitNoOutputs();
+  }
+
+  // Without a helper nothing forwards the cable, so whoever sends sound into it must hear that it is gone.
+  #emitNoOutputs() {
+    this.emit('outputs', cleanOutputs({}));
   }
 
   #launch(candidates) {
@@ -215,6 +221,7 @@ export class AudioCapture extends EventEmitter {
   #giveUp() {
     this.#running = false;
     this.#emitDelay({ ready: false, input: '', output: '', problem: 'The audio helper is not running' });
+    this.#emitNoOutputs();
     this.emit('status', { type: 'status', state: 'failed' });
   }
 
