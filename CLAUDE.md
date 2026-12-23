@@ -31,9 +31,9 @@ Read this file first, then only the module you're changing. `docs/modules/<modul
 
 ## Size the process to the change
 These override any skill or plugin.
-- Small change (one module, clear request): just do it, no brainstorming or written plan. Run only the tests for what you changed. Run `npm test` only if it's needed: the change reaches other modules or shared code, or the specific tests don't cover it. Still end with a red/green check: the test for the change fails without it and passes with it.
+- Small change (one module, clear request): just do it, no brainstorming or written plan. Run only the tests for what you changed. Run `npm test` only if it's needed: the change reaches other modules or shared code, or the specific tests don't cover it.
 - Bug: find the cause before fixing, whatever the size.
-- New feature or risky change (flash limiter, show loop, several modules): brainstorm and plan first, and run `npm test` once at the end.
+- Medium or big change (new feature, several modules, flash limiter, show loop): brainstorm and plan first, and run `npm test` once at the end. End with a red/green check: the tests for the change fail without it and pass with it.
 - Extra agents and code review: only for risky changes or when the owner asks.
 
 ## Rules
