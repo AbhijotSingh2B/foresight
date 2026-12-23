@@ -32,9 +32,9 @@ export async function readMicrophoneAccess(read = readRegistry) {
  * scanning only asks each address for /json/info.
  */
 export class Setup extends EventEmitter {
-  constructor({ store, loop, device = null, speakers = null, airplay = null, phone = null, readMic = readMicrophoneAccess, root = ROOT, run = execFile, platform = process.platform, log = () => {}, now = Date.now }) {
+  constructor({ store, loop, device = null, speakers = null, airplay = null, phone = null, services = null, readMic = readMicrophoneAccess, root = ROOT, run = execFile, platform = process.platform, log = () => {}, now = Date.now }) {
     super();
-    Object.assign(this, { store, loop, device, speakers, airplay, phone, readMic, root, run, platform, log, now });
+    Object.assign(this, { store, loop, device, speakers, airplay, phone, services, readMic, root, run, platform, log, now });
     this.shortcuts = { state: 'idle', message: '' };
     this.checkedAt = 0;
     this.mic = 'unknown';
@@ -101,7 +101,7 @@ export class Setup extends EventEmitter {
         if (err) {
           this.shortcuts = { state: 'error', message: `Could not make the shortcuts: ${err.message}` };
         } else {
-          this.shortcuts = { state: 'done', message: 'Made "Light show" and "Stop light show" on the Desktop.' };
+          this.shortcuts = { state: 'done', message: 'Made "Light show", "Stop light show" and "Light show services" on the Desktop.' };
           this.answer('launcher');
         }
         this.log(`Setup: ${this.shortcuts.message}`);
@@ -194,6 +194,7 @@ export class Setup extends EventEmitter {
       remaining: remaining(items),
       problems: items.filter((i) => i.status === 'problem').length,
       mic: this.mic,
+      services: local ? this.services?.info() ?? [] : [],
       checkedAt: this.checkedAt,
       shortcuts: this.shortcuts,
       scan: local ? { running: this.scanState.running, found: this.scanState.found } : { running: false, found: [] },

@@ -7,3 +7,6 @@
 - Not done on purpose: a packaged .exe. That comes once a version is stable; no packaging tool is added now.
 
 The checklist's "Make shortcuts" button sends `setupShortcuts` (PC page only); the server runs `launcher/make-shortcuts.ps1` for the Desktop (never start at login), reports the result in `setup.shortcuts` and marks the launcher card answered.
+
+## Services window
+`Light show services.bat` opens `launcher/services_window.py`: a small tkinter window (standard library only, the audio helper's Python from `%USERPROFILE%\.venvs\wled-lightshow`, or `LIGHTSHOW_PYTHON`) listing each connected service with a status word, a detail line and Start / Stop / Restart. Services: AirPlay receiver, audio helper (restart after Windows restarts its audio), ESP32 stream (Stop = stop streaming DDP, Restart = Reconnect DDP), phone remote, genre lookup (no restart). It talks to the show over `/live` (no Origin header, accepted from this PC only) and stays open when the show is stopped or restarting, saying so and reconnecting. `python launcher\services_window.py --once --port N` prints the list as JSON (used by the test). `make-shortcuts.ps1` also makes a "Light show services" shortcut. A packaged .exe is still later.

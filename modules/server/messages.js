@@ -3,6 +3,7 @@ import { POWER_LIMIT_RANGE } from './power.js';
 import { cleanSpeakers, validSpeakerList } from './speakers.js';
 import { validPreviewStrip } from './preview-strip.js';
 import { ANSWER_IDS, SPEAKER_KINDS } from './setup-checks.js';
+import { SERVICE_ACTIONS, SERVICE_IDS } from './services.js';
 
 export const MAX_MESSAGE_BYTES = 4096;
 
@@ -112,6 +113,8 @@ export function parseMessage(data, ledTypes) {
       const ok = typeof msg.name === 'string' && msg.name.trim().length > 0 && msg.name.length <= 200;
       return ok && ['save', 'forget'].includes(msg.action) ? { type: 'speakerPreset', action: msg.action, name: msg.name } : null;
     }
+    case 'service':
+      return SERVICE_IDS.includes(msg.id) && SERVICE_ACTIONS.includes(msg.action) ? { type: 'service', id: msg.id, action: msg.action } : null;
     case 'setupUse':
       return isHost(msg.host) ? { type: 'setupUse', host: msg.host } : null;
     case 'setupAnswer':

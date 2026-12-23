@@ -9,6 +9,7 @@ import { createHttpHandler, moduleRoots } from './http.js';
 import { LiveHub, createUpgradeHandler } from './live.js';
 import { Phone } from './phone.js';
 import { SongRefiner } from './refinement.js';
+import { Services } from './services.js';
 import { Setup } from './setup.js';
 import { loadStore } from './settings.js';
 import { Speakers } from './speakers.js';
@@ -124,8 +125,9 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     log,
   });
   const guest = guestPort === null ? null : new GuestStrip({ Simulator: modules.leds.Simulator, settings: () => loop.stripSettings, port: guestPort, log });
-  const setup = new Setup({ store, loop, device, speakers, airplay, phone, log });
-  hub = new LiveHub({ loop, phone, guest, airplay, speakers, setup, ledTypes: modules.leds.LED_TYPES, eventLog, log, version });
+  const services = new Services({ loop, audio, airplay, phone, store, log });
+  const setup = new Setup({ store, loop, device, speakers, airplay, phone, services, log });
+  hub = new LiveHub({ loop, phone, guest, airplay, speakers, setup, services, ledTypes: modules.leds.LED_TYPES, eventLog, log, version });
   const server = makeServer('loopback', loopbackHosts);
 
   async function connectDevice() {

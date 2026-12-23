@@ -1,5 +1,5 @@
 # Makes shortcuts for the light show. Run only when you want them:
-#   powershell -ExecutionPolicy Bypass -File launcher\make-shortcuts.ps1                (Desktop: Light show, Stop light show)
+#   powershell -ExecutionPolicy Bypass -File launcher\make-shortcuts.ps1                (Desktop: Light show, Stop light show, Light show services)
 #   ... -Folder C:\some\folder                                                          (put them somewhere else, e.g. to test)
 #   ... -StartAtLogin                                                                   (ALSO start the show when you log in to Windows)
 #   ... -RemoveStartAtLogin                                                             (remove that again)
@@ -22,4 +22,5 @@ $startupLink = Join-Path $StartupFolder 'Light show.lnk'
 if ($RemoveStartAtLogin) { Remove-Item $startupLink -ErrorAction SilentlyContinue; Write-Host 'Start at login removed.'; exit 0 }
 New-Link $Folder 'Light show' 'Light show.bat' 1
 New-Link $Folder 'Stop light show' 'Stop light show.bat' 7
+New-Link $Folder 'Light show services' 'Light show services.bat' 7
 if ($StartAtLogin) { New-Link $StartupFolder 'Light show' 'Light show.bat' 7 }

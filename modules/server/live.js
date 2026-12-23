@@ -8,7 +8,7 @@ const MAX_MESSAGES_PER_SECOND = 100;
 
 /** Web socket clients: pages and phones. */
 export class LiveHub {
-  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, setup = null, eventLog = null, log = () => {}, maxClients = 16, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
+  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, setup = null, services = null, eventLog = null, log = () => {}, maxClients = 16, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
     this.version = version;
     this.loop = loop;
     this.phone = phone;
@@ -17,6 +17,7 @@ export class LiveHub {
     this.airplay = airplay;
     this.speakers = speakers;
     this.setup = setup;
+    this.services = services;
     setup?.on('change', () => this.#broadcastSetup());
     this.log = log;
     this.eventLog = eventLog;
@@ -149,6 +150,7 @@ export class LiveHub {
       case 'setupScan': if (client.local) this.setup?.scan(); break;
       case 'setupRecheck': if (client.local) this.setup?.recheck(); break;
       case 'setupShortcuts': if (client.local) this.setup?.makeShortcuts(); break;
+      case 'service': if (client.local) this.services?.act(msg.id, msg.action); break;
       case 'setupUse': if (client.local) this.setup?.useDevice(msg.host); break;
       case 'setupAnswer': this.setup?.answer(msg.id); break;
       case 'setupSpeaker': if (client.local) this.setup?.setSpeakerKind(msg.kind); break;
