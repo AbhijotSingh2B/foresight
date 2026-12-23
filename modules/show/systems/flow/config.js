@@ -4,7 +4,7 @@ import { FlowSystem } from './system.js';
 export default {
   id: 'flow',
   name: 'Flow',
-  description: 'Small sparkles on a dim, breathing wash of the theme colours. Notes (guitar, piano) sparkle at their pitch, low on the left and high on the right. Suits slow and romantic songs.',
+  description: 'Small sparkles on a dim, breathing wash of the theme colours. Notes (guitar, piano) sparkle at their pitch, low on the left and high on the right. Suits slow and romantic songs. On a drop or a loud new part it borrows Concert or Club for a while.',
   kind: 'dependent',
   patterns: true,
   sliders: [
