@@ -75,9 +75,10 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
   const delay = { on: false, seconds: 1.5 };
   // The real strip's count while the (pretend) ESP32 is connected, else the preview strip chosen on the page.
   const preview = { perMetre: 30, metres: 1 };
-  const world = { teachSongs: false, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
+  const world = { teachSongs: false, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, segments: [], timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
   const started = Date.now();
   let count = realCount;
+  const segmentsInfo = (ledCount) => ({ list: world.segments, ledCount, showCount: world.segments.length ? world.segments.reduce((sum, s) => sum + s.length, 0) : ledCount, fits: true });
   const syncCount = () => { count = esp ? realCount : preview.perMetre * preview.metres; };
   syncCount();
   // Guided setup: the real checklist over pretend facts. MIC=denied shows the Windows microphone problem; SCAN=none finds nothing.
@@ -262,6 +263,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
       song: { ...song, playing: player.playing, position: songAge, elapsed: songAge, duration: 90, seekable: player.seekable, canNext: true, canPrev: true },
       refining: songAge < 4 && t > 90,
       previewStrip: { ...preview, count, real: esp },
+      segments: segmentsInfo(count),
       wled: { connected: esp, host: '192.168.1.50', name: 'WLED-desk', version: '16.0.1', count, typeId: 'ws2812b', brightness: 128, maxMilliamps: 850, milliampsPerLed: 20, live: world.output, fps: 38, signal: 70, milliamps: lastLimited.milliamps, output: world.output },
       sim: { typeId: world.ledType ?? 'ws2812b', following: world.ledType === null, milliamps: lastLimited.milliamps, limited: lastLimited.limited, fps: 40, count },
       power: { limit: world.powerLimit ?? 0, device: 850 },
@@ -291,7 +293,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
     const isPhone = forcePhone || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
     ws.isPhone = isPhone;
     clients.add(ws);
-    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, auto: AUTO, systemSliders: world.systemSliders, teachSongs: world.teachSongs, version: VERSION, previewStrip: { ...preview, count, real: esp }, defaults: { show: { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeShape: 'auto', strobeSteps: 'x...x...x...x...' }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: 1.5 }, timing: { live: 0, delayed: 0 }, powerLimit: 0 }, timingRange: { min: -300, max: 300 }, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), setup: setupInfo(isPhone), isPhone }));
+    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, auto: AUTO, systemSliders: world.systemSliders, teachSongs: world.teachSongs, version: VERSION, previewStrip: { ...preview, count, real: esp }, segments: segmentsInfo(count), defaults: { show: { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeShape: 'auto', strobeSteps: 'x...x...x...x...' }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: 1.5 }, timing: { live: 0, delayed: 0 }, powerLimit: 0 }, timingRange: { min: -300, max: 300 }, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), setup: setupInfo(isPhone), isPhone }));
     ws.on('message', (data) => {
       let message;
       try { message = JSON.parse(data.toString()); } catch { return; }
@@ -346,6 +348,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
           break;
         }
         case 'genreLookup': world.genre = Boolean(message.on); break;
+        case 'segments': if (Array.isArray(message.list)) world.segments = message.list; break;
         case 'powerLimit': world.powerLimit = Number(message.milliamps) || 0; break;
         case 'timing': world.timing[message.mode] = message.ms; break;
         case 'syncCheck': Object.assign(world.sync, { on: message.on, id: world.sync.id + (message.on ? 1 : 0), start: Date.now() + 600 }); break;

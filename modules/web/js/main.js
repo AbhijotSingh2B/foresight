@@ -4,6 +4,7 @@ import { createPreview } from './preview.js';
 import { createPads } from './pads.js';
 import { createControls } from './controls.js';
 import { createSpeakers } from './speakers.js';
+import { createSegments } from './segments.js';
 import { createTiming } from './timing.js';
 import { createStatusView } from './statusview.js';
 import { createTransport } from './transport.js';
@@ -32,6 +33,7 @@ const socket = new LiveSocket({
 });
 const send = (message) => socket.send(message);
 const status = createStatusView({ send });
+const segments = createSegments({ send });
 const speakers = createSpeakers({ send, isPhone: () => document.body.dataset.phone === 'true' });
 const transport = createTransport({ send });
 const art = createArt();
@@ -213,6 +215,7 @@ function handleMessage(message) {
       document.body.dataset.phone = message.isPhone ? 'true' : 'false';
       controls.applyHello(message);
       speakers.apply(message.speakers);
+      if (!message.isPhone) segments.apply(message.segments);
       setup.apply(message.setup);
       if (!message.isPhone && message.setup && message.setup.first && !firstRunShown) {
         firstRunShown = true;
@@ -247,6 +250,7 @@ function handleMessage(message) {
       preview.setLedfx(status.ledfxActive);
       controls.applyState(message);
       speakers.apply(message.speakers);
+      if (document.body.dataset.phone !== 'true') segments.apply(message.segments);
       timing.applyState(message);
       paintPreviewNote();
       break;

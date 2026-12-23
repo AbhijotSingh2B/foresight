@@ -2,6 +2,8 @@ import { DELAY_RANGE, TIMING_MODES, validTiming } from './lookahead.js';
 import { POWER_LIMIT_RANGE } from './power.js';
 import { cleanSpeakers, validSpeakerList } from './speakers.js';
 import { validPreviewStrip } from './preview-strip.js';
+import { cleanSegments, validSegments } from '../layout/index.js';
+import { MAX_LEDS } from './settings.js';
 import { ANSWER_IDS, SPEAKER_KINDS } from './setup-checks.js';
 import { SERVICE_ACTIONS, SERVICE_IDS } from './services.js';
 
@@ -82,6 +84,8 @@ export function parseMessage(data, ledTypes) {
       return null;
     case 'previewStrip':
       return validPreviewStrip(msg.perMetre, msg.metres) ? { type: 'previewStrip', perMetre: msg.perMetre, metres: msg.metres } : null;
+    case 'segments':
+      return validSegments(msg.list, MAX_LEDS) ? { type: 'segments', list: cleanSegments(msg.list, MAX_LEDS) } : null;
     case 'powerLimit': {
       const { milliamps } = msg;
       const fits = Number.isInteger(milliamps) && milliamps >= POWER_LIMIT_RANGE.min && milliamps <= POWER_LIMIT_RANGE.max;

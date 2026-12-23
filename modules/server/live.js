@@ -62,6 +62,7 @@ export class LiveHub {
       systemSliders: this.loop.systemSliders,
       teachSongs: this.loop.store.data.teachSongs === true,
       previewStrip: this.loop.previewStripInfo(),
+      segments: this.loop.segments.info(this.loop.count),
       defaults: this.loop.defaults,
       timingRange: TIMING_RANGE,
       version: this.version,
@@ -135,6 +136,7 @@ export class LiveHub {
       case 'sim': this.loop.setSim(msg.typeId); break;
       case 'previewStrip': this.loop.setPreviewStrip(msg.perMetre, msg.metres); break;
       case 'powerLimit': this.loop.setPowerLimit(msg.milliamps); break;
+      case 'segments': if (client.local) this.loop.setSegments(msg.list); break;
       case 'system': this.loop.system.choose(msg.id); break;
       case 'slider': this.loop.setSlider(msg.system, msg.id, msg.value); break;
       case 'teachSongs': this.loop.setTeachSongs(msg.on); break;
