@@ -66,6 +66,7 @@ export function parseMessage(data, ledTypes) {
       return { type: 'pad', pad: msg.pad, on: true };
     case 'tap':
     case 'notDrop':
+    case 'reconnectDdp':
       return { type: msg.type };
     case 'sim':
       if (msg.typeId === null || (typeof msg.typeId === 'string' && Object.hasOwn(ledTypes, msg.typeId))) {
@@ -101,6 +102,10 @@ export function parseMessage(data, ledTypes) {
     }
     case 'speakers':
       return validSpeakerList(msg.list) ? { type: 'speakers', list: cleanSpeakers(msg.list) } : null;
+    case 'speakerPreset': {
+      const ok = typeof msg.name === 'string' && msg.name.trim().length > 0 && msg.name.length <= 200;
+      return ok && ['save', 'forget'].includes(msg.action) ? { type: 'speakerPreset', action: msg.action, name: msg.name } : null;
+    }
     case 'system':
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
     case 'remember':

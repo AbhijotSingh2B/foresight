@@ -138,7 +138,9 @@ export class LiveHub {
       case 'ping': this.#send(client, { type: 'pong', t: msg.t, server: Date.now() }); break;
       case 'airplay': if (client.local && this.airplay) this.airplay.setOn(msg.on); break;
       case 'speakers': if (client.local && this.speakers) this.speakers.set(msg.list); break;
+      case 'speakerPreset': if (client.local && this.speakers) (msg.action === 'save' ? this.speakers.savePreset(msg.name) : this.speakers.forgetPreset(msg.name)); break;
       case 'output': this.loop.setOutput(msg.on); break;
+      case 'reconnectDdp': if (client.local) this.loop.reconnectDdp(); break;
       case 'watch':
         client.watching = msg.on;
         this.#updateWatch();

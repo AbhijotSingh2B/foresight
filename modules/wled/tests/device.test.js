@@ -20,7 +20,7 @@ test('connect reads status from info, state and cfg', async () => {
   assert.deepEqual(
     { ...status, signal: undefined },
     { connected: true, host: '127.0.0.1', name: 'Fake', version: '16.0.1', count: 30, typeId: 'sk6812rgbw', brightness: 128,
-      maxMilliamps: 850, milliampsPerLed: 55, live: false, fps: 42, signal: undefined, milliamps: 123, mac: 'a1b2c3d4e5f6' },
+      maxMilliamps: 850, milliampsPerLed: 55, live: false, override: false, fps: 42, signal: undefined, milliamps: 123, mac: 'a1b2c3d4e5f6' },
   );
   assert.equal(status.signal, 77);
 });
@@ -170,4 +170,18 @@ test('close leaves no timers, sockets or UDP handles running', async () => {
   await fake.stop();
   await new Promise((resolve) => setTimeout(resolve, 100));
   openHandles().forEach((count, i) => assert.ok(count <= baseline[i], `handle kind ${i}: ${count} > ${baseline[i]}`));
+});
+
+test('releaseOverride posts lor 0 to the state, and does nothing while offline', async () => {
+  const fake = await new FakeWled().start();
+  const device = new WledDevice({ host: '127.0.0.1', httpPort: fake.port, ...FAST });
+  assert.equal(await device.releaseOverride(), false);
+  await device.connect();
+  const before = fake.requests.length;
+  const ok = await device.releaseOverride();
+  const posted = fake.requests.slice(before).some((r) => r.startsWith('POST /json/state'));
+  await device.close();
+  await fake.stop();
+  assert.equal(ok, true);
+  assert.equal(posted, true);
 });

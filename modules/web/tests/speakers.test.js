@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { speakerStatus, speakersSummary, withDelay, withTicked } from '../js/speakers.js';
+import { presetText, speakerStatus, speakersSummary, withDelay, withTicked } from '../js/speakers.js';
 
 test('ticking adds, unticking removes, never more than four', () => {
   let list = [];
@@ -35,4 +35,10 @@ test('the page has the card in Music sources, after the AirPlay card, and no px 
   assert.ok(html.indexOf('id="slot-airplay"') < html.indexOf('id="slot-speakers"'));
   assert.ok(html.indexOf('id="slot-speakers"') < html.indexOf('id="sec-demo"'));
   assert.doesNotMatch(readFileSync(new URL('../js/speakers.js', import.meta.url), 'utf8'), /\d\s?px\b/);
+});
+
+test('presetText: says what is saved for a speaker', () => {
+  assert.equal(presetText(null), 'No timing saved');
+  assert.equal(presetText({ seconds: 2.5, delayedMs: 40 }), 'Saved: 2.5 s, +40 ms');
+  assert.equal(presetText({ seconds: 1, delayedMs: -20 }), 'Saved: 1 s, -20 ms');
 });

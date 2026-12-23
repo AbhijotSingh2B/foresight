@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { sanitiseSettings } from './messages.js';
 import { DELAY_DEFAULT, DELAY_RANGE, clampTiming, validTiming } from './lookahead.js';
 import { POWER_LIMIT_RANGE } from './power.js';
-import { cleanSpeakers } from './speakers.js';
+import { cleanPresets, cleanSpeakers } from './speakers.js';
 import { cleanPreviewStrip } from './preview-strip.js';
 
 export const SHOW_DEFAULTS = {
@@ -75,6 +75,7 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
       name: typeof saved.airplay?.name === 'string' && /^[\w .'-]{1,40}$/.test(saved.airplay.name) ? saved.airplay.name : 'Light show',
     },
     speakers: cleanSpeakers(saved.speakers),
+    speakerPresets: cleanPresets(saved.speakerPresets),
     powerLimit: isInt(saved.powerLimit, POWER_LIMIT_RANGE.min, POWER_LIMIT_RANGE.max) ? saved.powerLimit : 0,
   };
 

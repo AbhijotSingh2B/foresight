@@ -24,6 +24,21 @@ export function validSpeakerList(list) {
     && item.name.trim().length > 0 && item.name.length <= 200 && Number.isInteger(item.delayMs) && item.delayMs >= 0 && item.delayMs <= MAX_SPEAKER_MS);
 }
 
+const NAME_LIMIT = 200;
+const key = (name) => String(name).toLowerCase();
+
+/** Saved timing per speaker name: Delayed-mode seconds and the delayed light offset in ms. Junk is dropped. */
+export function cleanPresets(saved) {
+  const out = {};
+  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return out;
+  for (const [name, p] of Object.entries(saved)) {
+    if (!name || name.length > NAME_LIMIT || /cable/i.test(name) || !p) continue;
+    if (!Number.isFinite(p.seconds) || p.seconds < 0.5 || p.seconds > 3 || !Number.isInteger(p.delayedMs) || Math.abs(p.delayedMs) > 300) continue;
+    out[key(name)] = { seconds: p.seconds, delayedMs: p.delayedMs };
+  }
+  return out;
+}
+
 const WORDS = { playing: 'playing', missing: 'not found', error: 'problem', waiting: 'waiting' };
 
 /**
@@ -33,9 +48,9 @@ const WORDS = { playing: 'playing', missing: 'not found', error: 'problem', wait
  * Live/Delayed, speakers or the Windows output then only changes what the helper does.
  */
 export class Speakers extends EventEmitter {
-  constructor({ store, audio = null, airplay = null, log = () => {}, cableGraceMs = CABLE_GRACE_MS }) {
+  constructor({ store, audio = null, airplay = null, loop = null, log = () => {}, cableGraceMs = CABLE_GRACE_MS }) {
     super();
-    Object.assign(this, { store, audio, airplay, log, cableGraceMs });
+    Object.assign(this, { store, audio, airplay, loop, log, cableGraceMs });
     this.outputs = { devices: [], cableId: '', cable: false, usingDefault: true, speakers: [] };
     this.lastStates = '';
     this.cableLost = null;
@@ -57,13 +72,49 @@ export class Speakers extends EventEmitter {
     this.#route();
   }
 
+  get presets() {
+    return (this.store.data.speakerPresets ??= {});
+  }
+
+  /** Remembers the Delayed-mode seconds and light offset now in force for a ticked speaker. */
+  savePreset(name) {
+    const item = this.list.find((s) => key(s.name) === key(name));
+    if (!item || !this.loop) return false;
+    this.presets[key(item.name)] = { seconds: this.loop.delayInfo.seconds, delayedMs: this.loop.timing.delayed };
+    this.store.save();
+    this.log(`Speaker timing saved for ${item.name}: ${this.loop.delayInfo.seconds} s, ${this.loop.timing.delayed} ms`);
+    this.emit('change');
+    return true;
+  }
+
+  forgetPreset(name) {
+    if (!this.presets[key(name)]) return false;
+    delete this.presets[key(name)];
+    this.store.save();
+    this.emit('change');
+    return true;
+  }
+
+  // The first ticked speaker sets the timing: when it changes and has a preset, the show takes it over.
+  #applyPreset(previous, next) {
+    const first = next[0]?.name;
+    if (!first || !this.loop || (previous[0] && key(previous[0].name) === key(first))) return;
+    const preset = this.presets[key(first)];
+    if (!preset) return;
+    this.loop.setDelay(this.loop.delayInfo.on, preset.seconds);
+    this.loop.setTiming('delayed', preset.delayedMs);
+    this.log(`Speaker timing for ${first}: ${preset.seconds} s, ${preset.delayedMs} ms`);
+  }
+
   set(list) {
     const next = cleanSpeakers(list);
     if (JSON.stringify(next) === JSON.stringify(this.list)) return;
+    const previous = this.list;
     this.store.data.speakers = next;
     this.store.save();
     this.audio?.setSpeakers?.(next);
     this.log(next.length ? `Speakers: ${next.map((s) => `${s.name}${s.delayMs ? ` +${s.delayMs} ms` : ''}`).join(', ')}` : 'Speakers: Windows default');
+    this.#applyPreset(previous, next);
     this.#route();
     this.emit('change');
   }
@@ -74,7 +125,7 @@ export class Speakers extends EventEmitter {
     return {
       list: this.list.map((item) => {
         const known = stateOf.get(item.name.toLowerCase());
-        return { ...item, state: known?.state ?? 'waiting', detail: known?.detail ?? '' };
+        return { ...item, state: known?.state ?? 'waiting', detail: known?.detail ?? '', preset: this.presets[key(item.name)] ?? null };
       }),
       devices,
       cable: cable && cableId !== '',

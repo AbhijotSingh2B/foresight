@@ -590,4 +590,5 @@ section > .b.reset-all { display: flex; }
 /* Speakers card */
 .speaker-list { display: grid; gap: var(--s1); }
 .speaker-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: 0.875rem; }
+.speaker-preset { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: 0.875rem; }
 .speaker-state { margin-inline-start: auto; }

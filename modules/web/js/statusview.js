@@ -1,5 +1,5 @@
 import { $, make, setText } from './dom.js';
-import { beatPulse, bpmText, connectionText, currentText, espText, momentText, problems, songText, soundText } from './status.js';
+import { beatPulse, bpmText, connectionText, currentText, ddpLost, espText, momentText, problems, songText, soundText } from './status.js';
 
 // What is wrong in bold, then what it means, quieter.
 function bannerLine({ level, text }) {
@@ -9,7 +9,10 @@ function bannerLine({ level, text }) {
   return line;
 }
 
-export function createStatusView() {
+export function createStatusView({ send = () => {} } = {}) {
+  const ddpButton = $('ddp-reconnect');
+  let lostSince = 0;
+  ddpButton.addEventListener('click', () => send({ type: 'reconnectDdp' }));
   const banner = $('banner');
   const beatLight = $('beat-light');
   const build = $('build');
@@ -54,6 +57,10 @@ export function createStatusView() {
     build.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
     buildFill.style.transform = `scaleX(${progress})`;
     setText($('esp-status'), espText(state.wled));
+    // An override shows at once; a missing stream waits 4 s so a start-up gap doesn't flash the button.
+    if (!ddpLost(state.wled)) lostSince = 0;
+    else lostSince ||= Date.now();
+    ddpButton.hidden = !lostSince || (!state.wled.override && Date.now() - lostSince < 4000);
     setText($('sound-status'), soundText(state.audio));
     const current = currentText(state.sim);
     setText($('current-value'), current.value);
