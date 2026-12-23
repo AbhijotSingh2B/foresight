@@ -22,12 +22,20 @@ Read this file first, then only the module you're changing. `docs/modules/<modul
 
 ## Commands
 - Run: `npm start` (the live show runs with `node --watch main.js` on port 4100; it restarts when files change).
-- Tests: `npm test` (whole suite, parallel), `npm run test:quick` (skips tests named "... - slow"). While working, run only the test file you're changing (`node --test modules/<module>/tests/<file>.test.js`), then your module once. Run "- slow" tests only for the case you're tuning. Run `npm test` exactly once, at the end. Never re-run the whole suite after each change.
+- Tests: `npm test` (whole suite, parallel), `npm run test:quick` (skips tests named "... - slow"). While working, run only the test file you're changing (`node --test modules/<module>/tests/<file>.test.js`). Run "- slow" tests only for the case you're tuning. What to run at the end depends on the size of the change (see "Size the process to the change"). Never re-run the whole suite after each change.
 - Work in a git worktree on a branch (`git worktree add ../WLED-<task> -b <branch>`, then link node_modules). Never merge into the live checkout by hand while the show runs: `--watch` restarts on every file write, so a merge with conflicts crashes the live show.
 - Don't explore with ls/find/cd loops; the map above and `docs/modules.md` say where things are.
 - Save tokens: read only the one `docs/modules/` file you need, grep then read line ranges in files over 300 lines, and print only failures from tests. After merging docs, check no section appears twice (`grep -c '^# ' docs/modules.md` must be 1).
 - Page preview without the real show: `.claude/launch.json` entry `page-demo` (port 4190).
 - Try a changed server without touching the live one: `SHOW_DATA=<a copy of data/ with output off> node main.js --port 4111 --no-open`.
+
+## Size the process to the change
+These override any skill or plugin.
+- Small change (one module, clear request): just do it, no brainstorming or written plan. Run only the tests for what you changed. Run `npm test` only if it's needed: the change reaches other modules or shared code, or the specific tests don't cover it.
+- Bug: find the cause before fixing, whatever the size.
+- Refactor as you go, any size: leave the code you change easy to maintain (no duplication, clear names, small files and functions) with tests still passing. No separate large refactor unless the owner asks.
+- Medium or big change (new feature, several modules, flash limiter, show loop): brainstorm and plan first, and run `npm test` once at the end. End with a red/green check: the tests for the change fail without it and pass with it.
+- Extra agents and code review: only for risky changes or when the owner asks.
 
 ## Rules
 - The owner keeps the live show running on port 4100 while you work. Never stop it, bind port 4100, or edit live files while it plays unless your task is to put something live.

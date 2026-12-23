@@ -1,7 +1,7 @@
 // Artwork colours, the artwork loader (with a small DOM stub), the strip size words and the Setup groups' ARIA.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_LUMINANCE, SIZE, artUrl, backdropPixels, themePixels } from '../js/art-colors.js';
+import { COVER_COLORS, MAX_LUMINANCE, SIZE, artUrl, backdropPixels, blendPixels } from '../js/art-colors.js';
 import { stripText } from '../js/strip-size.js';
 import { groupAria } from '../js/setup-groups.js';
 
@@ -15,7 +15,7 @@ test('artUrl takes only this server\'s artwork paths', () => {
 });
 
 test('the backdrop is dark enough for text on any artwork, and keeps its hue', () => {
-  for (const art of [plain(255, 255, 255), plain(255, 220, 0), plain(0, 255, 255), themePixels(['#ffffff', '#ffd23f'])]) {
+  for (const art of [plain(255, 255, 255), plain(255, 220, 0), plain(0, 255, 255), blendPixels(['#ffffff', '#ffd23f']), ...Object.values(COVER_COLORS).map(blendPixels)]) {
     const out = backdropPixels(art);
     for (let i = 0; i < out.length; i += 4) {
       assert.ok(luminance(out, i) <= MAX_LUMINANCE * 1.06, `luminance ${luminance(out, i)}`);
@@ -27,9 +27,9 @@ test('the backdrop is dark enough for text on any artwork, and keeps its hue', (
   assert.deepEqual([...backdropPixels(plain(10, 10, 10)).slice(0, 3)], [10, 10, 10], 'dark artwork is left as it is');
 });
 
-test('themePixels copes with missing and odd colours', () => {
-  for (const colors of [undefined, [], ['red', 7], ['#ff0000'], ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000']]) assert.equal(themePixels(colors).length, SIZE * SIZE * 4);
-  assert.deepEqual([...themePixels(['#ff0000', '#0000ff']).slice(0, 4)], [255, 0, 0, 255]);
+test('blendPixels copes with missing and odd colours', () => {
+  for (const colors of [undefined, [], ['red', 7], ['#ff0000'], ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000']]) assert.equal(blendPixels(colors).length, SIZE * SIZE * 4);
+  assert.deepEqual([...blendPixels(['#ff0000', '#0000ff']).slice(0, 4)], [255, 0, 0, 255]);
 });
 
 test('the default cover follows the mood, metal when silent, without flicking between the two', async () => {
@@ -71,7 +71,7 @@ test('artwork is asked for once per song, also when it is slow or broken', async
     const loads = () => a.loads.length + b.loads.length;
     for (let i = 0; i < 5; i++) art.apply({ art: '/art/one' });
     assert.equal(loads(), 1, 'one request while it loads');
-    art.setTheme(['#ff0000']); // a theme change while loading must not mix up the two images
+    art.setMood('drop'); // a cover change while loading must not mix up the two images
     const first = a.loads.length ? a : b;
     first.onload();
     assert.equal(art.shown, '/art/one');

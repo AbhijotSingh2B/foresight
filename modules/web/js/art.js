@@ -1,5 +1,5 @@
 import { $ } from './dom.js';
-import { SIZE, artUrl, backdropPixels, themePixels } from './art-colors.js';
+import { COVER_COLORS, SIZE, artUrl, backdropPixels, blendPixels } from './art-colors.js';
 
 const LIVELY = ['groove', 'build', 'drop'];
 const COVER_HOLD_MS = 6000;
@@ -19,7 +19,7 @@ export function coverPicker(now = () => performance.now()) {
 }
 
 // The song's artwork, and a soft backdrop in its colours behind the top of the page.
-// Everything happens when the song (or the light theme, with no artwork) changes: the artwork is drawn once to a
+// Everything happens when the song (or the default cover, with no artwork) changes: the artwork is drawn once to a
 // 32 by 32 canvas and the browser scales that up. Nothing is redrawn per frame, and there is no CSS blur.
 export function createArt() {
   const tile = $('art');
@@ -30,7 +30,7 @@ export function createArt() {
   let frontCanvas = 0; // index of the visible backdrop
   let wanted = null; // the art path asked for last (loading, on screen or failed), or null for the placeholder
   let shown = null; // the art path on screen, or null for the placeholder
-  let theme = [];
+  let cover = 'metal'; // the default cover in use
   let token = 0;
   let sampler = null;
   const pickCover = coverPicker();
@@ -60,7 +60,7 @@ export function createArt() {
     placeholder.classList.add('on');
     for (const img of imgs) img.classList.remove('on');
     tile.dataset.art = 'none';
-    paintBackdrop(themePixels(theme));
+    paintBackdrop(blendPixels(COVER_COLORS[cover]));
   }
 
   function samplePixels(img) {
@@ -89,7 +89,7 @@ export function createArt() {
       imgs[frontImg].classList.remove('on');
       placeholder.classList.remove('on');
       tile.dataset.art = 'yes';
-      paintBackdrop(pixels ?? themePixels(theme));
+      paintBackdrop(pixels ?? blendPixels(COVER_COLORS[cover]));
       frontImg = next;
     };
     img.onerror = () => {
@@ -111,15 +111,11 @@ export function createArt() {
     },
     /** The show's mood, with every state; it chooses which default cover shows while there is no artwork. */
     setMood(moment) {
-      const cover = pickCover(moment);
-      if (placeholder.dataset.cover !== cover) placeholder.dataset.cover = cover;
-    },
-    /** The light theme's colours: the backdrop follows them while there is no artwork (the default cover keeps its own). */
-    setTheme(colors) {
-      const key = JSON.stringify(colors ?? []);
-      if (key === JSON.stringify(theme)) return;
-      theme = Array.isArray(colors) ? colors : [];
-      if (shown === null) paintBackdrop(themePixels(theme));
+      const next = pickCover(moment);
+      if (next === cover) return;
+      cover = next;
+      placeholder.dataset.cover = cover;
+      if (shown === null) paintBackdrop(blendPixels(COVER_COLORS[cover]));
     },
     get shown() {
       return shown;
