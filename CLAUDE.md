@@ -41,6 +41,7 @@ These override any skill or plugin.
 - The owner keeps the live show running on port 4100 while you work. Never stop it, bind port 4100, or edit live files while it plays unless your task is to put something live.
 - ESP32: never change WLED settings. Manual tests only with GET, live view and dim DDP.
 - Sound: never record, store or print audio (feature traces are fine). Never change Windows sound settings, default devices or volume.
+  Exception: the PC page's "Measure with microphone" (Light timing) may listen to the PC microphone, only while the owner runs it, and keeps only click times in memory. No microphone sound is stored, sent or printed, and nothing else may use the microphone without asking.
 - No new dependencies or downloads without asking. Only `ws` is installed.
 - Every flash goes through the limiter: off 3, soft 4, full 10 a second, for the whole strip and each quarter. Tests count flashes with an independent counter.
 - Concert and Legacy have fingerprint tests; if a change is meant to alter them, say so and update the fingerprint.

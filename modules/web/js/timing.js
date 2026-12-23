@@ -1,6 +1,7 @@
 import { $, setText } from './dom.js';
 import { sameValue } from './resets.js';
 import { BatchSender } from './sync.js';
+import { measureLag, micResultText } from './mic-sync.js';
 
 // Server clock minus page clock, from the ping that came back fastest.
 export class ClockOffset {
@@ -46,6 +47,9 @@ export function createTiming({ send, resets, isPhone = () => false }) {
   let checking = false;
   let range = { min: 0, max: 0 }; // from the server's hello
   let clicks = [];
+  let delayActive = 0; // Delayed mode's seconds in force, from state.delay
+  let mic = null; // the microphone check while it listens: only click times are kept
+  let workletReady = false;
 
   const min = () => (mode === 'live' ? 0 : range.min);
   const clamp = (ms) => Math.max(min(), Math.min(range.max, Math.round(ms)));
@@ -113,9 +117,107 @@ export function createTiming({ send, resets, isPhone = () => false }) {
     const base = audio.currentTime;
     for (const at of clickTimes(plan, clock)) {
       const ahead = (at - nowLocal) / 1000;
-      if (ahead >= 0) click(base + ahead);
+      if (ahead >= 0) {
+        click(base + ahead);
+        mic?.clicks.push(base + ahead);
+      }
     }
   }
+
+  const micButton = $('sync-mic');
+  const micResult = $('sync-mic-result');
+
+  function showResult(text) {
+    setText(micResult, text);
+    micResult.hidden = !text;
+  }
+
+  function paintMic() {
+    micButton.setAttribute('aria-pressed', String(Boolean(mic)));
+    setText(micButton, mic ? 'Stop measuring' : 'Measure with microphone');
+  }
+
+  function stopMic() {
+    if (!mic) return;
+    clearTimeout(mic.timer);
+    mic.node.port.onmessage = null;
+    mic.source.disconnect();
+    mic.node.disconnect();
+    for (const track of mic.stream.getTracks()) track.stop();
+    const done = mic;
+    mic = null;
+    paintMic();
+    return done;
+  }
+
+  // The clicks keep coming for the delay after the check stops (they go through the cable too).
+  function finishMic() {
+    if (!mic || mic.finishing) return;
+    mic.finishing = true;
+    const waitMs = (mic.delay + 0.6) * 1000;
+    mic.timer = setTimeout(() => {
+      const done = stopMic();
+      const result = measureLag({ clicks: done.clicks, onsets: done.onsets, delay: done.delay, inputLatency: done.inputLatency, periodMs: done.periodMs });
+      const was = value[done.mode];
+      if (result.ok && mode === done.mode) {
+        set(result.ms);
+        sender.flush();
+      }
+      showResult(micResultText(result, { set: value[done.mode], was }));
+    }, waitMs);
+  }
+
+  async function startMic() {
+    if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return showResult(micResultText({ ok: false, problem: 'unsupported' }));
+    audio ??= new (window.AudioContext ?? window.webkitAudioContext)();
+    let stream;
+    try {
+      await audio.resume?.();
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      if (!workletReady) {
+        await audio.audioWorklet.addModule(new URL('./mic-worklet.js', import.meta.url));
+        workletReady = true;
+      }
+    } catch (err) {
+      for (const track of stream?.getTracks() ?? []) track.stop();
+      return showResult(micResultText({ ok: false, problem: err?.name === 'NotAllowedError' || err?.name === 'SecurityError' ? 'denied' : 'unsupported' }));
+    }
+    const source = audio.createMediaStreamSource(stream);
+    const band = audio.createBiquadFilter(); // the click is a 1 kHz beep: keep that band, drop the rest of the room
+    band.type = 'bandpass';
+    band.frequency.value = 1000;
+    band.Q.value = 1.5;
+    const node = new AudioWorkletNode(audio, 'mic-clicks');
+    const mute = audio.createGain();
+    mute.gain.value = 0;
+    source.connect(band).connect(node).connect(mute).connect(audio.destination);
+    const latency = stream.getAudioTracks()[0]?.getSettings?.().latency;
+    mic = {
+      stream, source, node, clicks: [], onsets: [], mode, delay: mode === 'delayed' ? delayActive : 0,
+      inputLatency: Number.isFinite(latency) ? latency : 0.01, periodMs: 500, started: false, finishing: false, timer: null,
+    };
+    node.port.onmessage = (event) => mic?.onsets.push(event.data);
+    mic.timer = setTimeout(() => {
+      if (mic && !mic.started) {
+        stopMic();
+        showResult("Sync check didn't start, so there was nothing to measure.");
+      }
+    }, 4000);
+    paintMic();
+    showResult('Listening for the clicks. Keep the room quiet for about 20 seconds.');
+    for (let i = 0; i < 5; i++) setTimeout(ping, i * 120);
+    if (!checking) send({ type: 'syncCheck', on: true });
+  }
+
+  micButton.addEventListener('click', () => {
+    if (mic) {
+      stopMic();
+      showResult('');
+      if (checking) send({ type: 'syncCheck', on: false });
+      return;
+    }
+    startMic();
+  });
 
   const button = $('sync-check');
   button.addEventListener('click', () => {
@@ -157,6 +259,7 @@ export function createTiming({ send, resets, isPhone = () => false }) {
       mode = state.timing.mode === 'delayed' ? 'delayed' : 'live';
       if (!held) value = { live: state.timing.live, delayed: state.timing.delayed };
       paint();
+      delayActive = Number(state.delay?.active) || 0;
       const sc = state.syncCheck;
       checking = Boolean(sc?.on);
       if (!checking && clicks.length) silence();
@@ -164,8 +267,14 @@ export function createTiming({ send, resets, isPhone = () => false }) {
       setText(button, checking ? 'Stop sync check' : 'Sync check');
       if (checking && audio && sc.id !== playedId) {
         playedId = sc.id;
+        if (mic) {
+          mic.started = true;
+          mic.periodMs = sc.periodMs ?? 500;
+          clearTimeout(mic.timer);
+        }
         schedule(sc);
       }
+      if (!checking && mic?.started) finishMic();
     },
     applyPong(message) {
       clock.sample(message.t, message.server);
