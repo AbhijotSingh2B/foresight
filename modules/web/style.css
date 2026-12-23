@@ -592,3 +592,24 @@ section > .b.reset-all { display: flex; }
 .speaker-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: 0.875rem; }
 .speaker-preset { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: 0.875rem; }
 .speaker-state { margin-inline-start: auto; }
+
+/* Guided setup: one card per check, a status word (never colour alone), one line, and the buttons that fix it. */
+.setup-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); font-size: 0.875rem; color: var(--warn); }
+.wiz { list-style: none; display: grid; gap: var(--s3); padding: 0; margin: 0; }
+.wiz-item { display: grid; gap: var(--s2); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-left-width: 0.25rem; border-radius: var(--radius); background: var(--surface); min-width: 0; }
+.wiz-item[data-status="ok"] { border-left-color: var(--ok); }
+.wiz-item[data-status="todo"] { border-left-color: var(--warn); }
+.wiz-item[data-status="problem"] { border-left-color: var(--error); }
+.wiz-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); }
+.wiz-title { font-size: 1rem; font-weight: 600; }
+.wiz-status { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.wiz-item[data-status="problem"] .wiz-status { color: var(--error); }
+.wiz-item[data-status="todo"] .wiz-status { color: var(--warn); }
+.wiz-item[data-status="ok"] .wiz-status { color: var(--ok); }
+.wiz-opt { font-size: 0.75rem; color: var(--muted); }
+.wiz-line { font-size: 0.875rem; color: var(--text); overflow-wrap: anywhere; }
+.wiz-scan { display: grid; gap: var(--s2); padding: var(--s3) var(--s4); border: 1px dashed var(--line); border-radius: var(--radius); }
+.wiz-found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); font-size: 0.875rem; }
+.b.chip.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+a.b.chip { text-decoration: none; }
+body[data-page="setup"] .setup-nudge { display: none; }

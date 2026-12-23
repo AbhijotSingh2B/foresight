@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import dgram from 'node:dgram';
 import { typeFromWled } from '../leds/index.js';
-import { getJson, looksLikeWled, normaliseMac, scanSubnet, subnetOf } from './scan.js';
+import { getJson, looksLikeWled, normaliseMac, scanAll, scanSubnet, subnetOf } from './scan.js';
 
 const DDP_PORT = 4048;
 const MAX_UDP_BACKLOG = 8;
@@ -80,6 +80,28 @@ export class WledDevice extends EventEmitter {
       }
     }
     if (!this.#closed) this.#pollTimer = setTimeout(() => this.#poll(), this.#options.pollMs);
+  }
+
+  /** Every WLED device on the local network (GET /json/info only); for the setup wizard. */
+  async scan() {
+    const subnet = subnetOf(this.#host);
+    if (!subnet || this.#closed) return [];
+    const { httpPort, scanTimeoutMs, scanConcurrency } = this.#options;
+    return scanAll({ subnet, port: httpPort, timeoutMs: scanTimeoutMs, concurrency: scanConcurrency, signal: this.#abort.signal });
+  }
+
+  /** Follows another WLED device from now on (the owner chose it in setup). Resolves to the new status. */
+  async retarget(host) {
+    if (this.#closed || typeof host !== 'string') return this.#status;
+    this.#host = host;
+    this.#mac = null;
+    this.#failures = 0;
+    this.#setStatus({ ...BLANK_STATUS, host, mac: null });
+    clearTimeout(this.#pollTimer);
+    this.#pollTimer = null;
+    await this.#poll(true);
+    this.#restartWatching();
+    return this.#status;
   }
 
   async #readDevice() {

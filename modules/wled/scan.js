@@ -45,3 +45,23 @@ export async function scanSubnet({ subnet, port, mac, timeoutMs, concurrency, si
   await Promise.all(Array.from({ length: concurrency }, worker));
   return found;
 }
+
+// Probes every address in the /24 and returns every WLED device that answers, as [{ host, name, mac, count, version }].
+export async function scanAll({ subnet, port, timeoutMs, concurrency, signal }) {
+  const addresses = Array.from({ length: 254 }, (_, i) => `${subnet}.${i + 1}`);
+  const found = [];
+  const worker = async () => {
+    while (!signal.aborted) {
+      const host = addresses.shift();
+      if (host === undefined) return;
+      try {
+        const info = await getJson(`http://${host}:${port}/json/info`, timeoutMs, signal);
+        if (looksLikeWled(info)) found.push({ host, name: String(info.name ?? ''), mac: String(info.mac ?? ''), count: info.leds.count, version: info.ver });
+      } catch {
+        // an address with nothing on it is the normal case
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  return found.sort((a, b) => Number(a.host.split('.').pop()) - Number(b.host.split('.').pop()));
+}

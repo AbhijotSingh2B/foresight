@@ -7,6 +7,8 @@ d.status               // { connected, host, name, version, count, typeId, brigh
 await d.releaseOverride()  // POST {lor:0} to /json/state: ends WLED's live override so DDP is heard again; false when offline or refused
 d.send(packets)        // UDP 4048, never queues, never throws
 d.watchPixels(fn) / d.stopWatching()      // live pixels from WLED's web socket: fn(Uint8Array rgb)
+await d.scan()         // [{ host, name, mac, count, version }]: every WLED on the local /24 (GET /json/info only), for the setup wizard
+await d.retarget(host) // follow another device from now on; resolves to the new status
 await d.close()
 ```
 

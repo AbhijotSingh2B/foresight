@@ -8,7 +8,7 @@ const MAX_MESSAGES_PER_SECOND = 100;
 
 /** Web socket clients: pages and phones. */
 export class LiveHub {
-  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, eventLog = null, log = () => {}, maxClients = 16, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
+  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, setup = null, eventLog = null, log = () => {}, maxClients = 16, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
     this.version = version;
     this.loop = loop;
     this.phone = phone;
@@ -16,6 +16,8 @@ export class LiveHub {
     this.guest = guest;
     this.airplay = airplay;
     this.speakers = speakers;
+    this.setup = setup;
+    setup?.on('change', () => this.#broadcastSetup());
     this.log = log;
     this.eventLog = eventLog;
     if (eventLog) eventLog.onLine = (line) => this.#broadcastJson({ type: 'log', line });
@@ -68,6 +70,7 @@ export class LiveHub {
       phone: this.phone.info(client.local),
       airplay: client.local ? this.airplay?.info() ?? null : null,
       speakers: client.local ? this.speakers?.info() ?? null : null,
+      setup: this.setup?.info(client.local) ?? null,
       isPhone: !client.local,
       log: this.eventLog?.lines ?? [],
     });
@@ -80,6 +83,10 @@ export class LiveHub {
     const forLocal = JSON.stringify({ ...state, phone: this.phone.info(true), airplay: this.airplay?.info() ?? null, speakers: this.speakers?.info() ?? null });
     const forPhone = JSON.stringify({ ...state, phone: this.phone.info(false) });
     for (const client of this.clients) this.#sendIfFree(client, client.local ? forLocal : forPhone);
+  }
+
+  #broadcastSetup() {
+    for (const client of this.clients) this.#send(client, { type: 'setup', setup: this.setup.info(client.local) });
   }
 
   dropPhones() {
@@ -139,6 +146,12 @@ export class LiveHub {
       case 'airplay': if (client.local && this.airplay) this.airplay.setOn(msg.on); break;
       case 'speakers': if (client.local && this.speakers) this.speakers.set(msg.list); break;
       case 'speakerPreset': if (client.local && this.speakers) (msg.action === 'save' ? this.speakers.savePreset(msg.name) : this.speakers.forgetPreset(msg.name)); break;
+      case 'setupScan': if (client.local) this.setup?.scan(); break;
+      case 'setupRecheck': if (client.local) this.setup?.recheck(); break;
+      case 'setupUse': if (client.local) this.setup?.useDevice(msg.host); break;
+      case 'setupAnswer': this.setup?.answer(msg.id); break;
+      case 'setupSpeaker': if (client.local) this.setup?.setSpeakerKind(msg.kind); break;
+      case 'setupDone': this.setup?.setDone(msg.on); break;
       case 'output': this.loop.setOutput(msg.on); break;
       case 'reconnectDdp': if (client.local) this.loop.reconnectDdp(); break;
       case 'watch':

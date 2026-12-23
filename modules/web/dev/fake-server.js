@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import AUTO_CONFIG from '../../pick/config.js';
 import { SYSTEMS as REAL_SYSTEMS } from '../../show/systems/index.js';
+import { SPEAKER_KINDS, buildChecklist, remaining } from '../../server/setup-checks.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
@@ -68,8 +69,9 @@ const PER_METRE = [30, 60, 96, 144];
 const METRES = [1, 2, 3, 4, 5];
 
 // SONG=3 pins the long title. DELAY=off leaves `state.delay` out, as a server without Delayed mode does. DELAY=problem sets a problem text.
-export function startFakeServer({ port = 4190, count: realCount = Number(process.env.LEDS) || 60, esp = process.env.ESP !== 'off', forcePhone = process.env.PHONE === '1', delayMode = process.env.DELAY ?? 'on' } = {}) {
+export function startFakeServer({ port = 4190, count: realCount = Number(process.env.LEDS) || 60, esp: espStart = process.env.ESP !== 'off', forcePhone = process.env.PHONE === '1', delayMode = process.env.DELAY ?? 'on' } = {}) {
   const settings = { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobeShape: 'auto', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeSteps: 'x...x...x...x...' };
+  let esp = espStart;
   const delay = { on: false, seconds: 1.5 };
   // The real strip's count while the (pretend) ESP32 is connected, else the preview strip chosen on the page.
   const preview = { perMetre: 30, metres: 1 };
@@ -78,6 +80,18 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
   let count = realCount;
   const syncCount = () => { count = esp ? realCount : preview.perMetre * preview.metres; };
   syncCount();
+  // Guided setup: the real checklist over pretend facts. MIC=denied shows the Windows microphone problem; SCAN=none finds nothing.
+  const wizard = { done: false, answered: [], speakerKind: '', mic: process.env.MIC === 'denied' ? 'denied' : 'allowed', scan: { running: false, found: [] }, airplay: false };
+  const setupInfo = (isPhone) => {
+    const st = state();
+    const items = buildChecklist({
+      wled: st.wled, audio: st.audio, delay: st.delay ?? { on: false }, power: st.power, genre: st.genre, timing: st.timing, previewStrip: st.previewStrip,
+      speakers: { cable: true, list: [] }, airplay: { on: wizard.airplay, name: 'Light show', status: wizard.airplay ? 'ready' : 'off', exe: 'C:/uxplay/uxplay.exe' },
+      phone: isPhone ? null : phoneInfo(), mic: wizard.mic, setup: wizard, scan: wizard.scan, local: !isPhone,
+    });
+    return { done: wizard.done, first: process.env.FIRST === '1' && !wizard.done, remaining: remaining(items), problems: items.filter((i) => i.status === 'problem').length, mic: wizard.mic, scan: isPhone ? { running: false, found: [] } : wizard.scan, items };
+  };
+  const pushSetup = () => { for (const ws of clients) if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'setup', setup: setupInfo(ws.isPhone) })); };
   const phoneInfo = () => ({ on: world.phone, url: 'http://192.168.1.20:4100', pin: '4821' });
   const watchers = new Set();
   const clients = new Set();
@@ -275,8 +289,9 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
 
   wss.on('connection', (ws, req) => {
     const isPhone = forcePhone || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+    ws.isPhone = isPhone;
     clients.add(ws);
-    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, auto: AUTO, systemSliders: world.systemSliders, teachSongs: world.teachSongs, version: VERSION, previewStrip: { ...preview, count, real: esp }, defaults: { show: { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeShape: 'auto', strobeSteps: 'x...x...x...x...' }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: 1.5 }, timing: { live: 0, delayed: 0 }, powerLimit: 0 }, timingRange: { min: -300, max: 300 }, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), isPhone }));
+    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, auto: AUTO, systemSliders: world.systemSliders, teachSongs: world.teachSongs, version: VERSION, previewStrip: { ...preview, count, real: esp }, defaults: { show: { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeShape: 'auto', strobeSteps: 'x...x...x...x...' }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: 1.5 }, timing: { live: 0, delayed: 0 }, powerLimit: 0 }, timingRange: { min: -300, max: 300 }, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), setup: setupInfo(isPhone), isPhone }));
     ws.on('message', (data) => {
       let message;
       try { message = JSON.parse(data.toString()); } catch { return; }
@@ -299,6 +314,19 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
           syncCount();
           break;
         case 'sim': world.ledType = message.typeId; break;
+        case 'setupScan':
+          wizard.scan = { running: true, found: [] };
+          setTimeout(() => { wizard.scan = { running: false, found: process.env.SCAN === 'none' ? [] : [{ host: '192.168.1.50', name: 'WLED', count: 30 }, { host: '192.168.1.52', name: 'WLED-desk', count: 60 }] }; pushSetup(); }, 1500);
+          break;
+        case 'setupRecheck': wizard.mic = process.env.MIC === 'denied' && !wizard.fixed ? 'denied' : 'allowed'; wizard.fixed = true; break;
+        case 'setupUse': esp = true; syncCount(); break;
+        case 'setupAnswer': if (!wizard.answered.includes(message.id)) wizard.answered.push(message.id); break;
+        case 'setupSpeaker':
+          wizard.speakerKind = message.kind; if (!wizard.answered.includes('speakers')) wizard.answered.push('speakers');
+          delay.on = true; world.timing.delayed = SPEAKER_KINDS[message.kind]?.ms ?? 0;
+          break;
+        case 'setupDone': wizard.done = message.on === true; break;
+        case 'airplay': wizard.airplay = message.on === true; break;
         case 'output': world.output = Boolean(message.on); break;
         case 'watch': if (message.on) watchers.add(ws); else watchers.delete(ws); break;
         case 'phone': world.phone = Boolean(message.on); break;
@@ -333,6 +361,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
 
   const timers = [
     setInterval(broadcastFrames, 25),
+    setInterval(pushSetup, 500),
     setInterval(broadcastEsp, 80),
     setInterval(() => {
       sendAll(state());

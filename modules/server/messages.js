@@ -2,6 +2,7 @@ import { DELAY_RANGE, TIMING_MODES, validTiming } from './lookahead.js';
 import { POWER_LIMIT_RANGE } from './power.js';
 import { cleanSpeakers, validSpeakerList } from './speakers.js';
 import { validPreviewStrip } from './preview-strip.js';
+import { ANSWER_IDS, SPEAKER_KINDS } from './setup-checks.js';
 
 export const MAX_MESSAGE_BYTES = 4096;
 
@@ -9,6 +10,8 @@ const HOLD_PADS = ['strobe', 'blackout'];
 const PADS = [...HOLD_PADS, 'burst', 'drop'];
 const STROBE_MODES = ['off', 'soft', 'full'];
 const NAME = /^[\w .-]{1,40}$/;
+const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+const isHost = (v) => typeof v === 'string' && IPV4.test(v) && v.split('.').every((n) => Number(n) <= 255);
 
 const unit = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
 const name = (v) => typeof v === 'string' && NAME.test(v);
@@ -67,6 +70,8 @@ export function parseMessage(data, ledTypes) {
     case 'tap':
     case 'notDrop':
     case 'reconnectDdp':
+    case 'setupScan':
+    case 'setupRecheck':
       return { type: msg.type };
     case 'sim':
       if (msg.typeId === null || (typeof msg.typeId === 'string' && Object.hasOwn(ledTypes, msg.typeId))) {
@@ -106,6 +111,12 @@ export function parseMessage(data, ledTypes) {
       const ok = typeof msg.name === 'string' && msg.name.trim().length > 0 && msg.name.length <= 200;
       return ok && ['save', 'forget'].includes(msg.action) ? { type: 'speakerPreset', action: msg.action, name: msg.name } : null;
     }
+    case 'setupUse':
+      return isHost(msg.host) ? { type: 'setupUse', host: msg.host } : null;
+    case 'setupAnswer':
+      return ANSWER_IDS.includes(msg.id) ? { type: 'setupAnswer', id: msg.id } : null;
+    case 'setupSpeaker':
+      return typeof msg.kind === 'string' && Object.hasOwn(SPEAKER_KINDS, msg.kind) ? { type: 'setupSpeaker', kind: msg.kind } : null;
     case 'system':
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
     case 'remember':
@@ -116,6 +127,7 @@ export function parseMessage(data, ledTypes) {
     case 'watch':
     case 'phone':
     case 'airplay':
+    case 'setupDone':
       return typeof msg.on === 'boolean' ? { type: msg.type, on: msg.on } : null;
     default:
       return null;

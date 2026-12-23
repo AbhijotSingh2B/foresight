@@ -36,6 +36,7 @@
   </header>
 
   <div class="banner" id="banner" role="status" aria-live="polite"></div>
+  <p class="setup-nudge" id="setup-nudge" hidden><span id="setup-nudge-text"></span> <button type="button" class="b chip" id="setup-nudge-open">Open guided setup</button></p>
 
   <!-- Now playing: what is on, and the controls for it. -->
   <div class="now">
@@ -153,7 +154,8 @@
   <div class="panel setup" id="panel-setup" role="tabpanel" aria-labelledby="tab-setup" hidden>
     <div class="setup-shell">
       <div class="sg-nav" id="sg-nav" role="tablist" aria-label="Setup group">
-        <button type="button" class="sg-tab" role="tab" id="sgtab-lights" aria-controls="sg-lights" aria-selected="true">Lights</button>
+        <button type="button" class="sg-tab" role="tab" id="sgtab-guide" aria-controls="sg-guide" aria-selected="true">Start here</button>
+        <button type="button" class="sg-tab" role="tab" id="sgtab-lights" aria-controls="sg-lights" aria-selected="false" tabindex="-1">Lights</button>
         <button type="button" class="sg-tab" role="tab" id="sgtab-sound" aria-controls="sg-sound" aria-selected="false" tabindex="-1">Sound</button>
         <button type="button" class="sg-tab" role="tab" id="sgtab-music" aria-controls="sg-music" aria-selected="false" tabindex="-1">Music sources</button>
         <button type="button" class="sg-tab" role="tab" id="sgtab-device" aria-controls="sg-device" aria-selected="false" tabindex="-1">Device</button>
@@ -161,7 +163,15 @@
       </div>
 
       <div class="sg-body">
-        <div class="sg" id="sg-lights" role="tabpanel" aria-labelledby="sgtab-lights">
+        <div class="sg" id="sg-guide" role="tabpanel" aria-labelledby="sgtab-guide">
+          <header class="sg-head"><h2 class="sg-title" id="sgh-guide" tabindex="-1">Start here</h2><p class="hint" id="setup-progress" role="status">Checking.</p></header>
+          <p class="hint">Each card says what is wrong and what to press. Every setting is still in the other groups.</p>
+          <div class="wiz-scan" id="setup-scan" hidden></div>
+          <ol class="wiz" id="setup-items" aria-label="Setup checklist"></ol>
+          <div class="btn-row"><button type="button" class="b" id="setup-done" hidden>Mark setup as finished</button></div>
+        </div>
+
+        <div class="sg" id="sg-lights" role="tabpanel" aria-labelledby="sgtab-lights" hidden>
           <header class="sg-head"><h2 class="sg-title" id="sgh-lights" tabindex="-1">Lights</h2><p class="hint">How the show looks. Quick looks set several things at once.</p></header>
           <div class="sg-cols">
             <section aria-labelledby="h-looks">

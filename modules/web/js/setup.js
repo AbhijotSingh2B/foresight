@@ -1,0 +1,96 @@
+import { $, make, setText } from './dom.js';
+import { messagesFor, nudgeText, progressText, usable } from './setup-actions.js';
+
+const STATUS_WORDS = { ok: 'Done', todo: 'To do', problem: 'Fix this' };
+
+/**
+ * The guided setup (Setup, Start here). The server sends a checklist; each item is one card: a status word,
+ * one line saying what is wrong, and the buttons that fix it. `onOpen` jumps to the full settings of a group.
+ */
+export function createSetup({ send, isPhone = () => false, context = () => ({}), openGroup = () => {} }) {
+  const list = $('setup-items');
+  const progress = $('setup-progress');
+  const scanBox = $('setup-scan');
+  const nudge = $('setup-nudge');
+  let setup = null;
+  let shape = '';
+
+  const press = (id) => {
+    for (const message of messagesFor(id, context())) send(message);
+  };
+
+  function button(label, id, primary = false) {
+    const b = make('button', primary ? 'b chip primary' : 'b chip', label);
+    b.type = 'button';
+    b.addEventListener('click', () => press(id));
+    return b;
+  }
+
+  function card(item) {
+    const phone = isPhone();
+    const root = make('li', 'wiz-item');
+    root.dataset.status = item.status;
+    const head = make('div', 'wiz-head');
+    head.append(make('span', 'wiz-status', STATUS_WORDS[item.status] ?? ''), make('h4', 'wiz-title', item.title));
+    if (item.optional) head.append(make('span', 'wiz-opt', 'Optional'));
+    root.append(head, make('p', 'wiz-line', item.line));
+    if (!usable(item, phone)) {
+      if (item.status !== 'ok') root.append(make('p', 'hint', 'Finish this one on the PC.'));
+      return root;
+    }
+    const row = make('div', 'btn-row');
+    item.actions.forEach((a, i) => row.append(button(a.label, a.id, i === 0 && item.status !== 'ok')));
+    if (item.link) {
+      const a = make('a', 'b chip', item.linkLabel || 'Open');
+      a.href = item.link;
+      row.append(a);
+    }
+    if (row.childElementCount) root.append(row);
+    return root;
+  }
+
+  function paintScan() {
+    const found = setup?.scan?.found ?? [];
+    scanBox.hidden = isPhone() || (!setup?.scan?.running && !found.length);
+    scanBox.replaceChildren();
+    if (scanBox.hidden) return;
+    scanBox.append(make('h4', 'wiz-title', setup.scan.running ? 'Looking on your Wi-Fi' : `Found ${found.length} on your Wi-Fi`));
+    for (const d of found) {
+      const row = make('div', 'wiz-found');
+      row.append(make('span', '', `${d.name || 'WLED'}  ${d.host}  ${d.count} LEDs`));
+      const b = make('button', 'b chip', 'Use this one');
+      b.type = 'button';
+      b.addEventListener('click', () => send({ type: 'setupUse', host: d.host }));
+      row.append(b);
+      scanBox.append(row);
+    }
+  }
+
+  function paint() {
+    setText(progress, progressText(setup));
+    const key = JSON.stringify([setup?.items, isPhone()]);
+    if (key !== shape) {
+      shape = key;
+      list.replaceChildren(...(setup?.items ?? []).map(card));
+    }
+    paintScan();
+    $('setup-done').hidden = !setup || isPhone();
+    setText($('setup-done'), setup?.done ? 'Show the guide as unfinished' : 'Mark setup as finished');
+    const text = nudgeText(setup);
+    nudge.hidden = !text;
+    setText($('setup-nudge-text'), text);
+  }
+
+  $('setup-done').addEventListener('click', () => send({ type: 'setupDone', on: !setup?.done }));
+  $('setup-nudge-open').addEventListener('click', () => openGroup());
+
+  return {
+    apply(next) {
+      setup = next && typeof next === 'object' ? next : null;
+      paint();
+    },
+    get info() {
+      return setup;
+    },
+  };
+}

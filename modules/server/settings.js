@@ -5,6 +5,7 @@ import { DELAY_DEFAULT, DELAY_RANGE, clampTiming, validTiming } from './lookahea
 import { POWER_LIMIT_RANGE } from './power.js';
 import { cleanPresets, cleanSpeakers } from './speakers.js';
 import { cleanPreviewStrip } from './preview-strip.js';
+import { ANSWER_IDS, SPEAKER_KINDS } from './setup-checks.js';
 
 export const SHOW_DEFAULTS = {
   theme: 'neon',
@@ -76,6 +77,11 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
     },
     speakers: cleanSpeakers(saved.speakers),
     speakerPresets: cleanPresets(saved.speakerPresets),
+    setup: {
+      done: saved.setup?.done === true,
+      answered: Array.isArray(saved.setup?.answered) ? ANSWER_IDS.filter((id) => saved.setup.answered.includes(id)) : [],
+      speakerKind: Object.hasOwn(SPEAKER_KINDS, saved.setup?.speakerKind) ? saved.setup.speakerKind : '',
+    },
     powerLimit: isInt(saved.powerLimit, POWER_LIMIT_RANGE.min, POWER_LIMIT_RANGE.max) ? saved.powerLimit : 0,
   };
 
@@ -94,6 +100,8 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
   };
   return {
     data,
+    // No settings file yet: this is the first run, so the page opens the guided setup by itself.
+    fresh: Object.keys(saved).length === 0,
     save() {
       timer ??= setTimeout(write, delayMs);
     },

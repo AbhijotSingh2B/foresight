@@ -15,6 +15,7 @@ import { ACCENTS, createAccentPicker } from './accent.js';
 import { createPages } from './pages.js';
 import { createSetupGroups } from './setup-groups.js';
 import { createArt } from './art.js';
+import { createSetup } from './setup.js';
 import { createStripSize } from './strip-size.js';
 
 let connection = 'connecting';
@@ -54,8 +55,21 @@ controls.resets.add({
   reset: () => accentPicker.choose(ACCENTS[0].value),
 });
 controls.resets.addSection({ name: 'Accent colour', host: $('sec-accent'), ids: ['accent'] });
-createPages();
-createSetupGroups();
+const pages = createPages();
+const groups = createSetupGroups();
+let lastWled = null;
+const isPhone = () => document.body.dataset.phone === 'true';
+const setup = createSetup({
+  send,
+  isPhone,
+  context: () => ({ count: lastWled?.count, seconds: lastDelay?.seconds }),
+  openGroup: () => {
+    pages.select('setup');
+    groups.select('guide', { jump: true });
+  },
+});
+let lastDelay = null;
+let firstRunShown = false;
 const preview = createPreview({ canvas: $('preview'), note: $('preview-note'), frame: $('preview-frame') });
 
 const viewSwitch = segmented($('view-switch'), {
@@ -201,6 +215,16 @@ function handleMessage(message) {
       document.body.dataset.phone = message.isPhone ? 'true' : 'false';
       controls.applyHello(message);
       speakers.apply(message.speakers);
+      setup.apply(message.setup);
+      if (!message.isPhone && message.setup && message.setup.first && !firstRunShown) {
+        firstRunShown = true;
+        let chosen = null;
+        try { chosen = localStorage.getItem('lightshow.page'); } catch { /* blocked store */ }
+        if (!chosen) {
+          pages.select('setup', { remember: false });
+          groups.select('guide');
+        }
+      }
       themes = Array.isArray(message.themes) ? message.themes : [];
       paintTheme(message.settings?.theme);
       stripSize.apply(message.previewStrip);
@@ -213,7 +237,12 @@ function handleMessage(message) {
       controls.applySettings(message.settings ?? {});
       if (message.settings?.theme) paintTheme(message.settings.theme);
       break;
+    case 'setup':
+      setup.apply(message.setup);
+      break;
     case 'state':
+      lastWled = message.wled;
+      lastDelay = message.delay;
       status.apply(message);
       transport.apply(message);
       art.apply(message.song);

@@ -1,6 +1,6 @@
 import { $ } from './dom.js';
 
-export const GROUPS = ['lights', 'sound', 'music', 'device', 'advanced'];
+export const GROUPS = ['guide', 'lights', 'sound', 'music', 'device', 'advanced'];
 const KEY = 'lightshow.setupGroup';
 /** From this width (900 px) every group shows on one page and the list on the side only jumps to a group. */
 export const WIDE_QUERY = '(min-width: 56.25rem)';
