@@ -149,8 +149,8 @@ export function buildChecklist(input) {
   }
   if (local) {
     items.push(setup.answered.includes('launcher')
-      ? item('launcher', 'music', 'ok', 'Start the show next time', 'Start it with the Light show Controller icon on the Desktop. See docs/launcher.md.', [], { optional: true })
-      : item('launcher', 'music', 'todo', 'Start the show next time', 'Start the show from the Desktop icon next time, with no terminal. Press Make shortcuts to put the Light show Controller icon on the Desktop. It starts the show for you and can stop or restart it and each service. It does not start at login.', [act('make-shortcuts', 'Make shortcuts'), act('answer:launcher', 'Got it')], { optional: true, needsPc: true }));
+      ? item('launcher', 'music', 'ok', 'Start the show next time', 'Start it with the Foresight icon on the Desktop. See docs/launcher.md.', [], { optional: true })
+      : item('launcher', 'music', 'todo', 'Start the show next time', 'Start the show from the Desktop icon next time, with no terminal. Press Make shortcuts to put the Foresight icon on the Desktop. It starts the show for you and can stop or restart it and each service. It does not start at login.', [act('make-shortcuts', 'Make shortcuts'), act('answer:launcher', 'Got it')], { optional: true, needsPc: true }));
   }
   // Problems first, then choices, then what is done; the order inside each stays as written.
   const rank = { problem: 0, todo: 1, ok: 2 };

@@ -1,4 +1,4 @@
-"""The Light show Controller: one small window to start, stop and watch the whole show.
+"""Foresight: one small window to start, stop and watch the whole show.
 
 It starts the show for you when it is not running, has Start / Stop / Restart / Open page for the show itself, and
 below that the connected services (AirPlay, audio helper, ESP32 stream, phone remote, genre lookup), each with its own
@@ -24,6 +24,9 @@ import sys
 import threading
 import time
 import webbrowser
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import logo  # noqa: E402
 
 
 class WebSocket:
@@ -146,15 +149,14 @@ def stop_show(port):
     subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Port', str(port)], creationflags=NO_WINDOW, timeout=30)
 
 
-def draw_logo(canvas):
-    """The show's mark: a blue and a red circle overlapping in white, on black (the same as the page's cover and the icon)."""
-    canvas.create_oval(4, 4, 30, 30, fill='#1f3fff', outline='')
-    canvas.create_oval(14, 14, 40, 40, fill='#e8192c', outline='')
-    # the overlap: points inside both circles, drawn as a white lens
-    for y in range(14, 31):
-        for x in range(14, 31):
-            if (x - 17) ** 2 + (y - 17) ** 2 <= 13 ** 2 and (x - 27) ** 2 + (y - 27) ** 2 <= 13 ** 2:
-                canvas.create_line(x, y, x + 1, y, fill='#f7f5f0')
+def draw_logo(label):
+    """The Foresight mark (launcher/logo.py), drawn pixel by pixel into a tkinter image shown by `label`."""
+    import tkinter as tk
+    size = 44
+    image = tk.PhotoImage(width=size, height=size)
+    image.put(logo.photo_rows(size))
+    label.configure(image=image)
+    label.image = image  # keep a reference or tkinter drops the picture
 
 
 BG, PANEL, TEXT, MUTED, EDGE = '#0a0b0d', '#15171b', '#f2f4f7', '#b7bdc8', '#3a3f48'
@@ -187,7 +189,7 @@ def run_window(host, port, autostart=True):
     from tkinter import ttk
 
     root = tk.Tk()
-    root.title('Light show Controller')
+    root.title('Foresight')
     root.geometry('580x520')
     root.minsize(460, 300)
     apply_dark(root, ttk)
@@ -197,12 +199,12 @@ def run_window(host, port, autostart=True):
         pass  # no icon file or not Windows: the default feather is fine
     header = ttk.Frame(root, padding=(12, 10, 12, 0))
     header.pack(fill='x')
-    logo = tk.Canvas(header, width=44, height=44, highlightthickness=0, bg=BG)
-    logo.pack(side='left', padx=(0, 10))
-    draw_logo(logo)
+    mark = tk.Label(header, bd=0, bg=BG)
+    mark.pack(side='left', padx=(0, 10))
+    draw_logo(mark)
     heading = ttk.Frame(header)
     heading.pack(side='left', fill='x', expand=True)
-    ttk.Label(heading, text='Light show Controller', font=('Segoe UI', 14, 'bold')).pack(anchor='w')
+    ttk.Label(heading, text='Foresight', font=('Segoe UI', 14, 'bold')).pack(anchor='w')
     top = ttk.Label(heading, text='Looking for the show...')
     top.pack(anchor='w')
     bar = ttk.Frame(root, padding=(12, 0))
@@ -356,13 +358,13 @@ def main(argv):
     if '--once' in argv:
         print(json.dumps(read_services('127.0.0.1', port)))
         return 0
-    log(f'Controller opened (port {port})')
+    log(f'Foresight opened (port {port})')
     try:
         run_window('127.0.0.1', port, autostart='--no-autostart' not in argv)
     except BaseException:
-        log('Controller crashed: ' + traceback.format_exc())
+        log('Foresight crashed: ' + traceback.format_exc())
         raise
-    log('Controller closed')
+    log('Foresight closed')
     return 0
 
 

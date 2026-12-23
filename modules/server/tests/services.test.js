@@ -67,7 +67,7 @@ test('messages: only known services and verbs', () => {
 });
 
 const python = join(homedir(), '.venvs', 'wled-lightshow', 'Scripts', 'python.exe');
-test('the Controller script reads the real server over its web socket', { skip: !existsSync(python) }, async () => {
+test('Foresight script reads the real server over its web socket', { skip: !existsSync(python) }, async () => {
   const app = createApp({ modules: { Analyser: FakeAnalyser, Show: FakeShow, leds: makeLeds() }, dataDir: mkdtempSync(join(tmpdir(), 'services-')), port: 0, findAddress: async () => '127.0.0.2' });
   await app.start();
   try {
