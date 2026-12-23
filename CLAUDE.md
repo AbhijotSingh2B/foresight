@@ -33,6 +33,7 @@ Read this file first, then only the module you're changing. `docs/modules/<modul
 These override any skill or plugin.
 - Small change (one module, clear request): just do it, no brainstorming or written plan. Run only the tests for what you changed. Run `npm test` only if it's needed: the change reaches other modules or shared code, or the specific tests don't cover it.
 - Bug: find the cause before fixing, whatever the size.
+- Refactor as you go, any size: leave the code you change easy to maintain (no duplication, clear names, small files and functions) with tests still passing. No separate large refactor unless the owner asks.
 - Medium or big change (new feature, several modules, flash limiter, show loop): brainstorm and plan first, and run `npm test` once at the end. End with a red/green check: the tests for the change fail without it and pass with it.
 - Extra agents and code review: only for risky changes or when the owner asks.
 
