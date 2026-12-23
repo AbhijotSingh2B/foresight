@@ -159,6 +159,33 @@ def draw_logo(label):
     label.image = image  # keep a reference or tkinter drops the picture
 
 
+def find_shows():
+    """Every light show server on this PC (node running main.js), read with launcher/find-shows.ps1. [] on any problem."""
+    script = os.path.join(ROOT, 'launcher', 'find-shows.ps1')
+    try:
+        out = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], capture_output=True, text=True, creationflags=NO_WINDOW, timeout=20).stdout
+        data = json.loads(out or '[]')
+    except Exception:
+        return []
+    return data if isinstance(data, list) else [data]
+
+
+def describe_show(show):
+    """Short words for one detected show: where it listens, since when, and how it was started."""
+    ports = show.get('ports') or []
+    where = 'port ' + ', '.join(str(p) for p in sorted(ports)) if ports else 'starting (no port yet)'
+    parent = (show.get('parent') or '').lower()
+    cmd = (show.get('cmd') or '').lower()
+    how = 'watch mode (npm start)' if '--watch' in parent or '--watch' in cmd else 'Light show.bat' if 'light show.bat' in parent else 'a terminal or npm' if 'npm' in parent else 'Foresight or another launcher'
+    since = (show.get('started') or '')[11:16]
+    return f"{where}, since {since}, started by {how}"
+
+
+def stop_by_pid(pid):
+    script = os.path.join(ROOT, 'launcher', 'stop.ps1')
+    subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-ProcessId', str(int(pid))], creationflags=NO_WINDOW, timeout=30)
+
+
 BG, PANEL, TEXT, MUTED, EDGE = '#0a0b0d', '#15171b', '#f2f4f7', '#b7bdc8', '#3a3f48'
 
 
@@ -172,6 +199,7 @@ def apply_dark(root, ttk):
     style.configure('TLabel', background=BG, foreground=TEXT)
     style.configure('Muted.TLabel', background=BG, foreground=MUTED)
     style.configure('TSeparator', background=EDGE)
+    style.configure('Horizontal.TProgressbar', troughcolor=PANEL, background='#9ccbff', bordercolor=EDGE, lightcolor='#9ccbff', darkcolor='#9ccbff', thickness=6)
     style.configure('TButton', background=PANEL, foreground=TEXT, bordercolor=EDGE, focuscolor=EDGE, padding=(12, 5), relief='flat')
     style.map('TButton', background=[('disabled', BG), ('pressed', '#4a5262'), ('active', '#2f3440')], foreground=[('disabled', '#5b616c')], bordercolor=[('disabled', '#23262c')])
     try:
@@ -241,6 +269,17 @@ def run_window(host, port, autostart=True):
         for key, b in show_buttons.items():
             b.config(text=labels[key])
         state['pending'] = None
+        loading_off()
+
+    def loading_on():
+        if not loading.winfo_ismapped():
+            loading.pack(fill='x', padx=12, pady=(8, 0), after=bar)
+            loading.start(14)
+
+    def loading_off():
+        if loading.winfo_ismapped():
+            loading.stop()
+            loading.pack_forget()
 
     def pressed(key, work, question=None, stops=False):
         # Stopping or restarting cuts the lights and the phone's AirPlay, so ask first.
@@ -254,6 +293,8 @@ def run_window(host, port, autostart=True):
             for b in show_buttons.values():
                 b.state(['disabled'])
             top.config(text=doing[key])
+            if key != 'open':
+                loading_on()
             state['pending'] = key
             background(work)
             root.after(20000 if key != 'open' else 1500, lambda: state['pending'] == key and (settle(), refresh_buttons()))
@@ -269,12 +310,15 @@ def run_window(host, port, autostart=True):
         b = ttk.Button(bar, text=label, command=pressed(key, work, question, stops))
         b.pack(side='left', padx=(0, 6))
         show_buttons[key] = b
+    loading = ttk.Progressbar(root, mode='indeterminate', length=200)
+    shows_box = ttk.Frame(root, padding=(12, 0))
+    shows_box.pack(fill='x')
     ttk.Separator(root).pack(fill='x', padx=12, pady=8)
     body = ttk.Frame(root, padding=(12, 0, 12, 12))
     body.pack(fill='both', expand=True)
     rows = {}
     inbox = queue.Queue()
-    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'since': time.time(), 'stopped_by_user': False, 'pending': None}
+    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'since': time.time(), 'stopped_by_user': False, 'pending': None, 'shows': [], 'scanned': False}
 
     def send(service_id, action):
         ws = state['ws']
@@ -283,6 +327,24 @@ def run_window(host, port, autostart=True):
                 ws.send_text(json.dumps({'type': 'service', 'id': service_id, 'action': action}))
             except OSError:
                 pass
+
+    def paint_shows():
+        shows = state['shows']
+        for child in shows_box.winfo_children():
+            child.destroy()
+        if not shows:
+            return
+        ttk.Label(shows_box, text='Shows running on this PC', font=('Segoe UI', 10, 'bold')).pack(anchor='w', pady=(6, 2))
+        for show in shows:
+            ours = port in (show.get('ports') or [])
+            row = ttk.Frame(shows_box)
+            row.pack(fill='x', pady=2)
+            ttk.Label(row, text=('This one (the window controls it): ' if ours else 'Another show: ') + f"process {show['pid']}, " + describe_show(show), style='Muted.TLabel', wraplength=420).pack(side='left', fill='x', expand=True)
+            if not ours:
+                def stop_it(pid=show['pid']):
+                    if messagebox.askyesno('Foresight', f'Stop the other show (process {pid})? Its lights and AirPlay stop.', icon='warning'):
+                        background(lambda: stop_by_pid(pid))
+                ttk.Button(row, text='Stop it', command=stop_it).pack(side='right')
 
     def refresh_buttons():
         up = state['services'] is not None
@@ -347,9 +409,14 @@ def run_window(host, port, autostart=True):
             refresh_buttons()
         paint()
         # First look found nothing: start the show for you, once.
-        if autostart and not state['started'] and time.time() - state['since'] > 2.5:
+        already = [x for x in state['shows'] if port in (x.get('ports') or []) or not x.get('ports')]
+        if already and not state['services']:
+            top.config(text=f"A show is already running (process {already[0]['pid']}) and is getting ready. Waiting for it.")
+            loading_on()
+        elif autostart and not state['started'] and state['scanned'] and time.time() - state['since'] > 2.5:
             state['started'] = True
             top.config(text='Starting the show...')
+            loading_on()
             background(lambda: start_show(port))
 
     def listen():
@@ -387,6 +454,8 @@ def run_window(host, port, autostart=True):
                 kind, value = inbox.get_nowait()
                 if kind == 'paint':
                     paint()
+                elif kind == 'shows':
+                    paint_shows()
                 elif kind == 'now':
                     playing.config(text='Now playing: ' + value)
                 else:
@@ -398,6 +467,16 @@ def run_window(host, port, autostart=True):
         if state['alive']:
             root.after(200, drain)
 
+    def scan_shows():
+        while state['alive']:
+            shows = find_shows()
+            state['scanned'] = True
+            if json.dumps(shows, sort_keys=True) != json.dumps(state['shows'], sort_keys=True):
+                state['shows'] = shows
+                inbox.put(('shows', None))
+            time.sleep(4)
+
+    threading.Thread(target=scan_shows, daemon=True).start()
     root.report_callback_exception = lambda *info: log('tk: ' + ''.join(traceback.format_exception(*info)))
     root.after(200, drain)
     threading.Thread(target=listen, daemon=True).start()
