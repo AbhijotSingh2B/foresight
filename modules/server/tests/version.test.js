@@ -46,3 +46,11 @@ test('version: nothing readable gives the package version, or unknown', () => {
   assert.equal(readVersion(checkout({ 'package.json': '{"version":"2.0.0"}' }), { run: noGit }), '2.0.0');
   assert.equal(readVersion(checkout({}), { run: noGit }), 'unknown');
 });
+
+test('version: the last part is the number of commits, major and minor come from package.json', () => {
+  const root = checkout({ 'package.json': '{"version":"2.1.0"}' });
+  const run = (args) => ({ 'rev-parse': 'abc1234\n', status: '', 'rev-list': '1432\n' })[args[0]];
+  assert.equal(readVersion(root, { run }), '2.1.1432+abc1234');
+  assert.equal(readVersion(root, { run: (args) => (args[0] === 'status' ? ' M x\n' : run(args)) }), '2.1.1432+abc1234+dirty');
+  assert.equal(readVersion(root, { run: (args) => (args[0] === 'rev-list' ? 'many\n' : run(args)) }), '2.1.0+abc1234');
+});

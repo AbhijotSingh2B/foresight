@@ -4,6 +4,7 @@ import { createPreview } from './preview.js';
 import { createPads } from './pads.js';
 import { createControls } from './controls.js';
 import { createSpeakers } from './speakers.js';
+import { createSegments } from './segments.js';
 import { createTiming } from './timing.js';
 import { createStatusView } from './statusview.js';
 import { createTransport } from './transport.js';
@@ -32,6 +33,7 @@ const socket = new LiveSocket({
 });
 const send = (message) => socket.send(message);
 const status = createStatusView({ send });
+const segments = createSegments({ send });
 const speakers = createSpeakers({ send, isPhone: () => document.body.dataset.phone === 'true' });
 const transport = createTransport({ send });
 const art = createArt();
@@ -92,11 +94,37 @@ viewSwitch.set(view);
 setText($('preview-source'), `Preview: ${SOURCE_NAMES[view]}.`);
 
 // Small build label in the corner; nothing when the server does not send one.
+// Shows "v2.1.1432"; clicking copies the whole version, with the commit, for a bug report.
 function paintVersion(version) {
   const text = typeof version === 'string' ? version.trim().slice(0, 40) : '';
-  setText($('version'), text ? `v${text}` : '');
-  $('version').hidden = !text;
+  const button = $('version');
+  button.dataset.full = text ? `v${text}` : '';
+  setText(button, text ? `v${text.split('+')[0]}` : '');
+  button.hidden = !text;
 }
+
+$('version').addEventListener('click', async () => {
+  const button = $('version');
+  const full = button.dataset.full;
+  if (!full) return;
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(full);
+    copied = true;
+  } catch {
+    // no clipboard on a plain http address: fall back to a hidden text box
+    const box = document.createElement('textarea');
+    box.value = full;
+    box.setAttribute('readonly', '');
+    box.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(box);
+    box.select();
+    try { copied = document.execCommand('copy'); } catch { /* blocked */ }
+    box.remove();
+  }
+  setText(button, copied ? 'Copied' : 'Could not copy');
+  setTimeout(() => setText(button, `v${full.slice(1).split('+')[0]}`), 1500);
+});
 
 const LOOK_KEY = 'lightshow.previewLook';
 function savedLook() {
@@ -213,6 +241,7 @@ function handleMessage(message) {
       document.body.dataset.phone = message.isPhone ? 'true' : 'false';
       controls.applyHello(message);
       speakers.apply(message.speakers);
+      if (!message.isPhone) segments.apply(message.segments);
       setup.apply(message.setup);
       if (!message.isPhone && message.setup && message.setup.first && !firstRunShown) {
         firstRunShown = true;
@@ -247,6 +276,7 @@ function handleMessage(message) {
       preview.setLedfx(status.ledfxActive);
       controls.applyState(message);
       speakers.apply(message.speakers);
+      if (document.body.dataset.phone !== 'true') segments.apply(message.segments);
       timing.applyState(message);
       paintPreviewNote();
       break;

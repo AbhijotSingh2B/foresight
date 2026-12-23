@@ -2,13 +2,14 @@
 
 Plain JavaScript ES modules on Node 24, no build step, no TypeScript. Each module is a folder in `modules/` with one public entry, `index.js`. Other modules import only that entry. Tests sit in the module's `tests/*.test.js` and use `node:test`. The only npm dependency is `ws`, used by `server`.
 
-**Browser-safe** modules (`listen`, `show`, `leds`, `refine`) also run in iPhone Safari: no Node built-ins, no `Buffer`, no globals that Safari lacks.
+**Browser-safe** modules (`listen`, `show`, `leds`, `layout`, `refine`) also run in iPhone Safari: no Node built-ins, no `Buffer`, no globals that Safari lacks.
 
 | Module | Job | Runs in |
 |---|---|---|
 | `listen` | Audio samples to levels, beats, tempo and moments | PC + Safari |
 | `show` | Musical events to LED colours, strobe, flash limit | PC + Safari |
 | `leds` | LED types, DDP packets, ESP32 simulator | PC + Safari |
+| `layout` | Segments and placement: the show line on the real LEDs | PC + Safari |
 | `wled` | Talk to the real ESP32 | PC |
 | `audio` | Capture PC sound | PC |
 | `songs` | Now playing and song memory | PC |
@@ -27,6 +28,7 @@ Read only the file for the module you are changing: `docs/modules/<module>.md`.
 - [listen](modules/listen.md)
 - [show](modules/show.md)
 - [leds](modules/leds.md)
+- [layout](modules/layout.md)
 - [wled](modules/wled.md)
 - [audio](modules/audio.md)
 - [songs](modules/songs.md)

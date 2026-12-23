@@ -112,7 +112,7 @@ test('the version is package version plus commit, "+dirty" when changed, "unknow
     const git = (status) => (args) => (args[0] === 'rev-parse' ? 'abc1234\n' : status);
     assert.equal(readVersion(dir, { run: git('') }), '2.0.0+abc1234');
     assert.equal(readVersion(dir, { run: git(' M x.js\n') }), '2.0.0+abc1234+dirty');
-    assert.equal(readVersion(dir, { run: () => { throw new Error('no git'); } }), 'unknown');
+    assert.equal(readVersion(dir, { run: () => { throw new Error('no git'); } }), '2.0.0');
     assert.match(readVersion(join(import.meta.dirname, '..', '..', '..')), /^\d+\.\d+\.\d+\+[0-9a-f]+/);
     const file = join(dir, 'event-log.txt');
     const log = new EventLog({ file, version: '2.0.0+abc1234' });

@@ -109,6 +109,11 @@ export class Show {
     for (const engine of Object.values(this.engines)) engine.resize(count);
   }
 
+  /** Segments of the show line, `[{ from, to }]` or null: the flash limit then holds for each of them as well. */
+  setParts(parts) {
+    this.limiter.setParts(parts);
+  }
+
   // Held pads reach every system, so letting go after a switch always works.
   pad(name, on) {
     if (name === 'strobe' || name === 'blackout') {

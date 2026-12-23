@@ -235,6 +235,18 @@
               <div class="seg-group effects" id="effects"></div>
             </section>
           </div>
+          <details class="fold" id="segments-box" hidden>
+            <summary><span class="fold-title">Segments and placement</span><span class="fold-hint">Split the strip into parts, set which way each runs and where it is in the room</span></summary>
+            <div class="fold-body stack tight">
+              <p class="hint">Each row is a run of real LEDs. Top to bottom is the order the show runs through the room, so a chase can go from the left wall, behind the TV, to the right wall. LEDs in no row stay dark. Nothing changes on the ESP32.</p>
+              <ol class="seg-rows" id="segments-rows" aria-label="Segments"></ol>
+              <datalist id="segments-places"></datalist>
+              <p class="problem" id="segments-problem" role="alert" hidden></p>
+              <p class="hint" id="segments-summary" role="status"></p>
+              <p class="hint" id="segments-read-note" role="status"></p>
+              <div class="btn-row"><button type="button" class="b chip" id="segments-read">Read from the ESP32</button><button type="button" class="b chip" id="segments-add">Add segment</button><button type="button" class="b chip" id="segments-clear">Use one plain strip</button></div>
+            </div>
+          </details>
           <details class="fold" id="sec-strobe-setup">
             <summary><span class="fold-title">Strobe pattern</span><span class="fold-hint">Power, rhythm and which part of the strip flashes</span></summary>
             <div class="fold-body stack tight">
@@ -377,7 +389,7 @@
     </div>
   </section>
 
-  <footer class="foot"><p class="version" id="version" hidden></p></footer>
+  <footer class="foot"><button type="button" class="version" id="version" hidden title="Click to copy the version"></button></footer>
 
 </div>
 </body>

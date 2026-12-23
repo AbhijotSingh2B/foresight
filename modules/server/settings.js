@@ -5,6 +5,7 @@ import { DELAY_DEFAULT, DELAY_RANGE, clampTiming, validTiming } from './lookahea
 import { POWER_LIMIT_RANGE } from './power.js';
 import { cleanPresets, cleanSpeakers } from './speakers.js';
 import { cleanPreviewStrip } from './preview-strip.js';
+import { cleanSegments } from '../layout/index.js';
 import { ANSWER_IDS, SPEAKER_KINDS } from './setup-checks.js';
 
 export const SHOW_DEFAULTS = {
@@ -58,6 +59,7 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
     sensitivity,
     count: isInt(saved.count, 1, MAX_LEDS) ? saved.count : 30,
     previewStrip: cleanPreviewStrip(saved.previewStrip),
+    segments: cleanSegments(saved.segments, MAX_LEDS),
     typeId: typeof saved.typeId === 'string' ? saved.typeId : 'ws2812b',
     output: saved.output === true,
     genreLookup: saved.genreLookup !== false,
