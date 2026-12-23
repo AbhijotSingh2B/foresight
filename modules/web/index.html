@@ -270,9 +270,12 @@
               <button type="button" class="b chip" id="timing-minus" aria-label="10 milliseconds earlier">-10</button>
               <button type="button" class="b chip" id="timing-plus" aria-label="10 milliseconds later">+10</button>
               <button type="button" class="b chip" id="sync-check" aria-pressed="false">Sync check</button>
+              <button type="button" class="b chip" id="sync-mic" aria-pressed="false" aria-describedby="sync-mic-hint">Measure with microphone</button>
             </div>
             <p class="hint" id="timing-note">Live mode can't run ahead of the sound.</p>
             <p class="hint" id="timing-hint">Sync check flashes the strip and clicks for 20 s. In Delayed mode, send this browser to CABLE Input too, so the clicks are delayed like the music. Move the slider until each flash lands on a click.</p>
+            <p class="hint" id="sync-mic-hint">Measure with microphone runs the sync check and listens for the clicks through this PC's microphone, then sets the slider for you. Only the click times are used; no sound is recorded or saved.</p>
+            <p class="hint" id="sync-mic-result" role="status" aria-live="polite" hidden></p>
           </section>
           </section>
         </div>
