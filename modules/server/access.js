@@ -31,9 +31,8 @@ export class PhoneAccess {
     this.windowMs = windowMs;
     this.on = false;
     this.pin = null;
-    // Two ways to pair a phone: scan the QR code (a private link with a secret, no typing; the default) or type a PIN.
+    // Off by default: any device on the home network may open the phone page. On: a PIN must be typed first.
     this.pinRequired = false;
-    this.token = null;
     this.sessions = new Set();
     this.failures = new Map();
     this.totalFailures = 0;
@@ -41,7 +40,6 @@ export class PhoneAccess {
 
   enable() {
     this.pin = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    this.token = randomBytes(16).toString('hex');
     this.on = true;
     this.sessions.clear();
     this.failures.clear();
@@ -52,36 +50,26 @@ export class PhoneAccess {
   disable() {
     this.on = false;
     this.pin = null;
-    this.token = null;
     this.sessions.clear();
   }
 
-  /** Switching the way of pairing signs every phone out, so none keeps access it was not given by the new way. */
+  /** Switching signs every phone out, so none keeps access it was not given under the new rule. */
   setPinRequired(on) {
     if (this.pinRequired === on) return;
     this.pinRequired = on;
     this.sessions.clear();
   }
 
-  /** The PIN way. Returns { result: 'ok', token } | { result: 'wrong' | 'limited' | 'locked' | 'off' }. */
+  /** Returns { result: 'ok', token } | { result: 'wrong' | 'limited' | 'locked' | 'off' }. Only while a PIN is required. */
   attempt(address, pin) {
-    return this.#check(address, pin, this.pin, this.pinRequired);
-  }
-
-  /** The QR way: the secret from the link. Same limits and result words; refused while a PIN is required. */
-  attemptLink(address, secret) {
-    return this.#check(address, secret, this.token, !this.pinRequired);
-  }
-
-  #check(address, given, expected, allowed) {
     if (!this.on) return { result: 'off' };
-    if (!allowed || typeof given !== 'string') return { result: 'wrong' };
+    if (!this.pinRequired) return { result: 'wrong' };
     if (this.totalFailures >= this.total) return { result: 'locked' };
     const t = this.now();
     const recent = (this.failures.get(address) ?? []).filter((at) => t - at < this.windowMs);
     this.failures.set(address, recent);
     if (recent.length >= this.perAddress) return { result: 'limited' };
-    if (timingSafeEqual(digest(given), digest(expected))) {
+    if (timingSafeEqual(digest(String(pin)), digest(this.pin))) {
       const token = randomBytes(32).toString('hex');
       this.sessions.add(token);
       return { result: 'ok', token };
@@ -92,7 +80,9 @@ export class PhoneAccess {
   }
 
   isAuthorised(cookieHeader) {
-    if (!this.on || typeof cookieHeader !== 'string') return false;
+    if (!this.on) return false;
+    if (!this.pinRequired) return true;
+    if (typeof cookieHeader !== 'string') return false;
     for (const part of cookieHeader.split(';')) {
       const [key, value] = part.trim().split('=');
       if (key === COOKIE && this.sessions.has(value)) return true;

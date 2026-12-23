@@ -209,17 +209,17 @@
             <div class="phone-info" id="phone-info" hidden>
               <div class="phone-qr" id="phone-qr-box">
                 <canvas id="phone-qr" role="img" aria-label="QR code that connects a phone to the light show"></canvas>
-                <p class="hint">On the same Wi-Fi, point the phone's camera at the code. Nothing to type.</p>
+                <p class="hint">On the same Wi-Fi, point the phone's camera at the code to open the page. Nothing to type.</p>
               </div>
-              <p class="hint">Or open this address on the phone</p>
+              <p class="hint">Or type this address on the phone</p>
               <p class="big-url" id="phone-url"></p>
               <div id="phone-pin-box" hidden>
                 <p class="hint">PIN</p>
                 <p class="big-pin" id="phone-pin"></p>
               </div>
             </div>
-            <label class="switch"><span class="switch-text">Ask for a PIN instead of the QR code</span><input type="checkbox" role="switch" id="phone-pin-switch" aria-describedby="phone-pin-hint"><span class="switch-track" aria-hidden="true"></span></label>
-            <p class="hint" id="phone-pin-hint">Off by default. Without a PIN the phone must scan the QR code, which holds a secret link, so another device on your Wi-Fi cannot just open the address and take over the show or the PC's playback. Turning this on shows a 6-digit PIN to type instead and signs every phone out.</p>
+            <label class="switch"><span class="switch-text">Ask for a PIN</span><input type="checkbox" role="switch" id="phone-pin-switch" aria-describedby="phone-pin-hint"><span class="switch-track" aria-hidden="true"></span></label>
+            <p class="hint" id="phone-pin-hint">Off by default: any device on your home Wi-Fi that opens the address (or scans the code) can control the show and the PC's playback while phone control is on. Turn this on to ask for a 6-digit PIN first; it signs every phone out.</p>
           </section>
         </div>
 

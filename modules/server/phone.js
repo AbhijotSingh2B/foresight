@@ -21,15 +21,10 @@ export class Phone {
   info(local) {
     if (!local) return { on: this.on };
     const { pinRequired } = this.access;
-    return {
-      on: this.on, url: this.url, pinRequired,
-      // PIN way: the PIN to type. QR way: the link the QR code holds (it carries the secret, so only the PC page gets it).
-      ...(pinRequired ? { pin: this.access.pin } : this.url && { link: `${this.url}/?k=${this.access.token}` }),
-      ...(this.error && { error: this.error }),
-    };
+    return { on: this.on, url: this.url, pinRequired, ...(pinRequired && { pin: this.access.pin }), ...(this.error && { error: this.error }) };
   }
 
-  /** Choose the way phones pair: false = scan the QR code (default), true = type a PIN. */
+  /** false (default): any device on the home network can open the phone page; true: a PIN must be typed first. */
   setPinRequired(on) {
     this.access.setPinRequired(on);
     if (this.store) {

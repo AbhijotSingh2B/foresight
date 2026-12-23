@@ -171,19 +171,12 @@ export function createHttpHandler({ kind, hosts, roots, access, pairPage, demoWa
     const readOnly = req.method === 'GET' || req.method === 'HEAD';
     if (kind === 'lan' && req.method === 'POST' && pathname === '/pair') return pair(req, res, host);
     if (kind === 'lan' && !access.isAuthorised(req.headers.cookie)) {
-      // The QR code's link: pairs this phone and goes on to the page without the secret in the address bar.
-      const secret = readOnly && pathname === '/' ? new URL(req.url, 'http://placeholder').searchParams.get('k') : null;
-      if (secret !== null) {
-        const outcome = access.attemptLink(clientAddress(req.socket), secret);
-        if (outcome.result === 'ok') return send(res, 302, 'text/plain', 'Paired', { Location: '/', 'Set-Cookie': access.cookieFor(outcome.token) });
-        if (outcome.result === 'locked') onLockout();
-      }
       if (readOnly && (pathname === '/' || pathname === '/pair.html')) {
         const nonce = randomBytes(16).toString('base64');
-        const html = pairPage.replaceAll('{{nonce}}', nonce).replaceAll('{{mode}}', access.pinRequired ? 'pin' : 'scan');
+        const html = pairPage.replaceAll('{{nonce}}', nonce);
         return send(res, 200, MIME['.html'], req.method === 'HEAD' ? undefined : html, securityHeaders(MIME['.html'], pairCsp(nonce)));
       }
-      return sendText(res, 401, access.pinRequired ? 'Enter the PIN first' : 'Scan the QR code on the PC first');
+      return sendText(res, 401, 'Enter the PIN first');
     }
     if (!readOnly) return send(res, 405, 'text/plain', 'Method not allowed', { Allow: 'GET, HEAD' });
     if (pathname === '/demo.wav') return sendBuffer(req, res, await demoWav(), 'audio/wav');

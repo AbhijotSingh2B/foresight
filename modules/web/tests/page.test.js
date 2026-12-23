@@ -222,7 +222,7 @@ test('page against the fake server', async (t) => {
     assert.deepEqual(sent, [{ type: 'sim', typeId: 'sk6812rgbw' }, { type: 'output', on: false }, { type: 'phone', on: true }]);
     await sleep(300);
     assert.equal(el('phone-info').hidden, false);
-    assert.equal(el('phone-pin-box').hidden, true, 'no PIN is shown by default: the phone scans the QR code');
+    assert.equal(el('phone-pin-box').hidden, true, 'no PIN is shown by default');
     assert.equal(el('phone-qr-box').hidden, false);
     el('phone-pin-switch').checked = true;
     el('phone-pin-switch').dispatch('change');
@@ -230,7 +230,7 @@ test('page against the fake server', async (t) => {
     await sleep(300);
     assert.equal(el('phone-pin-box').hidden, false);
     assert.equal(el('phone-pin').textContent, '4821');
-    assert.equal(el('phone-qr-box').hidden, true);
+    assert.equal(el('phone-qr-box').hidden, false, 'the QR code to the address stays');
     assert.equal(radio('led-type', 3).checked, true);
   });
 

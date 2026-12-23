@@ -138,14 +138,14 @@ test('launcher card: asked once, PC only, mentions the shortcut script', () => {
   assert.deepEqual(parse({ type: 'setupAnswer', id: 'launcher' }), { type: 'setupAnswer', id: 'launcher' });
 });
 
-test('phone card: a QR code by default, the PIN only when asked for, and the way can be switched', () => {
-  const qr = get(buildChecklist(base({ phone: { on: true, url: 'http://192.168.1.20:4101', pinRequired: false, link: 'http://192.168.1.20:4101/?k=abc' } })), 'phone');
-  assert.equal(qr.qr, 'http://192.168.1.20:4101/?k=abc');
+test('phone card: a QR code to the plain address by default, a PIN only when asked for', () => {
+  const qr = get(buildChecklist(base({ phone: { on: true, url: 'http://192.168.1.20:4101', pinRequired: false } })), 'phone');
+  assert.equal(qr.qr, 'http://192.168.1.20:4101', 'the code holds the plain address');
   assert.match(qr.line, /scan this QR code/);
   assert.ok(!/PIN/.test(qr.line));
   assert.deepEqual(qr.actions.map((a) => a.id), ['phone-off', 'phone-pin-on']);
   const pin = get(buildChecklist(base({ phone: { on: true, url: 'http://192.168.1.20:4101', pinRequired: true, pin: '123456' } })), 'phone');
-  assert.equal(pin.qr, undefined);
+  assert.equal(pin.qr, 'http://192.168.1.20:4101');
   assert.match(pin.line, /PIN 123456/);
   assert.deepEqual(pin.actions.map((a) => a.id), ['phone-off', 'phone-pin-off']);
   assert.deepEqual(parse({ type: 'phonePin', on: true }), { type: 'phonePin', on: true });

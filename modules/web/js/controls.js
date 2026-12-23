@@ -480,12 +480,12 @@ export function createControls({ send }) {
     const pinRequired = Boolean(phone.pinRequired);
     const pinNow = sync.merge({ phonePin: pinRequired }).phonePin;
     if (pinNow !== undefined) phonePinSwitch.checked = pinNow;
-    $('phone-qr-box').hidden = pinRequired || !phone.link;
+    $('phone-qr-box').hidden = !phone.url;
     $('phone-pin-box').hidden = !pinRequired;
     setText($('phone-pin'), phone.pin ?? '');
-    if (!pinRequired && phone.link && phone.link !== qrDrawn) {
-      qrDrawn = phone.link;
-      drawQr($('phone-qr'), phone.link, 5);
+    if (phone.url && phone.url !== qrDrawn) {
+      qrDrawn = phone.url;
+      drawQr($('phone-qr'), phone.url, 5);
     }
   }
 

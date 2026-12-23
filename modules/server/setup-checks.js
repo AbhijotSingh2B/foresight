@@ -145,10 +145,10 @@ export function buildChecklist(input) {
     const on = Boolean(phone.on);
     items.push(on
       ? item('phone', 'music', 'ok', 'Control from a phone',
-        phone.pinRequired ? `On the same Wi-Fi, open ${phone.url} and enter PIN ${phone.pin}.` : `On the same Wi-Fi, scan this QR code with the phone's camera. Nothing to type.`,
-        [act('phone-off', 'Turn off'), act(phone.pinRequired ? 'phone-pin-off' : 'phone-pin-on', phone.pinRequired ? 'Use the QR code instead' : 'Ask for a PIN instead')],
-        { optional: true, needsPc: true, ...(phone.pinRequired || !phone.link ? {} : { qr: phone.link }) })
-      : yesNo('phone', 'music', setup, 'Control from a phone', '', 'Off.', 'Want a remote on your phone? It shows a QR code to scan with the phone camera (or a PIN, if you prefer).', ['phone-on', 'Turn on the phone remote'], ['answer:phone', 'Skip'], false));
+        phone.pinRequired ? `On the same Wi-Fi, open ${phone.url} and enter PIN ${phone.pin}.` : `On the same Wi-Fi, scan this QR code with the phone's camera to open the page. Nothing to type.`,
+        [act('phone-off', 'Turn off'), act(phone.pinRequired ? 'phone-pin-off' : 'phone-pin-on', phone.pinRequired ? 'Turn the PIN off' : 'Ask for a PIN')],
+        { optional: true, needsPc: true, ...(phone.url ? { qr: phone.url } : {}) })
+      : yesNo('phone', 'music', setup, 'Control from a phone', '', 'Off.', 'Want a remote on your phone? Scan a QR code with the phone camera to open it (you can add a PIN if you want one).', ['phone-on', 'Turn on the phone remote'], ['answer:phone', 'Skip'], false));
   }
   if (local) {
     items.push(setup.answered.includes('launcher')
