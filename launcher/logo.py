@@ -40,8 +40,8 @@ def pixel(x, y, size, samples=4):
 
 
 def photo_rows(size):
-    """Rows of '#rrggbb' for tkinter's PhotoImage.put."""
-    return ['{' + ' '.join('#%02x%02x%02x' % pixel(x, y, size, 3) for x in range(size)) + '}' for y in range(size)]
+    """Rows (lists) of '#rrggbb' for tkinter's PhotoImage.put."""
+    return [['#%02x%02x%02x' % pixel(x, y, size, 3) for x in range(size)] for y in range(size)]
 
 
 def write_ico(path, size=48):
