@@ -204,12 +204,29 @@ def apply_dark(root, ttk):
     style.configure('Horizontal.TProgressbar', troughcolor=PANEL, background='#9ccbff', bordercolor=EDGE, lightcolor='#9ccbff', darkcolor='#9ccbff', thickness=6)
     style.configure('TButton', background=PANEL, foreground=TEXT, bordercolor=EDGE, focuscolor=EDGE, padding=(12, 5), relief='flat')
     style.map('TButton', background=[('disabled', BG), ('pressed', '#4a5262'), ('active', '#2f3440')], foreground=[('disabled', '#5b616c')], bordercolor=[('disabled', '#23262c')])
+    dark_title_bar(root)
+    # Windows only paints the title bar once the window exists, so say it again when the window is first shown.
+    root.bind('<Map>', lambda e: dark_title_bar(root) if e.widget is root else None)
+
+
+def dark_title_bar(root):
+    """A black title bar (with the close, minimise and maximise buttons) instead of white: Windows 10 20H1 and 11."""
     try:
         import ctypes
-        hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
-        on = ctypes.c_int(1)
-        for attribute in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE on current Windows, the older number before
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(on), ctypes.sizeof(on))
+        root.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(root.winfo_id()) or root.winfo_id()
+        dwm = ctypes.windll.dwmapi
+
+        def put(attribute, value):
+            number = ctypes.c_int(value)
+            return dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(number), ctypes.sizeof(number))
+
+        put(20, 1)  # DWMWA_USE_IMMERSIVE_DARK_MODE (19 on older builds)
+        put(19, 1)
+        colour = lambda hex_: int(hex_[5:7] + hex_[3:5] + hex_[1:3], 16)  # COLORREF is blue, green, red
+        put(35, colour(BG))  # DWMWA_CAPTION_COLOR, Windows 11
+        put(36, colour(TEXT))  # DWMWA_TEXT_COLOR
+        put(34, colour(EDGE))  # DWMWA_BORDER_COLOR
     except Exception:
         pass
 
