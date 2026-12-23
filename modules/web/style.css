@@ -584,7 +584,8 @@ section > .b.reset-all { display: flex; }
 /* ---------- Footer ---------- */
 .foot { display: flex; justify-content: flex-end; padding: var(--s4) 0 calc(env(safe-area-inset-bottom, 0px) + var(--s4)); }
 .foot:has(.version[hidden]) { padding: 0; }
-.version { margin: 0; font-size: 0.6875rem; color: var(--muted); user-select: none; }
+.version { margin: 0; padding: var(--s1) var(--s2); border: 0; background: none; font: inherit; font-size: 0.6875rem; color: var(--muted); cursor: pointer; }
+.version:hover, .version:focus-visible { color: var(--text); text-decoration: underline; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 

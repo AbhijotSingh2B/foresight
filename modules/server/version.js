@@ -24,8 +24,11 @@ export function commitFromGitFiles(root) {
   }
 }
 
-// "2.0.0+63bbdbc": the package version and the short git commit, read once at start. "+dirty" when files changed.
-// Without the git program only the commit is known (no "+dirty"); with neither, "2.0.0" alone, or "unknown".
+// "2.1.1432+63bbdbc": major.minor from package.json, the number of commits as the last part, then the short git commit,
+// read once at start. "+dirty" when files changed. Major is a big change, minor a feature that is not game changing
+// (raised by hand in package.json, "2.1.0"); the last part is the commit count, so every commit makes a new version.
+// Without the git program only the commit is known (the package's own last part stays, no "+dirty"); with neither,
+// "2.1.0" alone, or "unknown".
 export function readVersion(root, { run = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }) } = {}) {
   let base = 'unknown';
   try {
@@ -40,6 +43,8 @@ export function readVersion(root, { run = (args) => execFileSync('git', args, { 
     commit = run(['rev-parse', '--short', 'HEAD']).trim();
     if (!/^[0-9a-f]{4,40}$/.test(commit)) commit = null;
     else dirty = run(['status', '--porcelain']).trim() !== '';
+    const count = run(['rev-list', '--count', 'HEAD']).trim();
+    if (commit && /^\d{1,7}$/.test(count)) base = base.replace(/^(\d+\.\d+)\.\d+/, `$1.${count}`);
   } catch {
     commit = commit && /^[0-9a-f]{4,40}$/.test(commit) ? commit : commitFromGitFiles(root);
   }
