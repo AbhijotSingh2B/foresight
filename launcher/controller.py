@@ -173,7 +173,7 @@ def apply_dark(root, ttk):
     style.configure('Muted.TLabel', background=BG, foreground=MUTED)
     style.configure('TSeparator', background=EDGE)
     style.configure('TButton', background=PANEL, foreground=TEXT, bordercolor=EDGE, focuscolor=EDGE, padding=(12, 5), relief='flat')
-    style.map('TButton', background=[('disabled', BG), ('pressed', '#2a2e36'), ('active', '#23262c')], foreground=[('disabled', '#5b616c')], bordercolor=[('disabled', '#23262c')])
+    style.map('TButton', background=[('disabled', BG), ('pressed', '#4a5262'), ('active', '#2f3440')], foreground=[('disabled', '#5b616c')], bordercolor=[('disabled', '#23262c')])
     try:
         import ctypes
         hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
@@ -186,7 +186,7 @@ def apply_dark(root, ttk):
 
 def run_window(host, port, autostart=True):
     import tkinter as tk
-    from tkinter import ttk
+    from tkinter import messagebox, ttk
 
     root = tk.Tk()
     root.title('Foresight')
@@ -207,6 +207,8 @@ def run_window(host, port, autostart=True):
     ttk.Label(heading, text='Foresight', font=('Segoe UI', 14, 'bold')).pack(anchor='w')
     top = ttk.Label(heading, text='Looking for the show...')
     top.pack(anchor='w')
+    playing = ttk.Label(heading, text='', style='Muted.TLabel')
+    playing.pack(anchor='w')
     bar = ttk.Frame(root, padding=(12, 0))
     bar.pack(fill='x')
     show_buttons = {}
@@ -224,8 +226,40 @@ def run_window(host, port, autostart=True):
         time.sleep(2)
         start_show(port)
 
-    for key, label, work in [('start', 'Start show', lambda: start_show(port)), ('stop', 'Stop show', lambda: stop_show(port)), ('restart', 'Restart show', restart_show), ('open', 'Open page', lambda: webbrowser.open(f'http://127.0.0.1:{port}/'))]:
-        b = ttk.Button(bar, text=label, command=lambda w=work: background(w))
+    labels = {}
+    doing = {'start': 'Starting the show...', 'stop': 'Stopping the show...', 'restart': 'Restarting the show...', 'open': 'Opening the page...'}
+
+    def settle():
+        """Puts every show button back to its name once the show has answered (or after a while)."""
+        for key, b in show_buttons.items():
+            b.config(text=labels[key])
+        state['pending'] = None
+
+    def pressed(key, work, question=None, stops=False):
+        # Stopping or restarting cuts the lights and the phone's AirPlay, so ask first.
+        def go():
+            if question and not messagebox.askyesno('Foresight', question, icon='warning'):
+                return
+            if stops:
+                state['stopped_by_user'] = True
+            # Visible at once: the button says what it is doing, every show button is locked, and the status line says so.
+            show_buttons[key].config(text='Working...')
+            for b in show_buttons.values():
+                b.state(['disabled'])
+            top.config(text=doing[key])
+            state['pending'] = key
+            background(work)
+            root.after(20000 if key != 'open' else 1500, lambda: state['pending'] == key and (settle(), refresh_buttons()))
+        return go
+
+    for key, label, work, question, stops in [
+        ('start', 'Start show', lambda: start_show(port), None, False),
+        ('stop', 'Stop show', lambda: stop_show(port), 'Stop the show? The lights stop and AirPlay from the phone disconnects.', True),
+        ('restart', 'Restart show', restart_show, 'Restart the show? The lights and AirPlay drop for about 15 seconds.', False),
+        ('open', 'Open page', lambda: webbrowser.open(f'http://127.0.0.1:{port}/'), None, False),
+    ]:
+        labels[key] = label
+        b = ttk.Button(bar, text=label, command=pressed(key, work, question, stops))
         b.pack(side='left', padx=(0, 6))
         show_buttons[key] = b
     ttk.Separator(root).pack(fill='x', padx=12, pady=8)
@@ -233,7 +267,7 @@ def run_window(host, port, autostart=True):
     body.pack(fill='both', expand=True)
     rows = {}
     inbox = queue.Queue()
-    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'since': time.time()}
+    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'since': time.time(), 'stopped_by_user': False, 'pending': None}
 
     def send(service_id, action):
         ws = state['ws']
@@ -243,6 +277,12 @@ def run_window(host, port, autostart=True):
             except OSError:
                 pass
 
+    def refresh_buttons():
+        up = state['services'] is not None
+        for key in ('stop', 'restart', 'open'):
+            show_buttons[key].state(['!disabled'] if up else ['disabled'])
+        show_buttons['start'].state(['disabled'] if up else ['!disabled'])
+
     def paint():
         services = state['services']
         if services is None:
@@ -250,10 +290,10 @@ def run_window(host, port, autostart=True):
                 row['frame'].destroy()
             rows.clear()
             return
+        state['stopped_by_user'] = False
+        settle()
         top.config(text='The show is running.')
-        for key in ('stop', 'restart', 'open'):
-            show_buttons[key].state(['!disabled'])
-        show_buttons['start'].state(['disabled'])
+        refresh_buttons()
         shape = [s['id'] for s in services]
         if shape != list(rows):
             for row in rows.values():
@@ -292,10 +332,12 @@ def run_window(host, port, autostart=True):
 
     def lost(message):
         state['services'] = None
-        top.config(text=message)
-        for key in ('stop', 'restart', 'open'):
-            show_buttons[key].state(['disabled'])
-        show_buttons['start'].state(['!disabled'])
+        top.config(text='The show is stopped. Press Start show.' if state['stopped_by_user'] else message)
+        playing.config(text='')
+        state['now'] = None
+        if state.get('pending') != 'start':
+            settle()
+            refresh_buttons()
         paint()
         # First look found nothing: start the show for you, once.
         if autostart and not state['started'] and time.time() - state['since'] > 2.5:
@@ -313,6 +355,14 @@ def run_window(host, port, autostart=True):
                     if text is None:
                         break
                     message = json.loads(text)
+                    if message.get('type') == 'state':
+                        song = message.get('song') or {}
+                        line = f"{song.get('title', 'Unknown title')}{' - ' + song['artist'] if song.get('artist') else ''}" if song else 'Nothing playing'
+                        if song and song.get('playing') is False:
+                            line += ' (paused)'
+                        if line != state.get('now'):
+                            state['now'] = line
+                            inbox.put(('now', line))
                     if message.get('type') in ('hello', 'setup') and message.get('setup') is not None:
                         state['services'] = message['setup'].get('services', [])
                         inbox.put(('paint', None))
@@ -330,6 +380,8 @@ def run_window(host, port, autostart=True):
                 kind, value = inbox.get_nowait()
                 if kind == 'paint':
                     paint()
+                elif kind == 'now':
+                    playing.config(text='Now playing: ' + value)
                 else:
                     lost(value)
         except queue.Empty:
