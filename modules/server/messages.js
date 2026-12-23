@@ -101,6 +101,10 @@ export function parseMessage(data, ledTypes) {
     }
     case 'speakers':
       return validSpeakerList(msg.list) ? { type: 'speakers', list: cleanSpeakers(msg.list) } : null;
+    case 'speakerPreset': {
+      const ok = typeof msg.name === 'string' && msg.name.trim().length > 0 && msg.name.length <= 200;
+      return ok && ['save', 'forget'].includes(msg.action) ? { type: 'speakerPreset', action: msg.action, name: msg.name } : null;
+    }
     case 'system':
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
     case 'remember':

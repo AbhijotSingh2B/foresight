@@ -24,6 +24,13 @@ export function withDelay(list, name, delayMs) {
   return list.map((s) => (s.name === name ? { ...s, delayMs: ms } : s));
 }
 
+/** The words next to a speaker's Save timing button. */
+export function presetText(preset) {
+  if (!preset) return 'No timing saved';
+  const ms = preset.delayedMs > 0 ? `+${preset.delayedMs}` : String(preset.delayedMs);
+  return `Saved: ${preset.seconds} s, ${ms} ms`;
+}
+
 /** A short line for the whole card. */
 export function speakersSummary(info) {
   if (!info) return '';
@@ -42,11 +49,14 @@ export function createSpeakers({ send, isPhone = () => false }) {
   const rows = $('speakers-rows');
   const aligns = $('speakers-align');
   const sliders = $('speakers-sliders');
+  const presets = $('speakers-presets');
+  const presetRows = $('speakers-preset-rows');
   let list = [];
   let info = null;
   let editedAt = 0;
   let shape = '';
   let sliderShape = '';
+  let presetShape = '';
   let timer = null;
 
   function commit(next) {

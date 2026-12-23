@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
-import { Speakers, cleanSpeakers, validSpeakerList } from '../speakers.js';
+import { Speakers, cleanPresets, cleanSpeakers, validSpeakerList } from '../speakers.js';
 import { parseMessage } from '../messages.js';
 
 const ID = '{0.0.0.00000000}.{42efeb85-679f-4fae-9312-8c448dd55975}';
@@ -69,4 +69,43 @@ test('no cable: AirPlay is left on the default route', () => {
   const r = rig({ list: [{ name: 'A', delayMs: 0 }] });
   r.outputs({ cable: false, cableId: '' });
   assert.equal(r.routes.at(-1), null);
+});
+
+function presetRig() {
+  const r = rig({ list: [{ name: 'BT', delayMs: 0 }] });
+  const calls = [];
+  const loop = { delayInfo: { on: true, seconds: 2.5 }, timing: { delayed: 40 }, setDelay: (on, s) => calls.push(['delay', on, s]), setTiming: (m, ms) => calls.push(['timing', m, ms]) };
+  r.sp.loop = loop;
+  r.calls = calls;
+  return r;
+}
+
+test('speaker presets: save keeps seconds and light offset, shown in info, forgotten on request', () => {
+  const r = presetRig();
+  assert.equal(r.sp.savePreset('Other'), false);
+  assert.equal(r.sp.savePreset('bt'), true);
+  assert.deepEqual(r.store.data.speakerPresets, { bt: { seconds: 2.5, delayedMs: 40 } });
+  assert.deepEqual(r.sp.info().list[0].preset, { seconds: 2.5, delayedMs: 40 });
+  assert.equal(r.sp.forgetPreset('BT'), true);
+  assert.equal(r.sp.info().list[0].preset, null);
+});
+
+test('speaker presets: a newly first speaker with a preset sets the timing, others do not', () => {
+  const r = presetRig();
+  r.store.data.speakerPresets = { wired: { seconds: 1, delayedMs: -20 } };
+  r.sp.set([{ name: 'Wired', delayMs: 0 }]);
+  assert.deepEqual(r.calls, [['delay', true, 1], ['timing', 'delayed', -20]]);
+  r.calls.length = 0;
+  r.sp.set([{ name: 'Wired', delayMs: 0 }, { name: 'BT', delayMs: 10 }]);
+  assert.deepEqual(r.calls, []);
+  r.sp.set([{ name: 'BT', delayMs: 10 }]);
+  assert.deepEqual(r.calls, []);
+});
+
+test('speaker presets: messages and saved junk are cleaned', () => {
+  const parse = (m) => parseMessage(Buffer.from(JSON.stringify(m)), {});
+  assert.deepEqual(parse({ type: 'speakerPreset', action: 'save', name: 'A' }), { type: 'speakerPreset', action: 'save', name: 'A' });
+  assert.equal(parse({ type: 'speakerPreset', action: 'wipe', name: 'A' }), null);
+  assert.equal(parse({ type: 'speakerPreset', action: 'save', name: '' }), null);
+  assert.deepEqual(cleanPresets({ A: { seconds: 2, delayedMs: 10 }, B: { seconds: 9, delayedMs: 0 }, 'CABLE x': { seconds: 1, delayedMs: 0 }, C: { seconds: 1, delayedMs: 1.5 } }), { a: { seconds: 2, delayedMs: 10 } });
 });
