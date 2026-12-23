@@ -209,6 +209,28 @@ def apply_dark(root, ttk):
     root.bind('<Map>', lambda e: dark_title_bar(root) if e.widget is root else None)
 
 
+def taskbar_icon(root, path):
+    """Hand Windows our icon for the window and its class, so the taskbar button never falls back to Tk's feather."""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        user32.LoadImageW.restype = ctypes.c_void_p
+        user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p]
+        user32.SetClassLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+        hwnd = user32.GetParent(root.winfo_id()) or root.winfo_id()
+        big = user32.LoadImageW(None, path, 1, 32, 32, 0x10)  # IMAGE_ICON, LR_LOADFROMFILE
+        small = user32.LoadImageW(None, path, 1, 16, 16, 0x10)
+        for kind, icon in ((1, big), (0, small)):  # ICON_BIG, ICON_SMALL
+            if icon:
+                user32.SendMessageW(hwnd, 0x80, kind, icon)  # WM_SETICON
+        if big:
+            user32.SetClassLongPtrW(hwnd, -14, big)  # GCLP_HICON
+        if small:
+            user32.SetClassLongPtrW(hwnd, -34, small)  # GCLP_HICONSM
+    except Exception as err:
+        log(f'taskbar icon not set: {err}')
+
+
 def dark_title_bar(root):
     """A black title bar (with the close, minimise and maximise buttons) instead of white: Windows 10 20H1 and 11."""
     try:
@@ -248,7 +270,9 @@ def run_window(host, port, autostart=True):
     root.minsize(460, 300)
     apply_dark(root, ttk)
     try:
-        root.iconbitmap(os.path.join(ROOT, 'launcher', 'light-show.ico'))  # on the window itself: default= leaves the Tk feather in the taskbar
+        icon_path = os.path.join(ROOT, 'launcher', 'light-show.ico')
+        root.iconbitmap(icon_path)  # on the window itself: default= leaves the Tk feather in the taskbar
+        root.bind('<Map>', lambda e: taskbar_icon(root, icon_path) if e.widget is root else None, add='+')
     except tk.TclError:
         pass  # no icon file or not Windows: the default feather is fine
     header = ttk.Frame(root, padding=(12, 10, 12, 0))
