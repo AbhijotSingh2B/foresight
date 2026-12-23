@@ -76,6 +76,7 @@ export function parseMessage(data, ledTypes) {
     case 'setupScan':
     case 'setupRecheck':
     case 'setupShortcuts':
+    case 'segmentsRead':
       return { type: msg.type };
     case 'sim':
       if (msg.typeId === null || (typeof msg.typeId === 'string' && Object.hasOwn(ledTypes, msg.typeId))) {

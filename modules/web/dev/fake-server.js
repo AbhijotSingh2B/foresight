@@ -78,7 +78,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
   const world = { teachSongs: false, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, segments: [], timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
   const started = Date.now();
   let count = realCount;
-  const segmentsInfo = (ledCount) => ({ list: world.segments, ledCount, showCount: world.segments.length ? world.segments.reduce((sum, s) => sum + s.length, 0) : ledCount, fits: true });
+  const segmentsInfo = (ledCount) => ({ list: world.segments, ledCount, showCount: world.segments.length ? world.segments.reduce((sum, s) => sum + s.length, 0) : ledCount, fits: true, read: world.segmentsRead ?? { busy: false, at: 0, source: '', skipped: [], error: '' } });
   const syncCount = () => { count = esp ? realCount : preview.perMetre * preview.metres; };
   syncCount();
   // Guided setup: the real checklist over pretend facts. MIC=denied shows the Windows microphone problem; SCAN=none finds nothing.
@@ -348,6 +348,10 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
           break;
         }
         case 'genreLookup': world.genre = Boolean(message.on); break;
+        case 'segmentsRead':
+          world.segments = [{ name: 'Left wall', place: '', start: 0, length: 20, reverse: false }, { name: '', place: '', start: 20, length: 25, reverse: true }];
+          world.segmentsRead = { busy: false, at: Date.now(), source: 'segments', skipped: ['Segment at LED 10: overlaps one already taken'], error: '' };
+          break;
         case 'segments': if (Array.isArray(message.list)) world.segments = message.list; break;
         case 'powerLimit': world.powerLimit = Number(message.milliamps) || 0; break;
         case 'timing': world.timing[message.mode] = message.ms; break;

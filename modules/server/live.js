@@ -137,6 +137,7 @@ export class LiveHub {
       case 'previewStrip': this.loop.setPreviewStrip(msg.perMetre, msg.metres); break;
       case 'powerLimit': this.loop.setPowerLimit(msg.milliamps); break;
       case 'segments': if (client.local) this.loop.setSegments(msg.list); break;
+      case 'segmentsRead': if (client.local) this.loop.readSegments(); break;
       case 'system': this.loop.system.choose(msg.id); break;
       case 'slider': this.loop.setSlider(msg.system, msg.id, msg.value); break;
       case 'teachSongs': this.loop.setTeachSongs(msg.on); break;

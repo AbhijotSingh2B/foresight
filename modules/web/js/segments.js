@@ -45,6 +45,17 @@ export function segmentSummary(info) {
   return `The show draws ${info.showCount} LEDs in this order${dark > 0 ? `; ${dark} of the strip's ${info.ledCount} LEDs stay dark` : ''}.`;
 }
 
+/** The words after Read from the ESP32: what it did, what it skipped, or why it failed. */
+export function readNote(read) {
+  if (!read) return '';
+  if (read.busy) return 'Reading the ESP32...';
+  if (read.error) return `Could not read the ESP32: ${read.error}.`;
+  if (!read.at) return '';
+  const what = { segments: "Filled from the ESP32's own segments.", outputs: "Filled from the ESP32's LED outputs.", none: 'The ESP32 has no split-up strip, so this is one plain strip.' }[read.source] ?? '';
+  const skipped = read.skipped?.length ? ` Skipped ${read.skipped.length}: ${read.skipped.slice(0, 3).join('; ')}${read.skipped.length > 3 ? '; ...' : ''}.` : '';
+  return `${what}${skipped} Set the order and placement yourself.`;
+}
+
 /**
  * The "Segments" card in Setup, Lights. PC only. Each row is a run of real LEDs; the rows, top to bottom, are the order
  * the show runs through the room. The list is sent when it is valid; a wrong list shows why and sends nothing.
@@ -54,6 +65,8 @@ export function createSegments({ send }) {
   const rows = $('segments-rows');
   const problem = $('segments-problem');
   const summary = $('segments-summary');
+  const readButton = $('segments-read');
+  const readLine = $('segments-read-note');
   let list = [];
   let info = null;
   let editedAt = 0;
@@ -119,6 +132,11 @@ export function createSegments({ send }) {
 
   $('segments-add').addEventListener('click', () => commit(withAdded(list, ledCount())));
   $('segments-clear').addEventListener('click', () => commit([]));
+  readButton.addEventListener('click', () => {
+    clearTimeout(timer);
+    editedAt = 0;
+    send({ type: 'segmentsRead' });
+  });
   const datalist = $('segments-places');
   for (const place of PLACES) datalist.append(Object.assign(make('option'), { value: place }));
 
@@ -135,6 +153,8 @@ export function createSegments({ send }) {
         paintRows();
       }
       setText(summary, segmentSummary({ ...next, list }));
+      setText(readLine, readNote(next.read));
+      readButton.disabled = Boolean(next.read?.busy);
       box.hidden = false;
     },
   };

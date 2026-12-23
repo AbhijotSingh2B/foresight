@@ -10,6 +10,24 @@ export class Segments {
     this.store = store;
     this.key = '';
     this.layout = buildLayout([], 0);
+    this.read = { busy: false, at: 0, source: '', skipped: [], error: '' };
+  }
+
+  /**
+   * Fills the list from the ESP32's own segments and outputs (`device.readSegments()`, GET only) and saves it.
+   * The result, or why it failed, stays in `read` for the page. Nothing is written to the ESP32.
+   */
+  async readFrom(device, ledCount) {
+    if (this.read.busy) return;
+    this.read = { busy: true, at: 0, source: '', skipped: [], error: '' };
+    try {
+      if (!device?.readSegments) throw new Error('No ESP32 to read from');
+      const { list, source, skipped } = await device.readSegments();
+      if (!this.set(list, ledCount)) throw new Error('What the ESP32 reported does not fit the strip');
+      this.read = { busy: false, at: Date.now(), source, skipped, error: '' };
+    } catch (err) {
+      this.read = { busy: false, at: Date.now(), source: '', skipped: [], error: err.message || 'Could not read the ESP32' };
+    }
   }
 
   get list() {
@@ -35,7 +53,7 @@ export class Segments {
 
   info(ledCount) {
     const { layout } = this.update(ledCount);
-    return { list: this.list, ledCount, showCount: layout.showCount, fits: this.list.length === 0 || !layout.identity };
+    return { list: this.list, ledCount, showCount: layout.showCount, fits: this.list.length === 0 || !layout.identity, read: this.read };
   }
 
   place(frame) {

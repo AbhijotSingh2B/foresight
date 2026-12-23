@@ -23,7 +23,9 @@ function strip(list) {
 test('without segments the show fills the whole strip, as before', () => {
   const { ctx, show } = strip(null);
   assert.equal(show.count, 30);
-  assert.deepEqual(ctx.loop.state().segments, { list: [], ledCount: 30, showCount: 30, fits: true });
+  const { read, ...plain } = ctx.loop.state().segments;
+  assert.deepEqual(plain, { list: [], ledCount: 30, showCount: 30, fits: true });
+  assert.equal(read.busy, false);
   ctx.loop.stop();
 });
 
@@ -63,4 +65,39 @@ test('the segments message is checked, cleaned and keeps names short', () => {
   assert.equal(parse({ type: 'segments', list: [seg(0, 0)] }), null);
   assert.equal(parse({ type: 'segments', list: 'x' }), null);
   assert.equal(parse({ type: 'segments' }), null);
+});
+
+test('reading the ESP32 fills the segments, keeps what it skipped and never writes', async () => {
+  const device = new FakeDevice({ connected: true, count: 30, typeId: 'ws2812b', brightness: 255, maxMilliamps: 0, milliampsPerLed: 55 });
+  device.readSegments = async () => ({ list: [seg(0, 10), seg(10, 20, true)], source: 'segments', skipped: ['Segment at LED 5: overlaps one already taken'] });
+  const ctx = makeLoop({ device, leds });
+  await ctx.loop.readSegments();
+  ctx.feed(60);
+  const { segments } = ctx.loop.state();
+  assert.deepEqual(segments.list.map((s) => [s.start, s.length, s.reverse]), [[0, 10, false], [10, 20, true]]);
+  assert.equal(segments.read.source, 'segments');
+  assert.equal(segments.read.error, '');
+  assert.deepEqual(segments.read.skipped, ['Segment at LED 5: overlaps one already taken']);
+  assert.equal(ctx.show().count, 30);
+  ctx.loop.stop();
+});
+
+test('a failed read says why and keeps the segments as they were', async () => {
+  const device = new FakeDevice({ connected: true, count: 30, typeId: 'ws2812b', brightness: 255, maxMilliamps: 0, milliampsPerLed: 55 });
+  device.readSegments = async () => { throw new Error('The ESP32 is not connected'); };
+  const ctx = makeLoop({ device, leds });
+  ctx.loop.setSegments([seg(0, 5)]);
+  await ctx.loop.readSegments();
+  const { segments } = ctx.loop.state();
+  assert.equal(segments.read.error, 'The ESP32 is not connected');
+  assert.equal(segments.list.length, 1);
+  const none = makeLoop({ leds });
+  await none.loop.readSegments();
+  assert.match(none.loop.state().segments.read.error, /No ESP32/);
+  ctx.loop.stop();
+  none.loop.stop();
+});
+
+test('the read message is accepted without any data', () => {
+  assert.deepEqual(parse({ type: 'segmentsRead', extra: 1 }), { type: 'segmentsRead' });
 });

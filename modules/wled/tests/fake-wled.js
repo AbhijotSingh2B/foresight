@@ -29,7 +29,7 @@ export class FakeWled {
     this.inFlight -= 1;
     const bodies = {
       '/json/info': this.info(),
-      '/json/state': { on: true, bri: this.options.bri },
+      '/json/state': { on: true, bri: this.options.bri, ...(this.options.seg ? { seg: this.options.seg } : {}) },
       '/json/cfg': { hw: { led: { maxpwr: this.options.maxpwr, ins: [{ type: this.options.wledType, ledma: this.options.ledma, maxpwr: this.options.maxpwr }] } } },
     };
     const body = bodies[req.url];

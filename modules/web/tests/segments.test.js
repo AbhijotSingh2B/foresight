@@ -32,3 +32,15 @@ test('the summary says how long the show line is and how many LEDs stay dark', (
   assert.match(segmentSummary({ list: [seg(0, 20)], ledCount: 30, showCount: 20 }), /20 LEDs.*10 of the strip's 30 LEDs stay dark/);
   assert.equal(segmentSummary(null), '');
 });
+
+import { readNote } from '../js/segments.js';
+
+test('the read note says what was filled, what was skipped or why it failed', () => {
+  assert.equal(readNote(null), '');
+  assert.equal(readNote({ busy: true }), 'Reading the ESP32...');
+  assert.equal(readNote({ busy: false, at: 5, error: 'The ESP32 is not connected' }), 'Could not read the ESP32: The ESP32 is not connected.');
+  assert.match(readNote({ busy: false, at: 5, source: 'segments', skipped: [] }), /own segments.*order and placement yourself/);
+  assert.match(readNote({ busy: false, at: 5, source: 'outputs', skipped: ['a', 'b'] }), /LED outputs\. Skipped 2: a; b\./);
+  assert.match(readNote({ busy: false, at: 5, source: 'none', skipped: [] }), /one plain strip/);
+  assert.equal(readNote({ busy: false, at: 0, error: '' }), '');
+});

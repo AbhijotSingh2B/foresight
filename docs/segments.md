@@ -10,6 +10,10 @@ A segment is a run of real LEDs: the first LED, how many, and whether it runs ba
 
 Give it a name and a placement if you like (for example "Behind TV" or "Left wall"). They are only labels so you can tell the rows apart.
 
+## Read from the ESP32
+
+"Read from the ESP32" fills the table from what the ESP32 already knows: its own WLED segments, or, if WLED has one segment over the whole strip, its LED outputs (for example two strips on two pins). It only reads, it never writes to the ESP32. WLED's segments can overlap and ours cannot, so any that overlap an earlier one are skipped and the page says which. WLED does not know where each part is in the room, so set the order and placement yourself afterwards.
+
 ## Order matters
 
 The rows, top to bottom, are the order the show runs through the room. If the top row is the left wall, the next is behind the TV and the last is the right wall, a chase or a wave runs from the left wall, across the TV, to the right wall, even if the wires go the other way round. Use Up and Down to change the order and "Runs backwards" to flip one run.

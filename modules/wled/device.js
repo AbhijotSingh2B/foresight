@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import dgram from 'node:dgram';
 import { typeFromWled } from '../leds/index.js';
+import { segmentsFromWled } from './segments.js';
 import { getJson, looksLikeWled, normaliseMac, scanAll, scanSubnet, subnetOf } from './scan.js';
 
 const DDP_PORT = 4048;
@@ -124,6 +125,16 @@ export class WledDevice extends EventEmitter {
       brightness: state.on ? state.bri : 0, live: Boolean(info.live), override: Number(state.lor) > 0, fps: info.leds.fps ?? 0, signal: info.wifi?.signal ?? 0,
       milliamps: info.leds.pwr ?? 0, ...config,
     });
+  }
+
+  /** WLED's own segments and LED outputs as ours (GET /json/state and /json/cfg only). Throws when the device does not answer. */
+  async readSegments() {
+    if (!this.#status.connected) throw new Error('The ESP32 is not connected');
+    const base = `http://${this.#host}:${this.#options.httpPort}`;
+    const { timeoutMs } = this.#options;
+    const signal = this.#abort.signal;
+    const [state, cfg] = await Promise.all([getJson(`${base}/json/state`, timeoutMs, signal), getJson(`${base}/json/cfg`, timeoutMs, signal)]);
+    return segmentsFromWled(state, cfg, this.#status.count);
   }
 
   /** Ends WLED's live override (`lor`), so the ESP32 listens to the show's DDP again. Only the runtime flag changes. */

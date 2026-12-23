@@ -213,6 +213,12 @@ export class ShowLoop extends EventEmitter {
   }
 
   /** Our own limit in mA for the whole strip; 0 leaves it to the ESP32's limit. */
+  /** Reads the ESP32's own segments into ours (GET only); the outcome is in `state.segments.read`. */
+  async readSegments() {
+    await this.segments.readFrom(this.device, this.count);
+    this.#placeSegments();
+  }
+
   setSegments(list) {
     if (!this.segments.set(list, this.count)) return false;
     this.#placeSegments();
