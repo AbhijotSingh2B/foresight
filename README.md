@@ -18,7 +18,8 @@
 - **Lights ahead of the sound.** In *Delayed mode* the sound is held back a second or so on its way to your speakers, so the show already knows a drop is coming and the lights fire on the beat instead of after it. A sync check and per-speaker timing presets line the lights up with Bluetooth and wired speakers.
 - **Five light styles, and Auto.** Concert, Legacy, Drums, Club and Flow, each with its own sliders. Auto picks one from the song's genre and the sound itself.
 - **Learns your songs.** It remembers where a song's drops are and studies a whole song after it plays.
-- **Safe by design.** Every flash goes through one limiter (3, 4 or 10 a second depending on the strobe setting, for the whole strip and each quarter), and a power limit keeps the strip inside its supply.
+- **Safe by design.** Every flash goes through one limiter (3, 4 or 10 a second depending on the strobe setting, for the whole strip, each quarter and each segment), and a power limit keeps the strip inside its supply.
+- **Segments and placement.** Split the strip into parts, say which way each runs and where it sits in the room (behind the TV, left wall), or read them from the ESP32. See [docs/segments.md](docs/segments.md).
 - **A page you can use from a phone.** The control page runs on the PC; switch on phone control and scan a QR code to open it on a phone on the same Wi-Fi.
 - **Easy to set up.** A guided checklist finds the ESP32 on your network, reads the LED count from WLED, spots the Windows microphone-privacy setting that silences the capture, and says what is wrong and what to press.
 - **Foresight, a small desktop window** that starts the show, stops it, restarts it and controls each connected service (AirPlay receiver, audio helper, ESP32 stream, phone remote, genre lookup).
