@@ -4,6 +4,7 @@ import { PhoneAccess, hostAllowed, isLoopbackAddress, isPrivateIPv4, originMatch
 
 test('PIN is six digits and new each time', () => {
   const access = new PhoneAccess();
+  access.pinRequired = true;
   const pins = new Set();
   for (let i = 0; i < 20; i++) {
     const pin = access.enable();
@@ -15,6 +16,7 @@ test('PIN is six digits and new each time', () => {
 
 test('right PIN gives a session, wrong PIN does not', () => {
   const access = new PhoneAccess();
+  access.pinRequired = true;
   const pin = access.enable();
   const wrong = pin === '000000' ? '000001' : '000000';
   assert.equal(access.attempt('1.1.1.1', wrong).result, 'wrong');
@@ -29,6 +31,7 @@ test('right PIN gives a session, wrong PIN does not', () => {
 test('five wrong tries per address per minute', () => {
   let now = 0;
   const access = new PhoneAccess({ now: () => now });
+  access.pinRequired = true;
   const pin = access.enable();
   const wrong = pin === '000000' ? '000001' : '000000';
   for (let i = 0; i < 5; i++) assert.equal(access.attempt('a', wrong).result, 'wrong');
@@ -40,6 +43,7 @@ test('five wrong tries per address per minute', () => {
 
 test('30 wrong tries in total lock phone access until it is turned on again', () => {
   const access = new PhoneAccess();
+  access.pinRequired = true;
   const pin = access.enable();
   const wrong = pin === '000000' ? '000001' : '000000';
   let last;
@@ -52,6 +56,7 @@ test('30 wrong tries in total lock phone access until it is turned on again', ()
 
 test('turning off ends sessions and refuses attempts', () => {
   const access = new PhoneAccess();
+  access.pinRequired = true;
   const { token } = access.attempt('a', access.enable());
   access.disable();
   assert.equal(access.isAuthorised(`show_session=${token}`), false);
@@ -85,4 +90,18 @@ test('LAN address prefers the default route and only private ranges', () => {
   assert.equal(pickLanAddress(interfaces, ['192.168.1.20']), '192.168.1.20');
   assert.equal(pickLanAddress(interfaces, ['8.8.4.4']), '10.8.0.2');
   assert.equal(pickLanAddress({ pub: nic('8.8.4.4') }), null);
+});
+
+test('without a PIN (the default) a phone needs nothing but the listener being on; typing a PIN does nothing', () => {
+  const access = new PhoneAccess();
+  assert.equal(access.isAuthorised(undefined), false, 'off: nobody');
+  access.enable();
+  assert.equal(access.isAuthorised(undefined), true);
+  assert.equal(access.attempt('10.0.0.5', access.pin).result, 'wrong');
+  access.setPinRequired(true);
+  assert.equal(access.isAuthorised(undefined), false);
+  const { token } = access.attempt('10.0.0.5', access.pin);
+  assert.equal(access.isAuthorised(access.cookieFor(token).split(';')[0]), true);
+  access.setPinRequired(false);
+  assert.equal(access.sessions.size, 0, 'switching signs sessions out');
 });
