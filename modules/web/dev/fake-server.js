@@ -81,7 +81,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
   const syncCount = () => { count = esp ? realCount : preview.perMetre * preview.metres; };
   syncCount();
   // Guided setup: the real checklist over pretend facts. MIC=denied shows the Windows microphone problem; SCAN=none finds nothing.
-  const wizard = { done: false, answered: [], speakerKind: '', mic: process.env.MIC === 'denied' ? 'denied' : 'allowed', scan: { running: false, found: [] }, airplay: false };
+  const wizard = { done: process.env.SETUP_DONE === '1', answered: [], speakerKind: '', mic: process.env.MIC === 'denied' ? 'denied' : 'allowed', scan: { running: false, found: [] }, airplay: false };
   const setupInfo = (isPhone) => {
     const st = state();
     const items = buildChecklist({
