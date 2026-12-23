@@ -151,6 +151,7 @@ export class LiveHub {
       case 'setupRecheck': if (client.local) this.setup?.recheck(); break;
       case 'setupShortcuts': if (client.local) this.setup?.makeShortcuts(); break;
       case 'service': if (client.local) this.services?.act(msg.id, msg.action); break;
+      case 'phonePin': if (client.local) this.phone.setPinRequired(msg.on); this.broadcastState(); break;
       case 'setupUse': if (client.local) this.setup?.useDevice(msg.host); break;
       case 'setupAnswer': this.setup?.answer(msg.id); break;
       case 'setupSpeaker': if (client.local) this.setup?.setSpeakerKind(msg.kind); break;

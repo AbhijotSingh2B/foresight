@@ -51,3 +51,8 @@ test('new buttons: delay off, stop streaming, make shortcuts; notes prove a pres
   assert.equal(noteFor({ id: 'mic', actions: [{ id: 'recheck' }] }, { checkedAt: 0 }), '');
   assert.equal(noteFor({ id: 'launcher', actions: [] }, { shortcuts: { message: 'Made it.' } }), 'Made it.');
 });
+
+test('phone PIN buttons', () => {
+  assert.deepEqual(messagesFor('phone-pin-on'), [{ type: 'phonePin', on: true }]);
+  assert.deepEqual(messagesFor('phone-pin-off'), [{ type: 'phonePin', on: false }]);
+});

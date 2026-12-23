@@ -1,0 +1,372 @@
+"""Foresight: one small window to start, stop and watch the whole show.
+
+It starts the show for you when it is not running, has Start / Stop / Restart / Open page for the show itself, and
+below that the connected services (AirPlay, audio helper, ESP32 stream, phone remote, genre lookup), each with its own
+Start / Stop / Restart.
+
+Plain tkinter and the standard library only (no packages): run it with the same Python the audio helper uses.
+It talks to the show server on this PC over its /live web socket, so it only shows and controls what the server
+already exposes (messages `setup` for the list, `service` for the buttons). It stays open while the show restarts.
+
+  pythonw launcher\\controller.py [--port 4100] [--no-autostart]   the window
+  python  launcher\\controller.py --once [--port N]  print the services as JSON and exit (used by the tests)
+"""
+import base64
+import json
+import os
+import queue
+import tempfile
+import traceback
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import logo  # noqa: E402
+
+
+class WebSocket:
+    """The least web socket client needed: text frames in and out, binary frames skipped, pings answered."""
+
+    def __init__(self, host, port, path='/live', timeout=5):
+        self.sock = socket.create_connection((host, port), timeout=timeout)
+        key = base64.b64encode(os.urandom(16)).decode()
+        # No Origin header: the server accepts that from this PC only (loopback), and rejects it from anywhere else.
+        request = f'GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n'
+        self.sock.sendall(request.encode())
+        head = b''
+        while b'\r\n\r\n' not in head:
+            chunk = self.sock.recv(1024)
+            if not chunk:
+                raise ConnectionError('closed during handshake')
+            head += chunk
+        header, _, self.buffer = head.partition(b'\r\n\r\n')
+        if b' 101 ' not in header.split(b'\r\n')[0] + b' ':
+            raise ConnectionError(header.split(b'\r\n')[0].decode(errors='replace'))
+        self.sock.settimeout(None)
+
+    def _read(self, n):
+        while len(self.buffer) < n:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise ConnectionError('closed')
+            self.buffer += chunk
+        data, self.buffer = self.buffer[:n], self.buffer[n:]
+        return data
+
+    def send_text(self, text):
+        self._send(0x1, text.encode())
+
+    def _send(self, opcode, payload):
+        mask = os.urandom(4)
+        masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+        n = len(payload)
+        head = bytes([0x80 | opcode])
+        head += bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack('>H', n)
+        self.sock.sendall(head + mask + masked)
+
+    def receive(self):
+        """The next text message, or None after a close. Binary frames (the strip pictures) are read and dropped."""
+        text = b''
+        while True:
+            b1, b2 = self._read(2)
+            opcode, n = b1 & 0x0F, b2 & 0x7F
+            if n == 126:
+                n = struct.unpack('>H', self._read(2))[0]
+            elif n == 127:
+                n = struct.unpack('>Q', self._read(8))[0]
+            payload = self._read(n)
+            if opcode == 0x8:
+                return None
+            if opcode == 0x9:
+                self._send(0xA, payload)
+            elif opcode in (0x1, 0x0):
+                text += payload
+                if b1 & 0x80:
+                    return text.decode()
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+def read_services(host, port, wait=6):
+    """Connects, waits for the first checklist and returns its services list (for --once)."""
+    ws = WebSocket(host, port)
+    ws.sock.settimeout(wait)
+    try:
+        while True:
+            text = ws.receive()
+            if text is None:
+                return []
+            message = json.loads(text)
+            setup = message.get('setup') if message.get('type') in ('hello', 'setup') else None
+            if setup is not None:
+                return setup.get('services', [])
+    finally:
+        ws.close()
+
+
+STATE_WORDS = {'running': 'Running', 'stopped': 'Stopped', 'problem': 'Problem', 'missing': 'Not installed'}
+STATE_COLOURS = {'running': '#1c7c47', 'stopped': '#3a3f48', 'problem': '#b8362a', 'missing': '#3a3f48'}
+VERBS = [('start', 'Start'), ('stop', 'Stop'), ('restart', 'Restart')]
+
+
+LOG = os.path.join(tempfile.gettempdir(), 'light-show-controller.log')
+
+
+def log(text):
+    """pythonw has no console, so anything that goes wrong is written here instead of vanishing."""
+    try:
+        with open(LOG, 'a', encoding='utf-8') as f:
+            f.write(f"{time.strftime('%H:%M:%S')} {text}\n")
+    except OSError:
+        pass
+
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+
+def start_show(port):
+    """Starts the show with no console window of its own (its output goes to %TEMP%\\light-show.log) and detached,
+    so closing this window leaves it running. Light show.bat is the way to see its console."""
+    env = dict(os.environ, LIGHT_SHOW_PORT=str(port))
+    flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+    out = open(os.path.join(tempfile.gettempdir(), 'light-show.log'), 'ab')
+    subprocess.Popen(['node', 'main.js', '--no-open', '--port', str(port)], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out, creationflags=flags)
+
+
+def stop_show(port):
+    """Stops only the show on this port and the programs it started (launcher/stop.ps1 checks it is the show)."""
+    script = os.path.join(ROOT, 'launcher', 'stop.ps1')
+    subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Port', str(port)], creationflags=NO_WINDOW, timeout=30)
+
+
+def draw_logo(label):
+    """The Foresight mark (launcher/logo.py), drawn pixel by pixel into a tkinter image shown by `label`."""
+    import tkinter as tk
+    size = 56
+    image = tk.PhotoImage(width=size, height=size)
+    image.put(logo.photo_rows(size))
+    label.configure(image=image)
+    label.image = image  # keep a reference or tkinter drops the picture
+
+
+BG, PANEL, TEXT, MUTED, EDGE = '#0a0b0d', '#15171b', '#f2f4f7', '#b7bdc8', '#3a3f48'
+
+
+def apply_dark(root, ttk):
+    """Dark colours like the page: black background, soft text, flat buttons; dark title bar on Windows 10/11."""
+    root.configure(bg=BG)
+    style = ttk.Style(root)
+    style.theme_use('clam')
+    style.configure('.', background=BG, foreground=TEXT, fieldbackground=PANEL, bordercolor=EDGE, lightcolor=BG, darkcolor=BG, font=('Segoe UI', 10))
+    style.configure('TFrame', background=BG)
+    style.configure('TLabel', background=BG, foreground=TEXT)
+    style.configure('Muted.TLabel', background=BG, foreground=MUTED)
+    style.configure('TSeparator', background=EDGE)
+    style.configure('TButton', background=PANEL, foreground=TEXT, bordercolor=EDGE, focuscolor=EDGE, padding=(12, 5), relief='flat')
+    style.map('TButton', background=[('disabled', BG), ('pressed', '#2a2e36'), ('active', '#23262c')], foreground=[('disabled', '#5b616c')], bordercolor=[('disabled', '#23262c')])
+    try:
+        import ctypes
+        hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
+        on = ctypes.c_int(1)
+        for attribute in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE on current Windows, the older number before
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(on), ctypes.sizeof(on))
+    except Exception:
+        pass
+
+
+def run_window(host, port, autostart=True):
+    import tkinter as tk
+    from tkinter import ttk
+
+    root = tk.Tk()
+    root.title('Foresight')
+    root.geometry('580x520')
+    root.minsize(460, 300)
+    apply_dark(root, ttk)
+    try:
+        root.iconbitmap(os.path.join(ROOT, 'launcher', 'light-show.ico'))
+    except tk.TclError:
+        pass  # no icon file or not Windows: the default feather is fine
+    header = ttk.Frame(root, padding=(12, 10, 12, 0))
+    header.pack(fill='x')
+    mark = tk.Label(header, bd=0, bg=BG)
+    mark.pack(side='left', padx=(0, 10))
+    draw_logo(mark)
+    heading = ttk.Frame(header)
+    heading.pack(side='left', fill='x', expand=True)
+    ttk.Label(heading, text='Foresight', font=('Segoe UI', 14, 'bold')).pack(anchor='w')
+    top = ttk.Label(heading, text='Looking for the show...')
+    top.pack(anchor='w')
+    bar = ttk.Frame(root, padding=(12, 0))
+    bar.pack(fill='x')
+    show_buttons = {}
+
+    def background(work):
+        def run():
+            try:
+                work()
+            except Exception:
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def restart_show():
+        stop_show(port)
+        time.sleep(2)
+        start_show(port)
+
+    for key, label, work in [('start', 'Start show', lambda: start_show(port)), ('stop', 'Stop show', lambda: stop_show(port)), ('restart', 'Restart show', restart_show), ('open', 'Open page', lambda: webbrowser.open(f'http://127.0.0.1:{port}/'))]:
+        b = ttk.Button(bar, text=label, command=lambda w=work: background(w))
+        b.pack(side='left', padx=(0, 6))
+        show_buttons[key] = b
+    ttk.Separator(root).pack(fill='x', padx=12, pady=8)
+    body = ttk.Frame(root, padding=(12, 0, 12, 12))
+    body.pack(fill='both', expand=True)
+    rows = {}
+    inbox = queue.Queue()
+    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'since': time.time()}
+
+    def send(service_id, action):
+        ws = state['ws']
+        if ws:
+            try:
+                ws.send_text(json.dumps({'type': 'service', 'id': service_id, 'action': action}))
+            except OSError:
+                pass
+
+    def paint():
+        services = state['services']
+        if services is None:
+            for row in rows.values():
+                row['frame'].destroy()
+            rows.clear()
+            return
+        top.config(text='The show is running.')
+        for key in ('stop', 'restart', 'open'):
+            show_buttons[key].state(['!disabled'])
+        show_buttons['start'].state(['disabled'])
+        shape = [s['id'] for s in services]
+        if shape != list(rows):
+            for row in rows.values():
+                row['frame'].destroy()
+            rows.clear()
+            for s in services:
+                frame = ttk.Frame(body, padding=(0, 6))
+                frame.pack(fill='x')
+                head = ttk.Frame(frame)
+                head.pack(fill='x')
+                name = ttk.Label(head, text=s['name'], font=('Segoe UI', 10, 'bold'))
+                name.pack(side='left')
+                badge = tk.Label(head, fg='white', padx=8, pady=1, font=('Segoe UI', 9, 'bold'), bd=0)
+                badge.pack(side='left', padx=8)
+                detail = ttk.Label(frame, style='Muted.TLabel', wraplength=520)
+                detail.pack(fill='x')
+                bar = ttk.Frame(frame)
+                bar.pack(fill='x', pady=(4, 0))
+                buttons = {}
+                for verb, label in VERBS:
+                    b = ttk.Button(bar, text=label, command=lambda i=s['id'], v=verb: send(i, v))
+                    b.pack(side='left', padx=(0, 6))
+                    buttons[verb] = b
+                ttk.Separator(body).pack(fill='x')
+                rows[s['id']] = {'frame': frame, 'badge': badge, 'detail': detail, 'buttons': buttons}
+        for s in services:
+            row = rows[s['id']]
+            row['badge'].config(text=STATE_WORDS.get(s['state'], s['state']), bg=STATE_COLOURS.get(s['state'], '#6b7280'))
+            row['detail'].config(text=('Working... ' if s.get('busy') else '') + s.get('detail', ''))
+            for verb, b in row['buttons'].items():
+                b.state(['!disabled'] if verb in s.get('actions', []) and not s.get('busy') else ['disabled'])
+                if verb == 'start' and s['state'] == 'running':
+                    b.state(['disabled'])
+                if verb == 'stop' and s['state'] in ('stopped', 'missing'):
+                    b.state(['disabled'])
+
+    def lost(message):
+        state['services'] = None
+        top.config(text=message)
+        for key in ('stop', 'restart', 'open'):
+            show_buttons[key].state(['disabled'])
+        show_buttons['start'].state(['!disabled'])
+        paint()
+        # First look found nothing: start the show for you, once.
+        if autostart and not state['started'] and time.time() - state['since'] > 2.5:
+            state['started'] = True
+            top.config(text='Starting the show...')
+            background(lambda: start_show(port))
+
+    def listen():
+        while state['alive']:
+            try:
+                ws = WebSocket(host, port)
+                state['ws'] = ws
+                while state['alive']:
+                    text = ws.receive()
+                    if text is None:
+                        break
+                    message = json.loads(text)
+                    if message.get('type') in ('hello', 'setup') and message.get('setup') is not None:
+                        state['services'] = message['setup'].get('services', [])
+                        inbox.put(('paint', None))
+            except Exception as err:  # never let the listener die: the show may restart at any moment
+                if not isinstance(err, (OSError, ConnectionError, ValueError)):
+                    log('listener: ' + traceback.format_exc())
+            state['ws'] = None
+            if state['alive']:
+                inbox.put(('lost', 'The show is not running (or is restarting). Waiting for it.'))
+                time.sleep(2)
+
+    def drain():
+        try:
+            while True:
+                kind, value = inbox.get_nowait()
+                if kind == 'paint':
+                    paint()
+                else:
+                    lost(value)
+        except queue.Empty:
+            pass
+        except Exception:
+            log('window: ' + traceback.format_exc())
+        if state['alive']:
+            root.after(200, drain)
+
+    root.report_callback_exception = lambda *info: log('tk: ' + ''.join(traceback.format_exception(*info)))
+    root.after(200, drain)
+    threading.Thread(target=listen, daemon=True).start()
+
+    def close():
+        state['alive'] = False
+        if state['ws']:
+            state['ws'].close()
+        root.destroy()
+
+    root.protocol('WM_DELETE_WINDOW', close)
+    root.mainloop()
+
+
+def main(argv):
+    port = int(argv[argv.index('--port') + 1]) if '--port' in argv else int(os.environ.get('LIGHT_SHOW_PORT', '4100'))
+    if '--once' in argv:
+        print(json.dumps(read_services('127.0.0.1', port)))
+        return 0
+    log(f'Foresight opened (port {port})')
+    try:
+        run_window('127.0.0.1', port, autostart='--no-autostart' not in argv)
+    except BaseException:
+        log('Foresight crashed: ' + traceback.format_exc())
+        raise
+    log('Foresight closed')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

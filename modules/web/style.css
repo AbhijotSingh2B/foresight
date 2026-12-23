@@ -614,3 +614,7 @@ section > .b.reset-all { display: flex; }
 .b.chip.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 a.b.chip { text-decoration: none; }
 body[data-page="setup"] .setup-nudge { display: none; }
+
+.phone-qr { display: grid; justify-items: start; gap: var(--s2); }
+.phone-qr canvas { width: 13rem; max-width: 100%; height: auto; image-rendering: pixelated; border-radius: var(--r-md); background: #fff; }
+.wiz-qr { width: 11rem; max-width: 100%; height: auto; image-rendering: pixelated; border-radius: var(--r-md); background: #fff; }

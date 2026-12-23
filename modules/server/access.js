@@ -31,6 +31,8 @@ export class PhoneAccess {
     this.windowMs = windowMs;
     this.on = false;
     this.pin = null;
+    // Off by default: any device on the home network may open the phone page. On: a PIN must be typed first.
+    this.pinRequired = false;
     this.sessions = new Set();
     this.failures = new Map();
     this.totalFailures = 0;
@@ -51,9 +53,17 @@ export class PhoneAccess {
     this.sessions.clear();
   }
 
-  /** Returns { result: 'ok', token } | { result: 'wrong' | 'limited' | 'locked' | 'off' }. */
+  /** Switching signs every phone out, so none keeps access it was not given under the new rule. */
+  setPinRequired(on) {
+    if (this.pinRequired === on) return;
+    this.pinRequired = on;
+    this.sessions.clear();
+  }
+
+  /** Returns { result: 'ok', token } | { result: 'wrong' | 'limited' | 'locked' | 'off' }. Only while a PIN is required. */
   attempt(address, pin) {
     if (!this.on) return { result: 'off' };
+    if (!this.pinRequired) return { result: 'wrong' };
     if (this.totalFailures >= this.total) return { result: 'locked' };
     const t = this.now();
     const recent = (this.failures.get(address) ?? []).filter((at) => t - at < this.windowMs);
@@ -70,7 +80,9 @@ export class PhoneAccess {
   }
 
   isAuthorised(cookieHeader) {
-    if (!this.on || typeof cookieHeader !== 'string') return false;
+    if (!this.on) return false;
+    if (!this.pinRequired) return true;
+    if (typeof cookieHeader !== 'string') return false;
     for (const part of cookieHeader.split(';')) {
       const [key, value] = part.trim().split('=');
       if (key === COOKIE && this.sessions.has(value)) return true;

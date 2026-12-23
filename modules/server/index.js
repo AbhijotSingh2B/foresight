@@ -100,6 +100,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   loop.on('event', (event) => eventLog.event(event));
 
   const access = new PhoneAccess();
+  access.pinRequired = store.data.phonePin === true;
   const pairPage = readFileSync(join(here, 'pair.html'), 'utf8');
   const demoWav = createDemoWav(modules.makeTrack);
   const loopbackHosts = () => new Set(LOOPBACK_NAMES.map((name) => `${name}:${currentPort()}`));
@@ -122,6 +123,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     makeServer: (ip) => makeServer('lan', () => new Set([`${ip}:${currentPort()}`])),
     findAddress,
     onOff: () => hub.dropPhones(),
+    store,
     log,
   });
   const guest = guestPort === null ? null : new GuestStrip({ Simulator: modules.leds.Simulator, settings: () => loop.stripSettings, port: guestPort, log });

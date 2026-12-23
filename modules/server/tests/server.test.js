@@ -240,8 +240,9 @@ test('slow sockets are skipped for binary frames', () => {
   loop.stop();
 });
 
-test('phone access: PIN page, rate limits, cookie, and shutdown', async () => {
+test('phone access with a PIN: PIN page, rate limits, cookie, and shutdown', async () => {
   const pc = await opened(connect());
+  pc.send(JSON.stringify({ type: 'phonePin', on: true }));
   pc.send(JSON.stringify({ type: 'phone', on: true }));
   const state = await until(() => pc.messages.findLast((m) => !Buffer.isBuffer(m) && m.type === 'state' && m.phone.on));
   const { pin, url } = state.phone;
@@ -285,6 +286,7 @@ test('phone access: PIN page, rate limits, cookie, and shutdown', async () => {
   await until(() => json(phone, 'hello'));
   assert.equal(json(phone, 'hello').isPhone, true);
   assert.deepEqual(json(phone, 'hello').phone, { on: true });
+  assert.equal(phone_info_has_no_secrets(json(phone, 'hello').phone), true);
   const phoneState = await until(() => json(phone, 'state'));
   assert.equal(phoneState.phone.pin, undefined);
   phone.send(JSON.stringify({ type: 'phone', on: false }));
@@ -302,4 +304,41 @@ test('phone access: PIN page, rate limits, cookie, and shutdown', async () => {
 test('a busy port gives a clear error', async () => {
   const other = createApp({ modules, dataDir: join(dir, 'data2'), roots, port });
   await assert.rejects(other.start(), { code: 'EADDRINUSE' });
+});
+
+const phone_info_has_no_secrets = (info) => info.pin === undefined && info.url === undefined;
+
+test('phone access without a PIN (the default): the normal address just opens; a PIN can be asked for', async () => {
+  const pc = await opened(connect());
+  pc.send(JSON.stringify({ type: 'phonePin', on: false }));
+  pc.send(JSON.stringify({ type: 'phone', on: false }));
+  await new Promise((r) => setTimeout(r, 100));
+  pc.messages.length = 0;
+  pc.send(JSON.stringify({ type: 'phone', on: true }));
+  const state = await until(() => pc.messages.findLast((m) => !Buffer.isBuffer(m) && m.type === 'state' && m.phone.on && m.phone.url));
+  assert.equal(state.phone.pinRequired, false);
+  assert.equal(state.phone.pin, undefined, 'no PIN is shown');
+  assert.equal(state.phone.url, `http://127.0.0.2:${port}`, 'the QR code holds this plain address');
+  const lan = (path, options = {}) => request(path, { ...options, host: '127.0.0.2' });
+
+  assert.equal((await lan('/app.js')).status, 200, 'no cookie, no PIN needed');
+  assert.match((await lan('/')).body.toString(), /<title>page<\/title>/);
+  const phone = await opened(connect({ host: '127.0.0.2', origin: `http://127.0.0.2:${port}` }));
+  await until(() => json(phone, 'hello'));
+  assert.equal(json(phone, 'hello').isPhone, true);
+  assert.equal(json(phone, 'hello').phone.url, undefined, 'a phone is not told the address or PIN');
+  assert.equal((await lan('/pair', { method: 'POST', body: JSON.stringify({ pin: '123456' }), headers: { 'Content-Type': 'application/json' } })).status, 401, 'typing a PIN does nothing while none is asked for');
+
+  // Asking for a PIN signs the phone out and puts the PIN page in front.
+  const closed = once(phone, 'close');
+  pc.send(JSON.stringify({ type: 'phonePin', on: true }));
+  await closed;
+  assert.equal((await lan('/app.js')).status, 401);
+  assert.match((await lan('/')).body.toString(), /Enter the PIN/);
+  pc.send(JSON.stringify({ type: 'phonePin', on: false }));
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal((await lan('/app.js')).status, 200, 'and the PIN can be turned off again');
+  pc.send(JSON.stringify({ type: 'phone', on: false }));
+  await new Promise((r) => setTimeout(r, 150));
+  pc.close();
 });

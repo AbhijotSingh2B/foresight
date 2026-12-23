@@ -86,7 +86,7 @@ export class Setup extends EventEmitter {
     this.last = '';
   }
 
-  /** Runs launcher/make-shortcuts.ps1 for the Desktop: "Light show" and "Stop light show". Never start-at-login. */
+  /** Runs launcher/make-shortcuts.ps1 for the Desktop: the "Foresight" icon. Never start-at-login. */
   makeShortcuts() {
     if (this.shortcuts.state === 'running') return;
     if (this.platform !== 'win32') {
@@ -101,7 +101,7 @@ export class Setup extends EventEmitter {
         if (err) {
           this.shortcuts = { state: 'error', message: `Could not make the shortcuts: ${err.message}` };
         } else {
-          this.shortcuts = { state: 'done', message: 'Made "Light show", "Stop light show" and "Light show services" on the Desktop.' };
+          this.shortcuts = { state: 'done', message: 'Made "Foresight" on the Desktop.' };
           this.answer('launcher');
         }
         this.log(`Setup: ${this.shortcuts.message}`);

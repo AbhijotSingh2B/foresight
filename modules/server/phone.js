@@ -1,7 +1,8 @@
 /** Opens and closes the phone (LAN) listener and owns its PIN. */
 export class Phone {
-  constructor({ access, port, makeServer, findAddress, onOff, log = () => {} }) {
+  constructor({ access, port, makeServer, findAddress, onOff, store = null, log = () => {} }) {
     this.access = access;
+    this.store = store;
     this.port = port;
     this.makeServer = makeServer;
     this.findAddress = findAddress;
@@ -19,7 +20,18 @@ export class Phone {
 
   info(local) {
     if (!local) return { on: this.on };
-    return { on: this.on, url: this.url, pin: this.access.pin, ...(this.error && { error: this.error }) };
+    const { pinRequired } = this.access;
+    return { on: this.on, url: this.url, pinRequired, ...(pinRequired && { pin: this.access.pin }), ...(this.error && { error: this.error }) };
+  }
+
+  /** false (default): any device on the home network can open the phone page; true: a PIN must be typed first. */
+  setPinRequired(on) {
+    this.access.setPinRequired(on);
+    if (this.store) {
+      this.store.data.phonePin = on;
+      this.store.save();
+    }
+    if (this.on) this.onOff();
   }
 
   set(on) {

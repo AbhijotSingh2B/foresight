@@ -4,7 +4,7 @@ import { DdpEncoder, Simulator } from '../leds/index.js';
 import { WledDevice } from './index.js';
 
 const host = process.argv[2] ?? '192.168.1.50';
-const mac = process.argv[3] ?? 'a1b2c3d4e5f6';
+const mac = process.argv[3] ?? null;
 const MAX_CHANNEL = 40;
 const HOLD_MS = 3500;
 const FRAME_MS = 50;

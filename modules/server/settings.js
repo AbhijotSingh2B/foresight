@@ -77,6 +77,7 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
     },
     speakers: cleanSpeakers(saved.speakers),
     speakerPresets: cleanPresets(saved.speakerPresets),
+    phonePin: saved.phonePin === true,
     setup: {
       done: saved.setup?.done === true,
       answered: Array.isArray(saved.setup?.answered) ? ANSWER_IDS.filter((id) => saved.setup.answered.includes(id)) : [],

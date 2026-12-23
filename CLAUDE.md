@@ -1,6 +1,6 @@
 # Light show: guide for agents
 
-A music-reactive light show. The PC listens to what's playing (Spotify, YouTube), decides lights 40 times a second, and sends them by DDP (UDP 4048) over Wi-Fi to an ESP32 running WLED 16 (192.168.1.50, 30 LEDs, WS2812B). A plain-JS page on http://127.0.0.1:4100 controls it from the PC or a paired iPhone.
+A music-reactive light show. The PC listens to what's playing (Spotify, YouTube), decides lights 40 times a second, and sends them by DDP (UDP 4048) over Wi-Fi to an ESP32 running WLED 16 (for example 192.168.1.50, 30 LEDs, WS2812B). A plain-JS page on http://127.0.0.1:4100 controls it from the PC or a paired iPhone.
 
 Read this file first, then only the module you're changing. `docs/modules/<module>.md` has that module's API (`server.md` also has the page/server messages); `docs/modules.md` is the short overview. Don't explore the tree with ls/find: the map is below.
 
@@ -8,7 +8,7 @@ Read this file first, then only the module you're changing. `docs/modules/<modul
 | Folder | What it does |
 |---|---|
 | `main.js` | Starts everything; loads each module, any may be missing |
-| `modules/audio` | Windows sound capture (Python helper `helper.py`, venv `C:/Users/user/.venvs/wled-lightshow`), VB-CABLE Delayed mode |
+| `modules/audio` | Windows sound capture (Python helper `helper.py`, venv `%USERPROFILE%/.venvs/wled-lightshow`), VB-CABLE Delayed mode |
 | `modules/listen` | Analyser: bands, tempo, moods, kicks/hits/drops, song parts (`sections.js`), notes (`notes.js`). Browser-safe |
 | `modules/show` | Light systems (`systems/<id>/`: concert, legacy, drums, club, flow on `systems/base.js`), shared effects (`effects.js`, `director.js`), strobe, flash limiter (`limiter.js`), themes (incl. Auto: rule tables in `auto-theme.js`), ambient looks for silence (`ambient/`, one file each). Browser-safe |
 | `modules/pick` | Auto: picks a system from genre tags and sound |

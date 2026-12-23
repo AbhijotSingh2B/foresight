@@ -3,3 +3,10 @@ data/
 __pycache__/
 *.pyc
 *.log
+*.tmp
+.env
+.env.*
+.claude/
+.DS_Store
+Thumbs.db
+*.lnk

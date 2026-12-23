@@ -1,4 +1,5 @@
 import { $, make, setText } from './dom.js';
+import { drawQr } from './qr.js';
 import { messagesFor, noteFor, nudgeText, progressText, usable } from './setup-actions.js';
 
 const STATUS_WORDS = { ok: 'Done', todo: 'To do', problem: 'Fix this' };
@@ -50,6 +51,13 @@ export function createSetup({ send, isPhone = () => false, context = () => ({}),
       const a = make('a', 'b chip', item.linkLabel || 'Open');
       a.href = item.link;
       row.append(a);
+    }
+    if (item.qr) {
+      const canvas = make('canvas', 'wiz-qr');
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', 'QR code that connects a phone to the light show');
+      drawQr(canvas, item.qr, 5);
+      root.append(canvas);
     }
     if (row.childElementCount) root.append(row);
     const note = noteFor(item, setup);
