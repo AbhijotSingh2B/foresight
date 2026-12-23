@@ -7,6 +7,8 @@ const WATCH_SCRIPT = fileURLToPath(new URL('./watch.ps1', import.meta.url));
 const JITTER_SECONDS = 0.5;
 // Players report adverts as songs; anything this short is shown but never remembered or studied.
 const CLIP_SECONDS = 45;
+/** The title the page gives its own demo track; like an advert, it is shown but never remembered. */
+export const DEMO_TITLE = 'Foresight demo track';
 // A position this far from where the song should be is a seek, not drift.
 const SEEK_SECONDS = 2;
 // Back restarts the song when it is further in than this; sooner than that it goes to the previous track.
@@ -214,7 +216,7 @@ export class NowPlaying extends EventEmitter {
 
     this.current = {
       key, title, artist, album: text(info.album).trim().slice(0, 200) || null, source: this.#source, art: this.#art.path, duration, position, playing,
-      clip: duration > 0 && duration < CLIP_SECONDS,
+      clip: title === DEMO_TITLE || (duration > 0 && duration < CLIP_SECONDS),
       seekable: info.seekable !== false && position !== null && duration > 0,
       canNext: info.canNext !== false,
       canPrev: info.canPrev !== false,

@@ -31,7 +31,7 @@ const THEME_TAGS_EVERY_S = 5;
 export class ShowLoop extends EventEmitter {
   constructor({ Analyser, Show, leds, store, audio = null, device = null, nowPlaying = null, memory = null, refiner = null, Picker = null, autoConfig = null, genres = null, FlashLimiter = null, FLASH_LIMITS = null, now = () => performance.now(), wall = Date.now, log = () => {} }) {
     super();
-    Object.assign(this, { Analyser, Show, leds, store, audio, device, nowPlaying, memory, refiner, Picker, autoConfig, genres, now, wall, log });
+    Object.assign(this, { Analyser, Show, leds, store, audio, device, nowPlaying, memory, refiner, Picker, autoConfig, genres, FLASH_LIMITS, now, wall, log });
     this.analyser = null;
     this.timeBase = 0;
     this.music = this.#musicView();
@@ -702,7 +702,7 @@ export class ShowLoop extends EventEmitter {
     this.#guard('system', () => this.#applySystem(heard));
     this.#guard('show', () => this.#applyAutoTheme(heard));
     const drawn = heard ? this.show.render(heard.time, heard.view) : this.show.render(this.music.time, this.music);
-    const frame = this.#syncFrame() ?? drawn;
+    const frame = this.#limitAcrossSync(this.#syncFrame() ?? drawn);
     this.lastFrame = frame;
     this.#guard('leds', () => this.#output(frame, target));
   }
@@ -713,9 +713,15 @@ export class ShowLoop extends EventEmitter {
     if (!this.sync?.on) return null;
     const wall = this.wall();
     const shiftMs = this.#lagTarget() * 1000;
-    if (!this.sync.finished(wall, shiftMs)) return this.sync.frame(this.count, wall, shiftMs, this.now() / 1000);
+    if (!this.sync.finished(wall, shiftMs)) return this.sync.frame(this.count, wall, shiftMs);
     this.setSyncCheck(false);
     return null;
+  }
+
+  #limitAcrossSync(frame) {
+    if (!this.sync) return frame;
+    const showMax = this.FLASH_LIMITS[this.store.data.show.strobeMode] ?? this.FLASH_LIMITS.off;
+    return this.sync.limit(frame, this.now() / 1000, showMax);
   }
 
   // Moves the lag towards the delay in force and works out what the listener hears this frame; null when there is no lag.
