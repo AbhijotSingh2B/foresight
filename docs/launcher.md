@@ -14,3 +14,5 @@ The checklist's "Make shortcuts" button sends `setupShortcuts` (PC page only); t
 - Foresight starts the show with no console window (output in %TEMP%\light-show.log) and detached, so closing Foresight leaves it running; use Light show.bat to see the console. The Desktop shortcut targets pythonw.exe directly (no cmd window). Dark theme, dark title bar on Windows 10/11.
 
 Foresight asks before Stop show and Restart show (they cut the lights and the phone's AirPlay). A pressed show button says "Working...", every show button is locked, and the status line says what is happening ("Stopping the show...", "Starting the show...") until the show answers; the window then reads "The show is stopped. Press Start show." after a stop you asked for. It also shows what is playing, and clearer hover and pressed colours.
+
+The window scrolls: mouse wheel, the bar on the right, or the arrow and page keys.

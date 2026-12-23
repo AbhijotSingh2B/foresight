@@ -199,6 +199,8 @@ def apply_dark(root, ttk):
     style.configure('TLabel', background=BG, foreground=TEXT)
     style.configure('Muted.TLabel', background=BG, foreground=MUTED)
     style.configure('TSeparator', background=EDGE)
+    style.configure('Vertical.TScrollbar', background=PANEL, troughcolor=BG, bordercolor=BG, arrowcolor=MUTED, lightcolor=PANEL, darkcolor=PANEL)
+    style.map('Vertical.TScrollbar', background=[('active', '#2f3440')])
     style.configure('Horizontal.TProgressbar', troughcolor=PANEL, background='#9ccbff', bordercolor=EDGE, lightcolor='#9ccbff', darkcolor='#9ccbff', thickness=6)
     style.configure('TButton', background=PANEL, foreground=TEXT, bordercolor=EDGE, focuscolor=EDGE, padding=(12, 5), relief='flat')
     style.map('TButton', background=[('disabled', BG), ('pressed', '#4a5262'), ('active', '#2f3440')], foreground=[('disabled', '#5b616c')], bordercolor=[('disabled', '#23262c')])
@@ -311,10 +313,26 @@ def run_window(host, port, autostart=True):
         b.pack(side='left', padx=(0, 6))
         show_buttons[key] = b
     loading = ttk.Progressbar(root, mode='indeterminate', length=200)
-    shows_box = ttk.Frame(root, padding=(12, 0))
+    # Everything under the buttons scrolls (mouse wheel, the bar on the right, or the arrow and page keys), so a long
+    # list of shows and services never runs off the bottom of the window.
+    scroll_area = ttk.Frame(root)
+    scroll_area.pack(fill='both', expand=True)
+    canvas = tk.Canvas(scroll_area, bg=BG, highlightthickness=0, bd=0)
+    scrollbar = ttk.Scrollbar(scroll_area, orient='vertical', command=canvas.yview)
+    canvas.configure(yscrollcommand=scrollbar.set)
+    scrollbar.pack(side='right', fill='y')
+    canvas.pack(side='left', fill='both', expand=True)
+    inner = ttk.Frame(canvas)
+    window_id = canvas.create_window((0, 0), window=inner, anchor='nw')
+    canvas.bind('<Configure>', lambda e: canvas.itemconfigure(window_id, width=e.width))
+    inner.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
+    root.bind_all('<MouseWheel>', lambda e: canvas.yview_scroll(int(-e.delta / 120) or (-1 if e.delta > 0 else 1), 'units'))
+    for key, step in (('<Up>', (-1, 'units')), ('<Down>', (1, 'units')), ('<Prior>', (-1, 'pages')), ('<Next>', (1, 'pages'))):
+        root.bind(key, lambda e, st=step: canvas.yview_scroll(*st))
+    shows_box = ttk.Frame(inner, padding=(12, 0))
     shows_box.pack(fill='x')
-    ttk.Separator(root).pack(fill='x', padx=12, pady=8)
-    body = ttk.Frame(root, padding=(12, 0, 12, 12))
+    ttk.Separator(inner).pack(fill='x', padx=12, pady=8)
+    body = ttk.Frame(inner, padding=(12, 0, 12, 12))
     body.pack(fill='both', expand=True)
     rows = {}
     inbox = queue.Queue()
