@@ -248,7 +248,7 @@ def run_window(host, port, autostart=True):
     root.minsize(460, 300)
     apply_dark(root, ttk)
     try:
-        root.iconbitmap(default=os.path.join(ROOT, 'launcher', 'light-show.ico'))
+        root.iconbitmap(os.path.join(ROOT, 'launcher', 'light-show.ico'))  # on the window itself: default= leaves the Tk feather in the taskbar
     except tk.TclError:
         pass  # no icon file or not Windows: the default feather is fine
     header = ttk.Frame(root, padding=(12, 10, 12, 0))
