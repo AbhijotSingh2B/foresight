@@ -152,7 +152,7 @@ def stop_show(port):
 def draw_logo(label):
     """The Foresight mark (launcher/logo.py), drawn pixel by pixel into a tkinter image shown by `label`."""
     import tkinter as tk
-    size = 44
+    size = 56
     image = tk.PhotoImage(width=size, height=size)
     image.put(logo.photo_rows(size))
     label.configure(image=image)
