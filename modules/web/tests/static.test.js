@@ -32,7 +32,7 @@ test('every id the scripts look up exists once in the page', () => {
   const ids = [...markup.matchAll(/\sid="([\w-]+)"/g)].map((m) => m[1]).filter((id) => id !== 'example-text');
   assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], 'no id twice');
   // Made in code or from a template, one per pop-up or option.
-  const made = /^(pop-reset-|auto-playing$|example-text$)/;
+  const made = /^(pop-reset-|auto-playing$|level-volume$|example-text$)/;
   for (const [name, text] of sources) {
     for (const [, id] of text.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.includes(id) || made.test(id), `${name}: #${id}`);
   }
