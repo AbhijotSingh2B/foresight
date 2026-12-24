@@ -22,7 +22,7 @@ Start with [how the modules fit together](modules.md), then read only the one yo
 | [airplay](modules/airplay.md) | Playing from an iPhone |
 | [server](modules/server.md) and [web](modules/web.md) | The show loop, page messages and cover art |
 
-`docs/dev` has the two scripts that draw the pictures in the README.
+`docs/dev` has the scripts that draw the pictures in the README.
 
 ## What's next
 

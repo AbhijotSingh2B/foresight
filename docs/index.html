@@ -23,6 +23,7 @@
   .shot { border-radius: 0.875rem; }
   .strips { overflow-x: auto; margin-top: 1.5rem; }
   .strips img { min-width: 44rem; }
+  .note { margin-top: 0.75rem; color: var(--muted); font-size: 0.9375rem; }
   dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.75rem 2.5rem; margin: 2rem 0 0; }
   dt { font-weight: 650; }
   dd { margin: 0.25rem 0 0; color: var(--muted); }
@@ -54,15 +55,24 @@
     <img src="img/styles.svg" alt="Five pictures of the same song: Concert holds one colour with white hits, Club sweeps a beam, Drums lights the ends and centre, Flow sparkles softly, Legacy is busy with chasing colours" width="1200" height="656">
   </div>
 
-  <h2>Made for real rooms</h2>
+  <h2>It listens. It doesn't just react.</h2>
+  <p>Simple sound-reactive lights follow the volume: louder means brighter. Foresight takes the song apart about 94 times a second and works out what's happening in it.</p>
+  <div class="strips" tabindex="0" role="region" aria-label="What the engine hears">
+    <img src="img/hearing.svg" alt="What the engine hears in a test track: five bands of sound, separate marks for hats, snares, kicks and notes, the mood changing from calm to build-up, and a line where it heard the drop" width="1200" height="540" loading="lazy">
+  </div>
+  <p class="note">The real engine's own output for a computer-made test track.</p>
   <dl>
-    <div><dt>Plays along with anything</dt><dd>Spotify, YouTube, or your iPhone over AirPlay.</dd></div>
-    <div><dt>Remembers songs</dt><dd>After a play it knows where the drops are, and it's ready next time.</dd></div>
-    <div><dt>Works from your phone</dt><dd>Scan a QR code and the controls open in the browser.</dd></div>
-    <div><dt>Fits round corners</dt><dd>Send a wave from the left wall, behind the TV, to the right wall.</dd></div>
-    <div><dt>Lines up with your speakers</dt><dd>Bluetooth is slower than a cable, so each speaker can keep its own timing.</dd></div>
-    <div><dt>Keeps your music private</dt><dd>Sound is never saved. Only a song's title and artist go online, to look up its genre, and you can switch that off.</dd></div>
+    <div><dt>Hears notes, not just drums</dt><dd>Plucked and struck notes, like guitar, piano and sitar, are found by pitch. In Flow, low notes sparkle on the left and high ones on the right.</dd></div>
+    <div><dt>Tells the drums apart</dt><dd>Kicks, snares and hats are separate events, so each can light its own part of the strip.</dd></div>
+    <div><dt>Feels a build-up</dt><dd>It senses the energy rising after about a second, and holds the tension until the drop.</dd></div>
+    <div><dt>Knows a real drop</dt><dd>A loud moment isn't enough. It looks for contrast with the last 8 seconds, and tells big drops from small ones.</dd></div>
+    <div><dt>Learns the pattern</dt><dd>An accent that keeps coming back becomes part of the groove. The one that breaks the pattern gets the light.</dd></div>
+    <div><dt>Studies the whole song</dt><dd>Once it has heard a song through, it maps the beats, parts and drops, ready for the next play.</dd></div>
   </dl>
+
+  <h2>See it before you wire it</h2>
+  <p>The control page has a built-in visualiser: a live picture of your strip, LED by LED. It works with no strip connected, so you can try any length from 1 to 5 metres and see how it would look, bare or behind a diffuser.</p>
+  <p>With a strip connected, it can also show what the ESP32 says it's displaying, next to what the show planned.</p>
 
   <section class="warning">
     <h2>This project flashes lights</h2>
@@ -79,7 +89,8 @@
   <p>Then, from the project folder:</p>
   <pre><code>npm install
 npm start</code></pre>
-  <p>Open <code>http://127.0.0.1:4100</code> and follow the Start here cards. No strip yet? The page draws one for you.</p>
+  <p>Open <code>http://127.0.0.1:4100</code> and follow the Start here cards. No strip yet? The visualiser is enough to start.</p>
+  <p>Sound is never saved. Only a song's title and artist go online, to look up its genre, and you can switch that off.</p>
   <img class="shot" src="img/setup-desktop.png" alt="Setup: a card for each check, with what's wrong and the button that fixes it" width="1280" height="1000" loading="lazy">
 
   <footer>Built with help from WLED, PyAudioWPatch, VB-CABLE, UxPlay, MusicBrainz and ws. None of them is bundled with it.</footer>
