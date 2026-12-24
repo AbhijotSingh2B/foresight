@@ -257,3 +257,11 @@ test('buttons that were dead now have an answer: Delayed mode problems offer Tur
   assert.deepEqual(get(buildChecklist(base()), 'send').actions.map((a) => a.id), ['output-off']);
   assert.deepEqual(get(buildChecklist(base()), 'launcher').actions.map((a) => a.id), ['make-shortcuts', 'answer:launcher']);
 });
+
+test('a muted cable gets its own guide item', () => {
+  const problem = 'Windows has CABLE Output muted, so the show and your speakers get silence.';
+  const route = get(buildChecklist(base({ speakers: { cable: true, list: [] }, delay: { on: true, ready: true, problem } })), 'route');
+  assert.equal(route.status, 'problem');
+  assert.equal(route.title, 'Unmute CABLE Output');
+  assert.match(route.line, /mmsys\.cpl/);
+});
