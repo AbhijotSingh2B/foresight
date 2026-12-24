@@ -15,10 +15,11 @@ body[data-side="panel"] .buttons { background: var(--track); box-shadow: none; }
 .pop h3 { margin: 1rem 0 0.5rem; color: var(--dim); font-size: 0.8125rem; }
 
 @media (min-width: 64rem) {
-  .buttons { position: static; translate: none; width: auto; height: auto; padding: 0; gap: 0.5rem; background: none; box-shadow: none; }
-  body[data-side="panel"] .buttons { background: none; }
-  .buttons button { display: flex; flex: none; align-items: center; gap: 0.5625rem; min-height: 2.75rem; padding: 0 1.125rem 0 0.9375rem; background: var(--card); font-size: 0.875rem; }
-  .buttons .icon { color: var(--accent); }
+  .buttons { position: static; translate: none; width: auto; height: auto; padding: 0; gap: 0.125rem; padding: 0.25rem; background: var(--raise); box-shadow: none; }
+  body[data-side="panel"] .buttons { background: var(--raise); }
+  .buttons button { display: flex; flex: none; align-items: center; gap: 0.5rem; min-height: 2.5rem; padding: 0 0.9375rem 0 0.75rem; font-size: 0.875rem; }
+  .buttons .icon { width: 1.125rem; height: 1.125rem; }
+  .buttons button:hover:not([aria-pressed="true"]) { background: var(--hover); }
   .buttons button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
   .buttons button[aria-pressed="true"] .icon { color: inherit; }
   .pop { position: absolute; left: calc(var(--art-size) + 7rem); right: auto; bottom: 0.25rem; width: 26.875rem; margin: 0; max-height: 100%; padding: 0 1.125rem 1rem; border-radius: var(--radius-pop); transform-origin: 50% 100%; }

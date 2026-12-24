@@ -3,7 +3,8 @@
 .art { position: relative; justify-self: center; width: var(--art-size); height: var(--art-size); margin: 0.125rem 0 0.875rem; border-radius: var(--radius-art); overflow: hidden; background: var(--cover); box-shadow: var(--shadow-art); }
 .art > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04); transition: opacity var(--fade), transform calc(var(--fade) * 2) var(--ease); }
 .art > .on { opacity: 1; transform: none; }
-.art-note { fill: var(--paper); }
+.art-note { fill: var(--cover-note); }
+.art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--image-edge); }
 .meta h1 { font: 700 1.5625rem/1.15 var(--font-large); letter-spacing: -0.01em; padding-bottom: 0.1em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
 .meta p { font-size: 1.125rem; margin-bottom: 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -23,7 +24,8 @@
 .transport .skip { width: 2.625rem; }
 #media-back .skip { transform: scaleX(-1); }
 .transport button:disabled { opacity: 0.3; }
-[data-playing="true"] .when-paused, [data-playing="false"] .when-playing { display: none; }
+.when-paused, .when-playing { transform-origin: 50% 50%; transition: opacity var(--fade) var(--swap), transform var(--fade) var(--swap); }
+[data-playing="true"] .when-paused, [data-playing="false"] .when-playing { opacity: 0; transform: scale(0.25); }
 
 @media (max-width: 63.99rem) {
   body:not([data-side="none"]) .art { width: 3.875rem; height: 3.875rem; margin-bottom: 0; border-radius: 0.625rem; box-shadow: none; }

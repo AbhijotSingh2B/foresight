@@ -1,15 +1,16 @@
 /*
- * The dark page: pink and black, always slowly moving. The page itself is one flat colour (--tint) and two black shades
- * slide over it. The shades are drawn once and only moved, which the graphics chip does alone: nothing is repainted,
- * also not when the colour changes. They are drawn at half size and enlarged, to use a quarter of the memory.
+ * The dark page: black, with pink light that slowly travels along one edge. Two still pictures are only moved, which the
+ * graphics chip does alone. They are drawn again only when the colour changes.
  */
-:root[data-theme="dark"], :root[data-theme="dark"] body { background: transparent; }
-:root[data-theme="dark"] { background: var(--tint); }
-[data-theme="dark"] body::before, [data-theme="dark"] body::after { content: ""; position: fixed; z-index: -1; left: 25%; top: 25%; width: 50%; height: 50%; pointer-events: none; will-change: transform; animation: drift-a var(--drift) ease-in-out infinite alternate; }
-[data-theme="dark"] body::before { background: linear-gradient(155deg, var(--shade-black) 22%, transparent 58%, var(--shade-black) 92%); transform: scale(3.4); }
-[data-theme="dark"] body::after { background: linear-gradient(65deg, var(--shade-black) 12%, transparent 62%, var(--shade-black) 100%); transform: scale(3.4); animation-name: drift-b; animation-duration: calc(var(--drift) * 1.6); }
-@keyframes drift-a { from { transform: translate(-32%, -40%) scale(3.4); } to { transform: translate(34%, 42%) scale(3.4); } }
-@keyframes drift-b { from { transform: translate(42%, 22%) scale(3.4); } to { transform: translate(-40%, -26%) scale(3.4); } }
+:root[data-theme="dark"] body { background: transparent; }
+[data-theme="dark"] body::before, [data-theme="dark"] body::after { content: ""; position: fixed; z-index: -1; pointer-events: none; will-change: transform; animation: light-along var(--drift) ease-in-out infinite alternate; }
+[data-theme="dark"] body::before { left: -50%; width: 200%; bottom: -5%; height: 68%; background: linear-gradient(in oklab to top, var(--tint) 7%, color-mix(in oklab, var(--tint) 62%, transparent) 20%, color-mix(in oklab, var(--tint) 24%, transparent) 46%, color-mix(in oklab, var(--tint) 6%, transparent) 74%, transparent); animation-name: light-up; animation-duration: calc(var(--drift) * 0.6); }
+[data-theme="dark"] body::after { left: -50%; width: 200%; bottom: -12%; height: 90%; background: linear-gradient(in oklab to right, var(--base), transparent 40%, transparent 56%, var(--base)); opacity: 0.6; }
+[data-look="A"] body::before, [data-look="A"] body::after { bottom: auto; top: -5%; }
+[data-look="A"] body::before { rotate: 180deg; }
+[data-look="C"] body::before { opacity: 0.38; }
+@keyframes light-along { from { transform: translateX(-14%); } to { transform: translateX(16%); } }
+@keyframes light-up { from { transform: translateY(6%); } to { transform: translateY(0); } }
 
 /* Still, but just as pink: Light mode, reduced motion, and while Setup covers the page. */
 [data-light] body::before, [data-light] body::after { animation: none; will-change: auto; }

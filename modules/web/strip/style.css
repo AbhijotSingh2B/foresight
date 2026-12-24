@@ -1,4 +1,4 @@
-.strip-frame { position: relative; display: block; width: 100%; height: 1.75rem; border-radius: var(--round); background: var(--card); overflow: hidden; }
+.strip-frame { position: relative; display: block; width: 100%; height: 1.75rem; border-radius: var(--round); background: var(--raise); overflow: hidden; }
 .strip-frame canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .strip-frame.compare { height: 5rem; border-radius: var(--radius-card); }
 /* These looks add light to a dark background; on a white card there would be nothing to see. */

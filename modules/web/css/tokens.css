@@ -6,23 +6,27 @@
 :root {
   color-scheme: light dark;
   /* Colours: light first, dark second. --base, --accent and --on-accent follow the cover (core/theme.js). */
-  --base: light-dark(#fdeaf0, #0c0709);
-  --tint: #9c2456; /* the pink of the dark page's gradient (css/backdrop.css) */
-  --shade-black: #0c0709;
+  --base: light-dark(#fdeaf0, #060405);
+  --tint: #f0457f; /* the pink of the dark page's light (css/backdrop.css) */
   --accent: light-dark(#d92662, #ff7ba6);
   --on-accent: light-dark(#ffffff, #0b0c0e);
-  --card: light-dark(#ffffff, #262123);
-  --ink: light-dark(#1f1b1d, #fbf5f7);
+  --card: light-dark(#ffffff, #1c1b1d);
+  --raise: light-dark(#ffffff, rgb(44 40 43 / 0.8)); /* controls that lie on the page itself */
+  --hover: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.1));
+  --ink: light-dark(#1f1b1d, #ffffff);
   --dim: light-dark(#61585c, #d6ccd0);
-  --line: light-dark(#ece6e8, #3a3336);
-  --track: light-dark(#eeeaec, #3a3336);
-  --thumb: light-dark(#ffffff, #675b60);
+  --line: light-dark(#ece6e8, #323034);
+  --track: light-dark(#eeeaec, #343236);
+  --thumb: light-dark(#ffffff, #636066);
+  --level: light-dark(#d92662, #ffffff);
   --warn: light-dark(#8a5200, #ffc06b);
   --error: light-dark(#b3171f, #ff8f8a);
   --ok: light-dark(#1d6b39, #7fd99b);
   --wall: #0a0b0d;
   --paper: #ffffff;
-  --cover: #f58bad;
+  --cover: light-dark(#f58bad, #1f161a);
+  --cover-note: light-dark(#ffffff, #ff7ba6);
+  --image-edge: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1));
   --swatch-pink: light-dark(#d92662, #ff7ba6);
   --swatch-blue: light-dark(#1468c7, #6aaef5);
   --swatch-green: light-dark(#177a48, #5fcf95);
@@ -57,6 +61,8 @@
   --recolour: 900ms;
   --drift: 26s;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --swap: cubic-bezier(0.2, 0, 0, 1);
+  --press: 0.96;
 
   transition: --base var(--recolour) linear, --accent var(--recolour) linear, --tint var(--recolour) linear;
 }

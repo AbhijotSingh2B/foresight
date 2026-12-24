@@ -9,7 +9,7 @@
 .lyrics { order: 5; }
 .scrub { order: 6; }
 .transport { order: 7; }
-.strip { order: 8; margin: 1rem 0; }
+.strip { order: 8; margin: 1.5rem 0 1rem; }
 .pad-notes { order: 9; }
 .pad-row { order: 10; }
 
@@ -24,10 +24,11 @@
 @media (min-width: 64rem) {
   .app *:where(.top, .notes, .strip, .art, .meta, .lyrics, .scrub, .transport, .pad-notes, .pad-row) { order: 0; }
   .app { display: flex; flex-direction: column; width: min(100% - 11rem, 84rem); padding: 0 0 1.5rem; }
-  .stage { position: relative; display: flex; justify-content: center; gap: 5.75rem; }
+  .stage { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; gap: 5.75rem; }
+  .lyrics { align-self: stretch; }
   .player { display: flex; flex-direction: column; flex: none; width: var(--art-size); }
   body[data-side="panel"] .stage { justify-content: flex-start; }
-  .strip { margin: 0.75rem 0 0.875rem; }
+  .strip { margin: 1.25rem 0 0.75rem; }
   .dock { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   .pads { display: block; position: relative; }
 }

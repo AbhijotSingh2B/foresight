@@ -23,13 +23,14 @@ kbd { font: 600 0.6875rem var(--font); color: var(--dim); }
 .icon.solid { fill: currentColor; stroke: none; }
 
 /* Buttons */
-.round { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--round); background: var(--card); color: var(--accent); }
+.round { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--round); background: var(--raise); color: var(--ink); }
 .b { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.25rem; padding: 0.25rem 1rem; border-radius: var(--round); background: var(--soft); color: var(--accent); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
 .b.primary, .b[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .b:disabled { opacity: 0.45; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.round, .b, .pad-face, .buttons button, .transport button { transition: transform var(--quick) var(--ease), background-color var(--quick), color var(--quick), opacity var(--quick); }
-.round:active, .b:active:not(:disabled), .buttons button:active, .transport button:active:not(:disabled) { transform: scale(0.94); }
+.round, .b, .pad, .buttons button, .transport button { transition: transform var(--quick) var(--ease), background-color var(--quick), color var(--quick), opacity var(--quick); }
+.round:active, .b:active:not(:disabled), .pad:active, .buttons button:active, .transport button:active:not(:disabled) { transform: scale(var(--press)); }
+@media (hover: hover) { .round:hover, .transport button:hover:not(:disabled) { background-color: var(--hover); } }
 
 /* Reset: an icon beside one setting, or a word in a header. Nothing shows while everything is at its default. */
 .reset { display: inline-grid; place-items: center; width: var(--touch); height: var(--touch); margin: -0.75rem -0.75rem -0.75rem 0; color: var(--accent); }
