@@ -1,10 +1,19 @@
-.strip-frame { position: relative; display: block; width: 100%; height: 1.75rem; border-radius: var(--round); background: var(--raise); overflow: hidden; }
+/* How tall the picture is, per look. The note above the pads needs it too (pads/style.css). */
+.app { --strip-height: 1.75rem; }
+@media (min-width: 64rem) { .app { --strip-height: 2.25rem; } }
+.app:has(.strip-frame[data-look="diffused"]) { --strip-height: 2.5rem; }
+.app:has(.strip-frame.compare) { --strip-height: 5rem; }
+.app:has(.strip-frame:is([data-look="simple"], [data-look="realistic"])) { --strip-height: 5.5rem; }
+.app:has(.strip-frame[data-look="compare"], .strip-frame.compare:not([data-look="dots"])) { --strip-height: 9rem; }
+
+.strip-frame { position: relative; display: block; width: 100%; height: var(--strip-height); border-radius: var(--round); background: var(--strip); overflow: hidden; }
+.strip-frame::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--strip-edge); }
 .strip-frame canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.strip-frame.compare { height: 5rem; border-radius: var(--radius-card); }
+.strip-frame.compare { border-radius: var(--radius-card); }
 /* These looks add light to a dark background; on a white card there would be nothing to see. */
-.strip-frame:not([data-look="dots"]) { height: 5.5rem; border-radius: var(--radius-card); background: var(--wall); }
-.strip-frame[data-look="diffused"] { height: 2.5rem; }
-.strip-frame[data-look="compare"], .strip-frame.compare:not([data-look="dots"]) { height: 9rem; }
+.strip-frame:not([data-look="dots"]) { border-radius: var(--radius-card); background: var(--wall); }
+/* The light fills the bar from edge to edge. */
+.strip-frame[data-look="diffused"] canvas { transform: scaleY(1.3); }
 .strip-note { margin-top: 0.375rem; text-align: center; }
 body[data-offline] .strip-frame canvas { opacity: 0.4; }
-.strip-frame canvas { color: var(--track); }
+.strip-frame canvas { color: var(--strip-unlit); }

@@ -12,6 +12,9 @@
   --on-accent: light-dark(#ffffff, #0b0c0e);
   --card: light-dark(#ffffff, #1c1b1d);
   --raise: light-dark(#ffffff, rgb(44 40 43 / 0.8)); /* controls that lie on the page itself */
+  --strip: light-dark(#ffffff, rgb(8 6 7 / 0.82));
+  --strip-unlit: light-dark(#eeeaec, #2b272a);
+  --strip-edge: light-dark(rgb(0 0 0 / 0), rgb(255 255 255 / 0.1));
   --hover: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.1));
   --ink: light-dark(#1f1b1d, #ffffff);
   --dim: light-dark(#61585c, #d6ccd0);

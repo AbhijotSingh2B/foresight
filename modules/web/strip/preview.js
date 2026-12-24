@@ -129,7 +129,7 @@ export class StripView {
   // `rgb` is null for the idle strip shown before any frame arrives.
   draw(rgb, counts) {
     if (!this.width) return;
-    if (this.look === 'dots') return drawDots(this.ctx, { rgb, counts, width: this.width, height: this.height, ratio: this.ratio, unlit: this.unlit });
+    if (this.look === 'dots') return drawDots(this.ctx, { rgb, counts, width: this.width, height: this.height, ratio: this.ratio, unlit: this.unlit, dark: this.dark });
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (this.look === 'diffused') return this.drawDiffused(rgb, counts);
     if (this.look === 'compare') return this.drawCompare(rgb, counts);
@@ -370,6 +370,7 @@ export function createPreview({ canvas, note, frame: frameBox }) {
   /** Reads the page's colour for a dark LED again, after the page changed colours. */
   function recolour() {
     strip.unlit = getComputedStyle(canvas).color;
+    strip.dark = document.documentElement.dataset.theme === 'dark';
     schedule();
   }
 

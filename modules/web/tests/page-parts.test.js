@@ -53,7 +53,9 @@ test('button order: unknown and doubled ids go, new ones join the end', () => {
 test('dots: hue at full strength, solidity from the brightness, and long strips are grouped', () => {
   const rgb = Uint8Array.from([100, 50, 0, 0, 0, 0]);
   assert.deepEqual(dotColour(rgb, 0, 1), { r: 255, g: 128, b: 0, a: 0.39 });
+  assert.equal(dotColour(rgb, 0, 1, true).a, 0.57, 'lifted on a dark card');
   assert.equal(dotColour(rgb, 1, 1), null, 'a dark LED');
+  assert.equal(dotColour(rgb, 1, 1, true), null, 'off stays off');
   assert.equal(ledsPerDot(30, 375), 1);
   assert.ok(ledsPerDot(720, 375) > 1);
   assert.equal(slices(['#ff0000', 'url(x)']), 'conic-gradient(#ff0000 0deg 360deg)');

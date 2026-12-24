@@ -23,7 +23,7 @@
 
 @media (min-width: 64rem) {
   .app *:where(.top, .notes, .strip, .art, .meta, .lyrics, .scrub, .transport, .pad-notes, .pad-row) { order: 0; }
-  .app { display: flex; flex-direction: column; width: min(100% - 11rem, 84rem); padding: 0 0 1.5rem; }
+  .app { display: flex; flex-direction: column; width: min(100% - clamp(3rem, 100vw - 69rem, 11rem), 84rem); padding: 0 0 1.5rem; }
   .stage { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; gap: 5.75rem; }
   .lyrics { align-self: stretch; }
   .player { display: flex; flex-direction: column; flex: none; width: var(--art-size); }

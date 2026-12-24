@@ -13,6 +13,6 @@ body[data-offline] .pad { opacity: 0.5; }
   .pad { display: flex; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.9375rem 0 0.75rem; border-radius: var(--round); background: none; font-size: 0.875rem; }
   .pad .icon { width: 1.125rem; height: 1.125rem; }
   .pad .pad-face { display: contents; }
-  .pad-notes { position: absolute; right: 0; bottom: calc(100% + 2.75rem); top: auto; height: 3rem; align-items: center; }
+  .pad-notes { position: absolute; right: 0; bottom: calc(100% + var(--strip-height) + 1.125rem); top: auto; height: 3rem; align-items: center; }
   .pad-note { position: static; width: max-content; max-width: 15rem; white-space: normal; text-align: center; }
 }
