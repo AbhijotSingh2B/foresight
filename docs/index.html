@@ -47,7 +47,10 @@
   <h1>A light show that sees the drop coming.</h1>
   <p class="lead">Play a song on your Windows PC and Foresight plays your LED strip along with it. It can hold the sound back for a second or so, which gives the lights a head start, so they land on the beat.</p>
   <a class="start" href="#start">Get it running</a>
-  <img class="shot" src="img/use-desktop.png" alt="The control page: the song that's playing, a live picture of the LED strip, light styles, colours and strobe" width="1280" height="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="img/page-dark.jpg">
+    <img class="shot" src="img/page-light.png" alt="The control page: album cover, song and controls on the left, lyrics on the right, and a live picture of the LED strip below" width="1920" height="1140">
+  </picture>
 
   <h2>One song, five ways</h2>
   <p>Each picture is the whole strip, with time running left to right. They come from the real light engine. Pick a style yourself, or let Auto choose from the genre and the sound.</p>
@@ -90,10 +93,10 @@
   <pre><code>npm install
 npm start</code></pre>
   <p>Open <code>http://127.0.0.1:4100</code> and follow the Start here cards. No strip yet? The visualiser is enough to start.</p>
-  <p>Sound is never saved. Only a song's title and artist go online, to look up its genre, and you can switch that off.</p>
-  <img class="shot" src="img/setup-desktop.png" alt="Setup: a card for each check, with what's wrong and the button that fixes it" width="1280" height="1000" loading="lazy">
+  <p>Sound is never saved. Song details go online for two things: the genre (title and artist, to MusicBrainz) and the lyrics (title, artist, album and length, to LRCLIB). You can switch each one off.</p>
+  <img class="shot" src="img/setup.png" alt="Setup: a card for each check, with what it found and what to press" width="1920" height="1230" loading="lazy">
 
-  <footer>Built with help from WLED, PyAudioWPatch, VB-CABLE, UxPlay, MusicBrainz and ws. None of them is bundled with it.</footer>
+  <footer>Built with help from WLED, PyAudioWPatch, VB-CABLE, UxPlay, MusicBrainz, LRCLIB and ws. None of them is bundled with it.</footer>
 </main>
 </body>
 </html>
