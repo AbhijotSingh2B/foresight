@@ -10,6 +10,7 @@
 <p align="center">
   <a href="#get-it-running">Get it running</a> ·
   <a href="#the-light-styles">Light styles</a> ·
+  <a href="#it-listens-it-doesnt-just-react">How it listens</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="docs/README.md">Docs</a> ·
   <a href="docs/roadmap.md">What's next</a>
@@ -43,14 +44,30 @@ Can't decide? **Auto** picks a style from the genre and the sound, and can switc
 
 <sub>The picture comes from the real light engine, not a mock-up. <code>node docs/dev/draw-styles.mjs</code> draws it again.</sub>
 
-## What else it does
+## It listens. It doesn't just react
 
-- **Listens to anything your PC plays.** Spotify, YouTube, or your iPhone over AirPlay.
-- **Remembers songs.** After a play it knows where the drops are, and it's ready for them next time.
-- **Works from your phone.** Scan a QR code and the controls open in the browser. There's no app to install.
-- **Fits your room.** Split the strip into [segments](docs/segments.md), so a wave can run from the left wall, behind the TV, to the right wall.
-- **Lines up with your speakers.** Bluetooth is slower than a cable, so each speaker can keep its own timing.
-- **Goes quiet when the music does.** In silence the strip settles into a dim glow.
+Simple sound-reactive lights follow the volume: louder means brighter. Foresight takes the song apart about 94 times a second and works out what's happening in it.
+
+<p align="center">
+  <img src="docs/img/hearing.svg" alt="What the engine hears in a test track: five bands of sound, separate marks for hats, snares, kicks and notes, the mood changing from calm to build-up, and a line where it heard the drop" width="100%">
+</p>
+
+- **Notes, not just drums.** It finds plucked and struck notes, like guitar, piano and sitar, by pitch. In Flow, low notes sparkle on the left and high ones on the right.
+- **Each drum by itself.** Kicks, snares and hats are separate events, so each can light its own part of the strip.
+- **Build-ups.** It senses the energy rising after about a second, and holds the tension until the drop.
+- **Real drops.** A loud moment isn't enough. It looks for contrast with the last 8 seconds, and tells big drops from small ones.
+- **The pattern, and what breaks it.** An accent that keeps coming back becomes part of the groove. The odd one out gets the light.
+- **The whole song.** Once it has heard a song through, it maps the beats, parts and drops, ready for the next play.
+
+It isn't perfect: fast runs and strummed chords are only partly caught, and a drop can still be missed or called early on a first play. [How the listening works](docs/modules/listen.md) has the details.
+
+<sub>The picture is the engine's own output for a computer-made test track. <code>node docs/dev/draw-hearing.mjs</code> draws it again.</sub>
+
+## See it before you wire it
+
+The control page has a built-in visualiser: a live picture of your strip, LED by LED. It works with no strip connected, so you can try any length from 1 to 5 metres and see how it would look, bare or behind a diffuser. With a strip connected, it can also show what the ESP32 says it's displaying, next to what the show planned.
+
+You can also split the strip into [segments](docs/segments.md) to fit the room, keep separate timing for each speaker, and run it all from your phone's browser.
 
 > [!WARNING]
 > **This project flashes lights.** Strobe is on Full by default, which is up to 10 flashes a second. Setting it to Off still allows soft white swells, at most 3 a second. One limiter enforces those numbers, but no limit makes flashing light safe for everyone: if someone in the room is photosensitive, don't run the show.
@@ -63,7 +80,7 @@ You'll need:
 - Python 3.12, for the small helper that hears what the PC is playing
 - An ESP32 running [WLED](https://kno.wled.ge/) 16, with an addressable strip such as WS2812B
 
-No strip yet? Start anyway. The page draws one for you.
+No strip yet? Start anyway. The visualiser is enough to see the show.
 
 The easy way: open `Foresight.bat`. It checks for everything the show needs, installs what is missing after asking you, and starts the show. By hand:
 

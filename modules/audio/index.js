@@ -67,6 +67,7 @@ export class AudioCapture extends EventEmitter {
   #delay = { on: false, seconds: 1, ready: false, input: '', output: '', problem: '' };
   #lastDelay = '';
   #speakers = [];
+  #volume = 100;
 
   constructor({ candidates, helperPath = HELPER_PATH, env = {}, backoff = {} } = {}) {
     super();
@@ -99,6 +100,18 @@ export class AudioCapture extends EventEmitter {
   setSpeakers(list) {
     this.#speakers = cleanSpeakers(list);
     this.#sendSpeakers();
+  }
+
+  /** How loud the cable's sound is played on the speakers, 0 to 100. The show hears it unchanged. */
+  setVolume(level) {
+    this.#volume = level;
+    this.#sendVolume();
+  }
+
+  #sendVolume() {
+    const child = this.#child;
+    if (!child || child.stdin.destroyed) return;
+    child.stdin.write(`${JSON.stringify({ type: 'volume', level: this.#volume })}\n`);
   }
 
   #sendSpeakers() {
@@ -153,6 +166,7 @@ export class AudioCapture extends EventEmitter {
     this.#child = child;
     this.#sendDelay();
     this.#sendSpeakers();
+    this.#sendVolume();
     const startedAt = Date.now();
     const parser = new MessageParser();
     let received = false;

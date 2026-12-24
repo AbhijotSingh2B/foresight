@@ -1,0 +1,3 @@
+.strip-size { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; font-size: 0.875rem; }
+#pop-strip #strip-hint { margin-top: 0.5rem; }
+#pop-strip #strip-hint:empty { display: none; }

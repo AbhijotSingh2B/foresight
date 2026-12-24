@@ -3,394 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0b0d">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" id="theme-color" content="#fdeaf0">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Light show">
 <title>Light show</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css">
-<script type="module" src="js/main.js"></script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/backdrop.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="top/style.css">
+<link rel="stylesheet" href="player/style.css">
+<link rel="stylesheet" href="lyrics/style.css">
+<link rel="stylesheet" href="strip/style.css">
+<link rel="stylesheet" href="pads/style.css">
+<link rel="stylesheet" href="panels/style.css">
+<link rel="stylesheet" href="setup/style.css">
+<script type="module" src="main.js"></script>
 </head>
-<body data-waiting data-offline>
-<!-- Soft colour from the artwork (or the default cover) behind the top of the page; drawn once per song at 32 by 32 and scaled up. -->
-<div class="backdrop" aria-hidden="true"><canvas class="bd on" id="backdrop-a" width="32" height="32"></canvas><canvas class="bd" id="backdrop-b" width="32" height="32"></canvas></div>
-<noscript><p class="banner-line error">This page needs JavaScript.</p></noscript>
-<p class="sr" id="override-live" aria-live="polite"></p>
+<!-- Only the places. Each piece brings its own HTML (view.js), logic (index.js) and look (style.css); main.js puts them here. -->
+<body data-waiting data-offline data-side="none">
+<noscript><p class="problem">This page needs JavaScript.</p></noscript>
 <div class="app" id="app">
-
-  <header class="top">
-    <span class="brand">Light show</span>
-    <nav class="tabs" id="pages" role="tablist" aria-label="Page">
-      <button type="button" class="tab" role="tab" id="tab-use" aria-controls="panel-use" aria-selected="true">Use</button>
-      <button type="button" class="tab" role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false" tabindex="-1">Setup</button>
-    </nav>
-    <div class="top-end">
-      <p class="delay-ind" id="delay-ind" role="status" hidden><span class="dot" id="delay-dot" aria-hidden="true"></span><span id="delay-ind-text"></span></p>
-      <p class="conn"><span class="dot" id="conn-dot" data-level="info" aria-hidden="true"></span><span id="conn-text">Connecting</span></p>
-    </div>
-  </header>
-
-  <div class="banner" id="banner" role="status" aria-live="polite"></div>
-  <p class="setup-nudge" id="setup-nudge" hidden><span id="setup-nudge-text"></span> <button type="button" class="b chip" id="setup-nudge-open">Open guided setup</button></p>
-
-  <!-- Now playing: what is on, and the controls for it. -->
-  <div class="now">
-    <div class="art" id="art" aria-hidden="true">
-      <div class="art-ph" id="art-ph" data-cover="metal"><canvas class="cover-gen" id="art-gen" width="360" height="360"></canvas><img class="cover-metal" src="cover-metal.jpg" alt="" decoding="async"><svg class="cover-circles" viewBox="0 0 240 240" focusable="false"><defs><clipPath id="ph-lens"><circle cx="92" cy="96" r="74"/></clipPath></defs><path fill="#0a0a0c" d="M0 0h240v240H0z"/><circle cx="92" cy="96" r="74" fill="#1f3fff"/><circle cx="148" cy="144" r="74" fill="#e8192c"/><circle cx="148" cy="144" r="74" fill="#f7f5f0" clip-path="url(#ph-lens)"/><path d="M92 109v22M99 97v46M106 103v34M113 87v66M120 81v78M127 91v58M134 101v38M141 96v48M148 110v20" fill="none" stroke="#0a0a0c" stroke-width="3" stroke-linecap="round"/></svg></div>
-      <img class="art-img" id="art-a" alt="" decoding="async" hidden>
-      <img class="art-img" id="art-b" alt="" decoding="async" hidden>
-    </div>
-    <div class="song">
-      <h1 class="song-title" id="song-title">Waiting for the show</h1>
-      <p class="meta"><span class="song-artist" id="song-artist"></span><span id="song-album"></span><span id="song-source"></span><span id="moment">--</span><span id="effect-name"></span><span id="song-learning"></span></p>
-      <div class="build idle" id="build" role="progressbar" aria-label="Build-up" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="build-fill" id="build-fill"></div></div>
-      <div class="transport" id="transport" hidden>
-        <div class="scrub" id="scrub">
-          <span class="time" id="time-now" aria-hidden="true">0:00</span>
-          <input type="range" class="seek" id="seek" min="0" max="0" step="1" value="0" aria-label="Playback position">
-          <span class="time" id="time-total" aria-hidden="true">0:00</span>
-        </div>
-        <div class="transport-row">
-          <div class="transport-buttons" role="group" aria-label="Playback">
-            <button type="button" class="b icon-b" id="media-back" aria-label="Back: restart this song, press again for the previous song"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M6 5h2v14H6z"/><path d="M20 5v14L9.5 12z"/></svg></button>
-            <button type="button" class="b icon-b icon-main" id="media-toggle" aria-label="Pause"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path id="icon-play" d="M8 5v14l11-7z"/><path id="icon-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
-            <button type="button" class="b icon-b" id="media-next" aria-label="Next song"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M16 5h2v14h-2z"/><path d="M4 5v14l10.5-7z"/></svg></button>
-          </div>
-          <p class="hint" id="seek-note" role="status" hidden>This player cannot seek.</p>
-        </div>
-      </div>
-    </div>
-    <div class="tempo">
-      <div class="bar-dots" id="bar-dots" aria-hidden="true"></div>
-      <div class="tempo-main">
-        <div class="tempo-row"><span class="beat-light" id="beat-light" aria-hidden="true"></span><span class="bpm" id="bpm">--</span></div>
-        <p class="tempo-unit"><span>BPM</span> <span id="bpm-note"></span></p>
-      </div>
-      <button type="button" class="b chip" id="tap-tempo" aria-describedby="tap-hint" title="Tap on the beat when the BPM looks wrong">Tap tempo <kbd>T</kbd></button>
-      <p class="sr" id="tap-hint">Tap on the beat when the BPM is wrong. It holds for a minute.</p>
-    </div>
+  <header class="top" id="top"></header>
+  <div class="notes" id="notes"></div>
+  <main class="stage" id="stage">
+    <div class="player" id="player"></div>
+    <section class="lyrics" id="lyrics" aria-label="Lyrics" hidden></section>
+    <div class="panels" id="panels"></div>
+  </main>
+  <section class="strip" id="strip" aria-label="LED strip"></section>
+  <div class="dock">
+    <nav class="buttons" id="buttons" aria-label="Controls"></nav>
+    <section class="pads" id="pads" aria-label="Pads"></section>
   </div>
-
-  <!-- The strip, with the one timing choice that matters; the viewing options always show. -->
-  <section class="preview" aria-label="LED preview">
-    <div class="preview-frame" id="preview-frame">
-      <canvas id="preview" role="img" aria-label="Live picture of the LED strip"></canvas>
-      <ol class="compare-labels" aria-hidden="true"><li>Planned</li><li>On the strip</li><li>Real ESP32, before its brightness setting</li><li class="ledfx-label">LedFx</li></ol>
-    </div>
-    <div class="toolbar">
-      <div class="timing">
-        <span class="tb-label">Sound</span>
-        <div class="seg-group pill delay-quick" data-n="2" id="delay-pill" hidden></div>
-      </div>
-      <p class="pline">
-        <span id="preview-source">Preview: On the strip.</span>
-        <span class="ovr" id="override" hidden></span>
-        <span class="preview-note" id="preview-note" role="status" hidden></span>
-      </p>
-      <div class="view-opts">
-        <div class="vo-row"><span class="tb-label">ESP32</span><label class="switch"><span class="switch-text">Stream the show to the strip (DDP)</span><input type="checkbox" role="switch" id="output-switch-use"><span class="switch-track" aria-hidden="true"></span></label></div>
-        <div class="vo-row"><span class="tb-label">Look</span><div class="seg-group pill look-quick" data-n="4" id="look-switch-use"></div></div>
-        <div class="vo-row" id="diffuser-row" hidden><span class="tb-label">Diffuser</span><div class="seg-group pill look-quick" data-n="2" id="diffuser-switch"></div></div>
-        <div class="vo-row"><span class="tb-label">Show</span><div class="seg-group pill flow" id="view-switch"></div></div>
-        <div class="vo-row vo-strip" role="group" aria-labelledby="strip-label">
-          <span class="tb-label" id="strip-label">Strip</span>
-          <label class="pick"><span class="pick-label">LEDs per metre</span><span class="pick-box"><select id="strip-per-metre"></select></span></label>
-          <label class="pick"><span class="pick-label">Length</span><span class="pick-box"><select id="strip-metres"></select></span></label>
-          <output class="strip-total" id="strip-total" aria-live="polite"></output>
-        </div>
-        <p class="hint strip-hint" id="strip-hint"></p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Use: pick a style, pick colours, set the mood, strobe. Everything else lives in Setup. -->
-  <div class="panel" id="panel-use" role="tabpanel" aria-labelledby="tab-use">
-    <div class="col col-system">
-      <section id="sec-system" aria-labelledby="h-system">
-        <div class="hrow"><h2 class="h" id="h-system">Light style</h2><span class="rhost" id="rh-system"></span></div>
-        <div class="seg-group words" id="systems"></div>
-        <div class="status" aria-live="polite">
-          <p id="system-hint"></p>
-          <button class="b" id="remember" type="button" hidden>Remember for this song</button>
-        </div>
-      </section>
-    </div>
-    <div class="col col-look">
-      <section id="sec-theme" aria-labelledby="h-theme">
-        <div class="hrow"><h2 class="h" id="h-theme">Colours</h2><span class="rhost" id="rh-theme"></span></div>
-        <div class="seg-group themes" id="themes"></div>
-      </section>
-      <section id="sec-levels" aria-labelledby="h-levels">
-        <h2 class="h" id="h-levels">Brightness and energy</h2>
-        <div class="slider">
-          <div class="slider-head"><label for="s-brightness">Brightness</label><output id="o-brightness" for="s-brightness">--</output><span class="rhost" id="rh-brightness"></span></div>
-          <input id="s-brightness" type="range" min="0" max="1" step="0.01" value="0">
-        </div>
-        <div class="slider">
-          <div class="slider-head"><label for="s-energy">Energy</label><output id="o-energy" for="s-energy">--</output><span class="rhost" id="rh-energy"></span></div>
-          <input id="s-energy" type="range" min="0" max="1" step="0.01" value="0">
-          <p class="hint">Higher energy makes the lights react harder.</p>
-        </div>
-      </section>
-    </div>
-    <div class="col col-strobe">
-      <section id="sec-strobe" aria-labelledby="h-strobe">
-        <h2 class="h" id="h-strobe">Strobe</h2>
-        <div class="stack tight">
-          <div class="hrow"><div class="seg-group strobe-modes" id="strobe-mode"></div><span class="rhost" id="rh-strobeMode"></span></div>
-          <div class="with-reset"><label class="switch"><span class="switch-text">Strobe on drops</span><input type="checkbox" role="switch" id="auto-strobe"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-autoStrobe"></span></div>
-          <p class="warning" id="strobe-warning" hidden>Full strobe flashes up to 10 times a second. Warn guests first.</p>
-          <p class="flash" id="flash-text"></p>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <!-- Setup: five groups, all on one page when wide, one at a time on a phone. -->
-  <div class="panel setup" id="panel-setup" role="tabpanel" aria-labelledby="tab-setup" hidden>
-    <div class="setup-shell">
-      <div class="sg-nav" id="sg-nav" role="tablist" aria-label="Setup group">
-        <button type="button" class="sg-tab" role="tab" id="sgtab-guide" aria-controls="sg-guide" aria-selected="true">Start here</button>
-        <button type="button" class="sg-tab" role="tab" id="sgtab-common" aria-controls="sg-common" aria-selected="false" tabindex="-1">Common</button>
-        <button type="button" class="sg-tab" role="tab" id="sgtab-lights" aria-controls="sg-lights" aria-selected="false" tabindex="-1">Lights</button>
-        <button type="button" class="sg-tab" role="tab" id="sgtab-sound" aria-controls="sg-sound" aria-selected="false" tabindex="-1">Sound</button>
-        <button type="button" class="sg-tab" role="tab" id="sgtab-music" aria-controls="sg-music" aria-selected="false" tabindex="-1">Music sources</button>
-        <button type="button" class="sg-tab" role="tab" id="sgtab-device" aria-controls="sg-device" aria-selected="false" tabindex="-1">Device</button>
-        <button type="button" class="sg-tab" role="tab" id="sgtab-advanced" aria-controls="sg-advanced" aria-selected="false" tabindex="-1">Advanced</button>
-      </div>
-
-      <div class="sg-body">
-        <div class="sg" id="sg-guide" role="tabpanel" aria-labelledby="sgtab-guide">
-          <header class="sg-head"><h2 class="sg-title" id="sgh-guide" tabindex="-1">Start here</h2><p class="hint" id="setup-progress" role="status">Checking.</p></header>
-          <p class="hint">Each card says what is wrong and what to press. Every setting is still in the other groups.</p>
-          <div class="wiz-scan" id="setup-scan" hidden></div>
-          <ol class="wiz" id="setup-items" aria-label="Setup checklist"></ol>
-          <div class="btn-row"><button type="button" class="b" id="setup-done" hidden>Mark setup as finished</button></div>
-        </div>
-
-        <div class="sg" id="sg-common" role="tabpanel" aria-labelledby="sgtab-common" hidden>
-          <header class="sg-head"><h2 class="sg-title" id="sgh-common" tabindex="-1">Common</h2><p class="hint">The settings you reach for most. Each one is the real setting; nothing here is a copy.</p></header>
-          <section class="rows" aria-labelledby="h-stream">
-            <h3 class="h" id="h-stream">Strip streaming</h3>
-            <label class="switch"><span class="switch-text">Stream the show to the strip (DDP)</span><input type="checkbox" role="switch" id="output-switch-common"><span class="switch-track" aria-hidden="true"></span></label>
-            <p class="hint">Off leaves the ESP32 showing WLED's own colour. The preview keeps running.</p>
-          </section>
-<section class="rows" id="delay-box" aria-labelledby="h-delay" hidden>
-            <h3 class="h" id="h-delay">Match lights to sound</h3>
-            <div class="with-reset"><label class="switch"><span class="switch-text">Delay the sound so it lines up with the lights</span><input type="checkbox" role="switch" id="delay-switch" aria-describedby="delay-hint delay-state"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-delayOn"></span></div>
-            <div class="slider">
-              <div class="slider-head"><label for="delay-seconds">Delay</label><output id="o-delay-seconds" for="delay-seconds">--</output><span class="rhost" id="rh-delaySeconds"></span></div>
-              <input id="delay-seconds" type="range" min="0.5" max="3" step="0.1" value="1.5">
-            </div>
-            <p class="problem" id="delay-problem" role="alert" hidden></p>
-            <p class="hint" id="delay-state" role="status"></p>
-            <p class="hint" id="delay-hint">To use it, send Spotify or your browser to CABLE Input in Windows sound settings.</p>
-          </section>
-<section id="sec-power" aria-label="Power limit">
-            <div class="slider">
-              <div class="slider-head"><label for="power-limit">Power limit</label><output id="o-power-limit" for="power-limit">--</output><span class="rhost" id="rh-powerLimit"></span></div>
-              <input id="power-limit" type="range" min="200" max="850" step="50" value="850" aria-describedby="power-hint">
-              <p class="hint" id="power-hint"></p>
-            </div>
-          </section>
-<section class="rows" id="sec-genre" aria-labelledby="h-genre">
-            <h3 class="h" id="h-genre">Song info</h3>
-            <div class="with-reset"><label class="switch"><span class="switch-text">Look up each song's genre online</span><input type="checkbox" role="switch" id="genre-switch" aria-describedby="genre-hint"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-genreLookup"></span></div>
-            <p class="hint" id="genre-hint">Sends only the title and artist to MusicBrainz, so Auto can pick a better style.</p>
-          </section>
-<section class="rows" id="pc-only" aria-labelledby="h-pc" hidden>
-            <h3 class="h" id="h-pc">Phone remote</h3>
-            <label class="switch"><span class="switch-text">Control from a phone</span><input type="checkbox" role="switch" id="phone-switch"><span class="switch-track" aria-hidden="true"></span></label>
-            <div class="phone-info" id="phone-info" hidden>
-              <div class="phone-qr" id="phone-qr-box">
-                <canvas id="phone-qr" role="img" aria-label="QR code that connects a phone to the light show"></canvas>
-                <p class="hint">On the same Wi-Fi, point the phone's camera at the code to open the page. Nothing to type.</p>
-              </div>
-              <p class="hint">Or type this address on the phone</p>
-              <p class="big-url" id="phone-url"></p>
-              <div id="phone-pin-box" hidden>
-                <p class="hint">PIN</p>
-                <p class="big-pin" id="phone-pin"></p>
-              </div>
-            </div>
-            <label class="switch"><span class="switch-text">Ask for a PIN</span><input type="checkbox" role="switch" id="phone-pin-switch" aria-describedby="phone-pin-hint"><span class="switch-track" aria-hidden="true"></span></label>
-            <p class="hint" id="phone-pin-hint">Off by default: any device on your home Wi-Fi that opens the address (or scans the code) can control the show and the PC's playback while phone control is on. Turn this on to ask for a 6-digit PIN first; it signs every phone out.</p>
-          </section>
-        </div>
-
-        <div class="sg" id="sg-lights" role="tabpanel" aria-labelledby="sgtab-lights" hidden>
-          <header class="sg-head"><h2 class="sg-title" id="sgh-lights" tabindex="-1">Lights</h2><p class="hint">How the show looks. Quick looks set several things at once.</p></header>
-          <div class="sg-cols">
-            <section aria-labelledby="h-looks">
-              <h3 class="h" id="h-looks">Quick looks</h3>
-              <div class="seg-group" id="looks"></div>
-            </section>
-            <section id="sec-effect" aria-labelledby="h-effect">
-              <div class="hrow"><h3 class="h" id="h-effect">Effect</h3><span class="rhost" id="rh-effect"></span></div>
-              <div class="seg-group effects" id="effects"></div>
-            </section>
-          </div>
-          <details class="fold" id="segments-box" hidden>
-            <summary><span class="fold-title">Segments and placement</span><span class="fold-hint">Split the strip into parts, set which way each runs and where it is in the room</span></summary>
-            <div class="fold-body stack tight">
-              <p class="hint">Each row is a run of real LEDs. Top to bottom is the order the show runs through the room, so a chase can go from the left wall, behind the TV, to the right wall. LEDs in no row stay dark. Nothing changes on the ESP32.</p>
-              <ol class="seg-rows" id="segments-rows" aria-label="Segments"></ol>
-              <datalist id="segments-places"></datalist>
-              <p class="problem" id="segments-problem" role="alert" hidden></p>
-              <p class="hint" id="segments-summary" role="status"></p>
-              <p class="hint" id="segments-read-note" role="status"></p>
-              <div class="btn-row"><button type="button" class="b chip" id="segments-read">Read from the ESP32</button><button type="button" class="b chip" id="segments-add">Add segment</button><button type="button" class="b chip" id="segments-clear">Use one plain strip</button></div>
-            </div>
-          </details>
-          <details class="fold" id="sec-strobe-setup">
-            <summary><span class="fold-title">Strobe pattern</span><span class="fold-hint">Power, rhythm and which part of the strip flashes</span></summary>
-            <div class="fold-body stack tight">
-              <div class="slider">
-                <div class="slider-head"><label for="s-strobePower">Power</label><output id="o-strobePower" for="s-strobePower">--</output><span class="rhost" id="rh-strobePower"></span></div>
-                <input id="s-strobePower" type="range" min="0" max="1" step="0.01" value="0">
-              </div>
-              <div class="hrow"><p class="hint">Rhythm</p><span class="rhost" id="rh-strobePattern"></span></div>
-              <div class="seg-group pats" id="strobe-patterns"></div>
-              <div class="hrow"><p class="hint">Which part of the strip flashes</p><span class="rhost" id="rh-strobeShape"></span></div>
-              <div class="seg-group" id="strobe-shapes"></div>
-              <div id="steps-box">
-                <div class="hrow"><p class="hint" id="editor-hint"></p><span class="rhost" id="rh-strobeSteps"></span></div>
-                <div class="ed" id="steps" role="group" aria-label="My pattern, one bar"></div>
-                <p class="hint" id="pattern-legacy" hidden>The Legacy look keeps its own strobe.</p>
-              </div>
-            </div>
-          </details>
-          <details class="fold cards-box" id="cards-box" hidden>
-            <summary><span class="fold-title" id="h-cards">Tune each light style</span><span class="fold-hint">Sliders for Concert, Club and the others</span></summary>
-            <div class="fold-body"><div class="cards" id="system-cards"></div></div>
-          </details>
-        </div>
-
-        <div class="sg" id="sg-sound" role="tabpanel" aria-labelledby="sgtab-sound" hidden>
-          <header class="sg-head"><h2 class="sg-title" id="sgh-sound" tabindex="-1">Sound</h2><p class="hint">How the show hears the music, and when the lights fire.</p></header>
-          <section aria-labelledby="h-heard">
-            <h3 class="h" id="h-heard">What it hears</h3>
-            <dl class="facts"><div><dt>Sound</dt><dd id="sound-status">--</dd></div></dl>
-          </section>
-          
-          <!-- Slot: the "Light timing" section from the timing branch goes here. -->
-          <section class="slot" id="slot-light-timing" aria-label="Light timing">
-            <section class="rows" id="timing-box" aria-labelledby="h-timing" hidden>
-            <h3 class="h" id="h-timing">Light timing</h3>
-            <div class="slider">
-              <div class="slider-head"><label for="timing-ms">Lights later (<span id="timing-mode">Live</span>)</label><output id="o-timing-ms" for="timing-ms">0 ms</output><span class="rhost" id="rh-timing"></span></div>
-              <input id="timing-ms" type="range" min="0" max="300" step="1" value="0" aria-describedby="timing-note timing-hint">
-            </div>
-            <div class="btn-row">
-              <button type="button" class="b chip" id="timing-minus" aria-label="10 milliseconds earlier">-10</button>
-              <button type="button" class="b chip" id="timing-plus" aria-label="10 milliseconds later">+10</button>
-              <button type="button" class="b chip" id="sync-check" aria-pressed="false">Sync check</button>
-              <button type="button" class="b chip" id="sync-mic" aria-pressed="false" aria-describedby="sync-mic-hint">Measure with microphone</button>
-            </div>
-            <p class="hint" id="timing-note">Live mode can't run ahead of the sound.</p>
-            <p class="hint" id="timing-hint">Sync check flashes the strip and clicks for 20 s. In Delayed mode, send this browser to CABLE Input too, so the clicks are delayed like the music. Move the slider until each flash lands on a click.</p>
-            <p class="hint" id="sync-mic-hint">Measure with microphone runs the sync check and listens for the clicks through this PC's microphone, then sets the slider for you. Only the click times are used; no sound is recorded or saved.</p>
-            <p class="hint" id="sync-mic-result" role="status" aria-live="polite" hidden></p>
-          </section>
-          </section>
-        </div>
-
-        <div class="sg" id="sg-music" role="tabpanel" aria-labelledby="sgtab-music" hidden>
-          <header class="sg-head"><h2 class="sg-title" id="sgh-music" tabindex="-1">Music sources</h2><p class="hint">Where the music comes from, and what the show learns about it.</p></header>
-          <!-- Slot: the AirPlay receiver card goes here. -->
-          <section class="slot" id="slot-airplay" aria-label="AirPlay">
-            <section class="rows" id="airplay-box" aria-labelledby="h-airplay" hidden>
-              <h3 class="h" id="h-airplay">AirPlay receiver</h3>
-              <div class="with-reset"><label class="switch"><span class="switch-text">Receive AirPlay audio</span><input type="checkbox" role="switch" id="airplay-switch" aria-describedby="airplay-hint airplay-state"><span class="switch-track" aria-hidden="true"></span></label></div>
-              <p class="problem" id="airplay-problem" role="alert" hidden></p>
-              <p class="hint" id="airplay-state" role="status"></p>
-              <p class="hint" id="airplay-hint">On iPhone: Control Center, AirPlay, Light show. If it doesn't appear, allow it in Windows Firewall and set Wi-Fi to Private.</p>
-            </section>
-          </section>
-          <section class="slot" id="slot-speakers" aria-label="Speakers">
-            <section class="rows" id="speakers-box" aria-labelledby="h-speakers" hidden>
-              <h3 class="h" id="h-speakers">Speakers</h3>
-              <div class="speaker-list" id="speakers-rows"></div>
-              <div class="rows" id="speakers-align" hidden>
-                <p class="hint" id="speakers-align-hint">Line up the speakers: add a little delay to the ones that play too early.</p>
-                <div id="speakers-sliders"></div>
-              </div>
-              <div class="rows" id="speakers-presets" hidden>
-                <p class="hint">Timing for each speaker: save the Delayed seconds and light timing you tuned, and they come back when it is the first ticked speaker.</p>
-                <div id="speakers-preset-rows"></div>
-              </div>
-              <p class="hint" id="speakers-state" role="status"></p>
-              <p class="hint" id="speakers-hint">Plays the PC's sound, including AirPlay from your phone, on every ticked speaker at once. For Spotify and browsers this only applies to sound sent to CABLE Input.</p>
-            </section>
-          </section>
-          <section class="rows" id="sec-demo" aria-labelledby="h-demo">
-            <h3 class="h" id="h-demo">Try without music</h3>
-            <button type="button" class="b" id="demo-button" aria-pressed="false">Play demo track</button>
-            <p class="hint" id="demo-note" role="status"></p>
-          </section>
-          
-          <section class="rows" id="teach-box" aria-labelledby="h-teach" hidden>
-            <h3 class="h" id="h-teach">Song memory</h3>
-            <div class="with-reset"><label class="switch"><span class="switch-text">Let the pads teach song memory</span><input type="checkbox" role="switch" id="teach-switch" aria-describedby="teach-hint"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-teachSongs"></span></div>
-            <p class="hint" id="teach-hint">Off: drops and flashes you trigger with the pads play live and are not saved.</p>
-          </section>
-        </div>
-
-        <div class="sg" id="sg-device" role="tabpanel" aria-labelledby="sgtab-device" hidden>
-          <header class="sg-head"><h2 class="sg-title" id="sgh-device" tabindex="-1">Device</h2><p class="hint">The LED strip, its power, and the phone remote.</p></header>
-          <section class="rows" aria-labelledby="h-output">
-            <h3 class="h" id="h-output">Strip</h3>
-            <label class="switch"><span class="switch-text">Send the show to the strip</span><input type="checkbox" role="switch" id="output-switch"><span class="switch-track" aria-hidden="true"></span></label>
-            <dl class="facts">
-              <div><dt>ESP32</dt><dd><span id="esp-status">--</span> <button type="button" class="b" id="ddp-reconnect" hidden>Reconnect DDP</button></dd></div>
-              <div><dt>Current</dt><dd><span id="current-value">--</span><span class="fact-note" id="current-note" hidden></span></dd></div>
-            </dl>
-          </section>
-          
-          <section aria-labelledby="h-led">
-            <h3 class="h" id="h-led">LED type in the preview</h3>
-            <div class="seg-group g2" id="led-type"></div>
-            <p class="hint">Only changes how the preview is drawn. Follow ESP32 matches your strip.</p>
-          </section>
-          
-        </div>
-
-        <div class="sg" id="sg-advanced" role="tabpanel" aria-labelledby="sgtab-advanced" hidden>
-          <header class="sg-head"><h2 class="sg-title" id="sgh-advanced" tabindex="-1">Advanced</h2><p class="hint">The look of this page, and troubleshooting.</p></header>
-          <section id="sec-accent" aria-labelledby="h-accent">
-            <div class="hrow"><h3 class="h" id="h-accent">Page accent colour</h3><span class="rhost" id="rh-accent"></span></div>
-            <div class="seg-group accents" id="accent-picker"></div>
-          </section>
-          <section aria-labelledby="h-log">
-            <h3 class="h" id="h-log">Event log</h3>
-            <textarea class="log-text" id="log-text" readonly spellcheck="false" aria-labelledby="h-log" wrap="off"></textarea>
-            <button type="button" class="b" id="log-copy" aria-live="polite">Copy log</button>
-          </section>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Pads: always in thumb reach at the bottom. -->
-  <section class="pads" id="pads-bar" aria-labelledby="h-pad">
-    <h2 class="h" id="h-pad">Pads</h2>
-    <button type="button" class="b not-drop" id="not-drop" hidden>That wasn't a drop</button>
-    <p class="hint" id="pads-note" hidden>Live only: not saved to song memory</p>
-    <div class="pad-row">
-      <button type="button" class="pad" id="pad-strobe" data-pad="strobe" aria-pressed="false"><span class="pn">Strobe</span><span class="ph"><span class="idle">Hold</span><span class="held">Held</span> <kbd>Space</kbd></span></button>
-      <button type="button" class="pad" id="pad-blackout" data-pad="blackout" aria-pressed="false"><span class="pn">Blackout</span><span class="ph"><span class="idle">Hold</span><span class="held">Held</span> <kbd>B</kbd></span></button>
-      <button type="button" class="pad" id="pad-burst" data-pad="burst"><span class="pn">Burst</span><span class="ph">Tap <kbd>C</kbd></span></button>
-      <button type="button" class="pad" id="pad-drop" data-pad="drop"><span class="pn">Drop now</span><span class="ph">Tap <kbd>D</kbd></span></button>
-    </div>
-  </section>
-
-  <footer class="foot"><button type="button" class="version" id="version" hidden title="Click to copy the version"></button></footer>
-
 </div>
+<div class="setup" id="setup" role="dialog" aria-modal="true" aria-label="Setup" hidden></div>
+<p class="toast" id="toast" role="status" hidden></p>
 </body>
 </html>

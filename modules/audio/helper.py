@@ -58,6 +58,8 @@ MAX_SPEAKERS = 4
 MAX_SPEAKER_MS = 500
 IDLE_SLEEP = 0.01       # the capture delivers a chunk every 10 ms, so waking more often finds nothing
 DEVICE_CHECK_EVERY = 2.0
+MUTE_CHECK_EVERY = 5.0   # while the cable is silent: how often to ask Windows whether it is muted
+CABLE_MUTED = 'Windows has CABLE Output muted, so the show and your speakers get silence. Unmute it in Windows sound settings, Recording.'
 PA_INPUT_OVERFLOW, PA_OUTPUT_UNDERFLOW = 2, 4
 
 stop = threading.Event()
@@ -82,6 +84,7 @@ class Settings:
         self.seconds = 1.0
         self.listeners = []
         self.speakers = []   # [{'name', 'delayMs'}]; empty means the Windows default speakers
+        self.gain = 1.0      # how loud the cable's sound is played; what the show hears is untouched
         self.speaker_listeners = []
 
     def via_cable(self):
@@ -104,6 +107,11 @@ class Settings:
         if changed:
             for listener in list(self.speaker_listeners):
                 listener()
+
+    def set_volume(self, level):
+        """0 to 100. Squared, so the slider's middle sounds about half as loud. Never above what came in."""
+        if isinstance(level, (int, float)) and 0 <= level <= 100:
+            self.gain = (level / 100.0) ** 2
 
     def target(self):
         with self.lock:
@@ -155,6 +163,8 @@ def handle_command(line, settings):
         settings.apply(command.get('on'), command.get('seconds'))
     elif command.get('type') == 'speakers':
         settings.set_speakers(command.get('list'))
+    elif command.get('type') == 'volume':
+        settings.set_volume(command.get('level'))
 
 
 def watch_parent(settings=None):
@@ -176,6 +186,13 @@ def to_mono(raw, channels):
         return array.array('f', [(left + right) * 0.5 for left, right in zip(samples[0::2], samples[1::2])])
     columns = [samples[i::channels] for i in range(channels)]
     return array.array('f', [sum(frame) / channels for frame in zip(*columns)])
+
+
+def louder(data, gain):
+    """The same float samples, each times `gain`."""
+    if gain >= 1.0:
+        return data
+    return array.array('f', [v * gain for v in array.array('f', data)]).tobytes()
 
 
 def reshape(chunk, have, want, fb):
@@ -348,33 +365,42 @@ def find_speakers(host, devices, preferred=''):
     return outputs[0] if outputs else None
 
 
+def mm_devices():
+    """(ole, guid, method, release, enumerator) for Windows' list of sound devices. Release the enumerator after."""
+    import ctypes
+    import uuid
+    ole = ctypes.OleDLL('ole32')
+    ole.CoInitializeEx(None, 0)
+
+    class GUID(ctypes.Structure):
+        _fields_ = [('a', ctypes.c_uint32), ('b', ctypes.c_uint16), ('c', ctypes.c_uint16), ('d', ctypes.c_ubyte * 8)]
+
+    def guid(text):
+        u = uuid.UUID(text)
+        g = GUID()
+        g.a, g.b, g.c = u.time_low, u.time_mid, u.time_hi_version
+        for i, byte in enumerate(u.bytes[8:]):
+            g.d[i] = byte
+        return g
+
+    def method(obj, index, *argtypes):
+        vtable = ctypes.cast(ctypes.cast(obj, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+        return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argtypes)(vtable[index])
+
+    def release(obj):
+        method(obj, 2)(obj)
+
+    enumerator = ctypes.c_void_p()
+    ole.CoCreateInstance(ctypes.byref(guid('BCDE0395-E52F-467C-8E3D-C4579291692E')), None, 1,
+                         ctypes.byref(guid('A95664D2-9614-4F35-A746-DE8DB63617E6')), ctypes.byref(enumerator))
+    return ole, guid, method, release, enumerator
+
+
 def default_render_id():
     """Id of Windows' default speakers, or '' if it cannot be read. Read-only; changes nothing."""
     try:
         import ctypes
-        from ctypes import wintypes
-        ole = ctypes.OleDLL('ole32')
-        ole.CoInitializeEx(None, 0)
-
-        class GUID(ctypes.Structure):
-            _fields_ = [('a', ctypes.c_uint32), ('b', ctypes.c_uint16), ('c', ctypes.c_uint16), ('d', ctypes.c_ubyte * 8)]
-
-        def guid(text):
-            import uuid
-            u = uuid.UUID(text)
-            g = GUID()
-            g.a, g.b, g.c = u.time_low, u.time_mid, u.time_hi_version
-            for i, byte in enumerate(u.bytes[8:]):
-                g.d[i] = byte
-            return g
-
-        enumerator = ctypes.c_void_p()
-        ole.CoCreateInstance(ctypes.byref(guid('BCDE0395-E52F-467C-8E3D-C4579291692E')), None, 1,
-                             ctypes.byref(guid('A95664D2-9614-4F35-A746-DE8DB63617E6')), ctypes.byref(enumerator))
-
-        def method(obj, index, *argtypes):
-            vtable = ctypes.cast(ctypes.cast(obj, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
-            return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argtypes)(vtable[index])
+        ole, guid, method, release, enumerator = mm_devices()
 
         device = ctypes.c_void_p()
         method(enumerator, 4, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p))(enumerator, 0, 0, ctypes.byref(device))
@@ -382,51 +408,28 @@ def default_render_id():
         method(device, 5, ctypes.POINTER(ctypes.c_wchar_p))(device, ctypes.byref(text))
         value = text.value or ''
         ole.CoTaskMemFree(ctypes.cast(text, ctypes.c_void_p))
-        method(device, 2)(device)
-        method(enumerator, 2)(enumerator)
+        release(device)
+        release(enumerator)
         return value
     except Exception:
         return ''
 
 
-def render_endpoints():
-    """[(id, friendly name)] of the active speakers/outputs Windows knows, or None if it cannot be read.
+def render_endpoints(flow=0):
+    """[(id, friendly name)] of the active speakers/outputs (flow 1: recording devices) Windows knows, or None if it cannot be read.
     Read-only; changes nothing. Used to list devices and to notice one coming or going."""
     try:
         import ctypes
-        import uuid
-        ole = ctypes.OleDLL('ole32')
-        ole.CoInitializeEx(None, 0)
-
-        class GUID(ctypes.Structure):
-            _fields_ = [('a', ctypes.c_uint32), ('b', ctypes.c_uint16), ('c', ctypes.c_uint16), ('d', ctypes.c_ubyte * 8)]
-
-        def guid(text):
-            u = uuid.UUID(text)
-            g = GUID()
-            g.a, g.b, g.c = u.time_low, u.time_mid, u.time_hi_version
-            for i, byte in enumerate(u.bytes[8:]):
-                g.d[i] = byte
-            return g
+        ole, guid, method, release, enumerator = mm_devices()
 
         class KEY(ctypes.Structure):
-            _fields_ = [('fmtid', GUID), ('pid', ctypes.c_uint32)]
+            _fields_ = [('fmtid', type(guid('00000000-0000-0000-0000-000000000000'))), ('pid', ctypes.c_uint32)]
 
-        def method(obj, index, *argtypes):
-            vtable = ctypes.cast(ctypes.cast(obj, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
-            return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argtypes)(vtable[index])
-
-        def release(obj):
-            method(obj, 2)(obj)
-
-        enumerator = ctypes.c_void_p()
-        ole.CoCreateInstance(ctypes.byref(guid('BCDE0395-E52F-467C-8E3D-C4579291692E')), None, 1,
-                             ctypes.byref(guid('A95664D2-9614-4F35-A746-DE8DB63617E6')), ctypes.byref(enumerator))
         collection = ctypes.c_void_p()
         found = []
         try:
-            # eRender = 0, DEVICE_STATE_ACTIVE = 1
-            if method(enumerator, 3, ctypes.c_int, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))(enumerator, 0, 1, ctypes.byref(collection)) != 0:
+            # eRender = 0, eCapture = 1, DEVICE_STATE_ACTIVE = 1
+            if method(enumerator, 3, ctypes.c_int, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))(enumerator, flow, 1, ctypes.byref(collection)) != 0:
                 return None
             count = ctypes.c_uint()
             method(collection, 3, ctypes.POINTER(ctypes.c_uint))(collection, ctypes.byref(count))
@@ -460,6 +463,28 @@ def render_endpoints():
                 release(collection)
             release(enumerator)
         return found
+    except Exception:
+        return None
+
+
+def cable_muted():
+    """Whether Windows has CABLE Output muted, or None if it cannot be read. Read-only; changes nothing."""
+    try:
+        import ctypes
+        found = render_endpoints(flow=1) or []
+        ident = next((i for i, name in found if name.startswith(CABLE_CAPTURE_NAME)), None)
+        if ident is None:
+            return None
+        _ole, guid, method, release, enumerator = mm_devices()
+        device, volume, muted = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_int()
+        method(enumerator, 5, ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_void_p))(enumerator, ident, ctypes.byref(device))
+        iid = guid('5CDF2C82-841E-4546-9722-0CF74078229A')   # IAudioEndpointVolume
+        method(device, 3, ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p))(
+            device, ctypes.addressof(iid), 1, None, ctypes.byref(volume))
+        method(volume, 15, ctypes.POINTER(ctypes.c_int))(volume, ctypes.byref(muted))
+        for obj in (volume, device, enumerator):
+            release(obj)
+        return bool(muted.value)
     except Exception:
         return None
 
@@ -597,7 +622,7 @@ class Output:
             self.cable.underflows += 1
         line = self.line
         data = line.read(frames) if line is not None else bytes(frames * self.cable.channels * 4)
-        return (data, self.cable.pyaudio.paContinue)
+        return (louder(data, self.cable.settings.gain), self.cable.pyaudio.paContinue)
 
     def close(self):
         stream, self.stream = self.stream, None
@@ -753,11 +778,14 @@ class Session:
     With no cable only loop exists. With the cable both run, so switching never opens a device.
     """
 
-    def __init__(self, make_cable, make_loopback, settings, default_id=default_render_id, endpoints=None):
+    def __init__(self, make_cable, make_loopback, settings, default_id=default_render_id, endpoints=None, muted=None):
         self.make_cable = make_cable
         self.make_loopback = make_loopback
         self.settings = settings
         self.default_id = default_id
+        self.muted = muted   # () -> True/False/None: is CABLE Output muted in Windows
+        self.cable_is_muted = False
+        self.next_mute_check = 0.0
         self.endpoints = endpoints   # () -> [(id, name)] or None; None here means no device list is kept
         self.found = None
         self.opened_ids = None
@@ -801,7 +829,7 @@ class Session:
         """Tell node what the delay is doing; only when something changed."""
         cable = self.cable
         shown = cable or self.loop
-        problem = self.problem or (NOT_AHEAD if self.fallback and self.settings.on else '')
+        problem = self.problem or (CABLE_MUTED if self.cable_is_muted else '') or (NOT_AHEAD if self.fallback and self.settings.on else '')
         state = (cable is not None, shown.device if shown else '', cable.output if cable else '', problem)
         if state != self.reported:
             self.reported = state
@@ -872,6 +900,14 @@ class Session:
         if any(delta):
             send_json(type='glitches', seconds=HEALTH_EVERY, underruns=delta[0], dropped=delta[1],
                       deviceUnderflows=delta[2], inputOverflows=delta[3])
+
+    def check_muted(self, now):
+        """A muted cable gives pure silence, so Windows is only asked while the cable has been silent for a while."""
+        if self.muted is None or self.cable is None or not self.settings.via_cable() or now - self.audible['cable'] < CABLE_SILENT_AFTER:
+            self.cable_is_muted = False
+        elif now >= self.next_mute_check:
+            self.next_mute_check = now + MUTE_CHECK_EVERY
+            self.cable_is_muted = self.muted() is True
 
     # -- opening
     def close_all(self):
@@ -1042,6 +1078,7 @@ class Session:
             self.choose(now) if self.active else None
             self.fill_silence(time.monotonic())
             self.check_recovery(time.monotonic())
+            self.check_muted(time.monotonic())
             self.report()
             self.report_health(time.monotonic())
             if not got:
@@ -1058,7 +1095,7 @@ def main():
     settings = Settings()
     threading.Thread(target=watch_parent, args=(settings,), daemon=True).start()
     session = Session(
-        lambda s: Cable(pyaudio, s), lambda: Loopback(pyaudio), settings, endpoints=render_endpoints)
+        lambda s: Cable(pyaudio, s), lambda: Loopback(pyaudio), settings, endpoints=render_endpoints, muted=cable_muted)
     try:
         session.run()
     except OSError:

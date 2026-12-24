@@ -6,21 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import AUTO_CONFIG from '../../pick/config.js';
 import { SYSTEMS as REAL_SYSTEMS } from '../../show/systems/index.js';
+import { THEMES } from '../../show/themes.js';
 import { SPEAKER_KINDS, buildChecklist, remaining } from '../../server/setup-checks.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
 
-const THEMES = [
-  { id: 'neon', name: 'Neon', colors: ['#ff2bd6', '#2bd4ff', '#7a2bff'] },
-  { id: 'sunset', name: 'Sunset', colors: ['#ff5e3a', '#ffb347', '#ff2e63'] },
-  { id: 'ocean', name: 'Ocean', colors: ['#0077ff', '#00d4c8', '#0a2a66'] },
-  { id: 'forest', name: 'Forest', colors: ['#2ecc71', '#b8e986', '#0b6e4f'] },
-  { id: 'ice', name: 'Ice', colors: ['#e8f4ff', '#8fd3ff', '#5b8cff'] },
-  { id: 'fire', name: 'Fire', colors: ['#ff1a00', '#ff6a00', '#ffb300', '#b00020'] },
-  { id: 'candy', name: 'Candy', colors: ['#ff4fa3', '#ffd23f', '#3ee6ff', '#b967ff'] },
-  { id: 'aurora', name: 'Aurora', colors: ['#00ff99', '#00c3ff', '#8a2be2', '#ff2bd6'] },
-];
 // The real configs, so the page sees the same kinds and sliders as with the real server.
 const SYSTEMS = REAL_SYSTEMS.map(({ id, name, description, patterns, kind, sliders }) => ({ id, name, description, patterns, kind, sliders }));
 const AUTO = { name: AUTO_CONFIG.name, kind: AUTO_CONFIG.kind, sliders: AUTO_CONFIG.sliders };
@@ -42,7 +33,7 @@ const LOOKS = [
 ];
 const EFFECTS = ['auto', 'pulse', 'chase', 'sparkle', 'wash'];
 const SONGS = [
-  { key: 'a', title: 'Midnight Run', artist: 'Kite & Lantern', album: 'After Hours', art: '/art/dark', source: 'airplay', known: true, mapped: true, drops: 2 },
+  { key: 'a', title: 'Midnight Run', artist: 'Kite & Lantern', album: 'After Hours', art: '/art/dusk', source: 'airplay', known: true, mapped: true, drops: 2 },
   { key: 'b', title: 'Night Signal', artist: 'Someone New', album: null, art: null, source: 'pc', known: false, mapped: false, drops: 0 },
   { key: 'c', title: 'Slow Burn', artist: 'Harbour Lights', album: 'Paper Boats', art: '/art/white', source: 'airplay', known: true, mapped: false, drops: 1 },
   { key: 'd', title: 'A Very Long Song Title That Goes On and On Because Streaming Services Allow It (Extended Club Mix, Remastered 2026)', artist: 'The Artist Formerly Known As A Rather Long Name', album: 'The Complete Collection, Volume Two', art: '/art/bright', source: 'pc', known: false, mapped: false, drops: 0 },
@@ -53,9 +44,20 @@ const ARTWORK = {
   white: ['#fbfaf5', '#f1ede2', '#ffffff', '#e9e4d6'],
   bright: ['#ff5e3a', '#ffd23f', '#3ee6ff', '#b967ff'],
 };
+// The cover the design was drawn with: a warm evening over water.
+const DUSK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="400" height="400"><rect width="100" height="100" fill="#7a2440"/><circle cx="50" cy="52" r="27" fill="#ffb25e"/><path d="M0 58Q25 46 50 58T100 58V100H0z" fill="#c65a26"/><path d="M0 74Q25 62 50 74T100 74V100H0z" fill="#1c6f70"/><path d="M0 88Q25 79 50 88T100 88V100H0z" fill="#123f45"/></svg>';
 const artSvg = (id) => {
+  if (id === 'dusk') return DUSK;
   const [a, b, c, d] = ARTWORK[id];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><circle cx="120" cy="130" r="150" fill="${c}" opacity="0.55"/><circle cx="300" cy="290" r="120" fill="${d}" opacity="0.7"/><rect x="40" y="300" width="200" height="14" rx="7" fill="${c}" opacity="0.8"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><circle cx="120" cy="130" r="150" fill="${c}" opacity="0.55"/><circle cx="300" cy="290" r="120" fill="${d}" opacity="0.7"/><rect x="40" y="300" width="200" height="14" rx="7" fill="${c}" opacity="0.8"/></svg>`;
+};
+// Made-up lines (nobody's song): timed for the first song, words only for the third, none for the others.
+const LINES = ['Streetlights fold into the river', 'We were counting every train', 'Paper maps and borrowed jackets', 'Drawing circles in the rain', '', 'Hold the morning by the handle', 'Let the kettle sing it slow', 'Every window is a lantern', 'Every lantern says hello'];
+const lyricsOf = (key, on) => {
+  if (!on) return { key, status: 'off', lines: [], plain: [] };
+  if (key === 'a') return { key, status: 'timed', lines: Array.from({ length: 27 }, (_, i) => ({ at: 2 + i * 3.2, text: LINES[i % LINES.length] })), plain: [] };
+  if (key === 'c') return { key, status: 'plain', lines: [], plain: [...LINES, '', ...LINES] };
+  return { key, status: 'none', lines: [], plain: [] };
 };
 const FLASH_PERIOD = 0.25; // 4 flashes a second, never faster
 const BPM = 128;
@@ -69,13 +71,13 @@ const PER_METRE = [30, 60, 96, 144];
 const METRES = [1, 2, 3, 4, 5];
 
 // SONG=3 pins the long title. DELAY=off leaves `state.delay` out, as a server without Delayed mode does. DELAY=problem sets a problem text.
-export function startFakeServer({ port = 4190, count: realCount = Number(process.env.LEDS) || 60, esp: espStart = process.env.ESP !== 'off', forcePhone = process.env.PHONE === '1', delayMode = process.env.DELAY ?? 'on' } = {}) {
-  const settings = { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobeShape: 'auto', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeSteps: 'x...x...x...x...' };
+export function startFakeServer({ port = Number(process.env.PORT) || 4190, count: realCount = Number(process.env.LEDS) || 60, esp: espStart = process.env.ESP !== 'off', forcePhone = process.env.PHONE === '1', delayMode = process.env.DELAY ?? 'on' } = {}) {
+  const settings = { theme: 'auto', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobeShape: 'auto', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeSteps: 'x...x...x...x...' };
   let esp = espStart;
   const delay = { on: false, seconds: 1.5 };
   // The real strip's count while the (pretend) ESP32 is connected, else the preview strip chosen on the page.
   const preview = { perMetre: 30, metres: 1 };
-  const world = { teachSongs: false, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, segments: [], timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
+  const world = { teachSongs: false, lyrics: true, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, segments: [], timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
   const started = Date.now();
   let count = realCount;
   const segmentsInfo = (ledCount) => ({ list: world.segments, ledCount, showCount: world.segments.length ? world.segments.reduce((sum, s) => sum + s.length, 0) : ledCount, fits: true, read: world.segmentsRead ?? { busy: false, at: 0, source: '', skipped: [], error: '' } });
@@ -99,7 +101,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
 
   async function serveFile(req, res) {
     const path = new URL(req.url, 'http://x').pathname;
-    const art = /^\/art\/(dark|white|bright)$/.exec(path);
+    const art = /^\/art\/(dusk|dark|white|bright)$/.exec(path);
     if (art) {
       res.writeHead(200, { 'content-type': 'image/svg+xml' });
       return res.end(artSvg(art[1]));
@@ -178,7 +180,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
 
   function planned(t) {
     const { beat, moment } = timeline(t);
-    const colors = THEMES.find((theme) => theme.id === settings.theme).colors.map(hex);
+    const colors = (THEMES.find((theme) => theme.id === settings.theme && theme.id !== 'auto') ?? THEMES.find((theme) => theme.id === 'sunset')).colors.map(hex);
     const out = new Uint8Array(1 + count * 3);
     out[0] = 1;
     const pulse = (1 - (beat % 1)) ** 3;
@@ -219,8 +221,11 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
     lastLimited = sim;
     for (const ws of clients) {
       if (ws.readyState !== 1) continue;
-      ws.send(frame);
-      ws.send(sim.out);
+      const { views, fps } = ws.preview;
+      if (!fps || t - (ws.sentAt ?? 0) < 0.9 / fps) continue;
+      ws.sentAt = t;
+      if (views.includes(1)) ws.send(frame);
+      if (views.includes(2)) ws.send(sim.out);
     }
   }
 
@@ -269,8 +274,9 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
       power: { limit: world.powerLimit ?? 0, device: 850 },
       system: systemState(),
       genre: { on: world.genre },
+      lyrics: { on: world.lyrics },
       teachSongs: world.teachSongs,
-      delay: delayState(),
+      delay: delayState(), volume: { level: world.volume ?? 100, ready: true },
       timing: { ...world.timing, mode: delay.on ? 'delayed' : 'live' },
       syncCheck: { ...world.sync, on: world.sync.on && Date.now() < world.sync.start + world.sync.durationMs },
       audio: { ok: true, device: 'Speakers (Realtek)', message: '' },
@@ -284,6 +290,13 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
     for (const ws of clients) if (ws.readyState === 1) ws.send(text);
   }
 
+  const lyricsMessage = () => JSON.stringify({ type: 'lyrics', ...lyricsOf(SONGS[player.index % SONGS.length].key, world.lyrics) });
+  let lyricsFor = null;
+  function sendLyrics() {
+    lyricsFor = player.index;
+    for (const ws of clients) if (ws.readyState === 1) ws.send(lyricsMessage());
+  }
+
   function triggerDrop() {
     world.dropUntil = now() + 2;
     sendAll({ type: 'event', event: { type: 'drop', time: now(), strength: 1 } });
@@ -292,8 +305,10 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
   wss.on('connection', (ws, req) => {
     const isPhone = forcePhone || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
     ws.isPhone = isPhone;
+    ws.preview = { views: [1, 2, 3, 4], fps: 40 };
     clients.add(ws);
-    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, auto: AUTO, systemSliders: world.systemSliders, teachSongs: world.teachSongs, version: VERSION, previewStrip: { ...preview, count, real: esp }, segments: segmentsInfo(count), defaults: { show: { theme: 'neon', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeShape: 'auto', strobeSteps: 'x...x...x...x...' }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: 1.5 }, timing: { live: 0, delayed: 0 }, powerLimit: 0 }, timingRange: { min: -300, max: 300 }, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), setup: setupInfo(isPhone), isPhone }));
+    ws.send(JSON.stringify({ type: 'hello', settings, themes: THEMES, presets: LOOKS, systems: SYSTEMS, auto: AUTO, systemSliders: world.systemSliders, teachSongs: world.teachSongs, version: VERSION, previewStrip: { ...preview, count, real: esp }, segments: segmentsInfo(count), defaults: { show: { theme: 'auto', brightness: 0.8, energy: 0.6, strobeMode: 'full', strobePower: 1, autoStrobe: true, effect: 'auto', strobePattern: 'auto', strobeShape: 'auto', strobeSteps: 'x...x...x...x...' }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds: 1.5 }, timing: { live: 0, delayed: 0 }, powerLimit: 0 }, timingRange: { min: -300, max: 300 }, effects: EFFECTS, strobeShapes: [{ id: 'auto', name: 'Auto' }, { id: 'full', name: 'Whole strip' }, { id: 'split', name: 'Halves' }, { id: 'segments', name: 'Segments' }, { id: 'centre', name: 'Centre out' }, { id: 'random', name: 'Random segment' }], strobePatterns: PATTERNS, log: ['21:04:02 ESP32 connected', '21:04:10 Genre lookup: bhangra', '21:04:12 Song changed: Midnight Drive'], phone: isPhone ? { on: world.phone } : phoneInfo(), setup: setupInfo(isPhone), isPhone }));
+    ws.send(lyricsMessage());
     ws.on('message', (data) => {
       let message;
       try { message = JSON.parse(data.toString()); } catch { return; }
@@ -347,6 +362,8 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
           sendAll({ type: 'sliders', systemSliders: world.systemSliders });
           break;
         }
+        case 'preview': ws.preview = { views: message.views, fps: message.fps }; break;
+        case 'lyricsLookup': world.lyrics = Boolean(message.on); sendLyrics(); break;
         case 'genreLookup': world.genre = Boolean(message.on); break;
         case 'segmentsRead':
           world.segments = [{ name: 'Left wall', place: '', start: 0, length: 20, reverse: false }, { name: '', place: '', start: 20, length: 25, reverse: true }];
@@ -357,6 +374,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
         case 'timing': world.timing[message.mode] = message.ms; break;
         case 'syncCheck': Object.assign(world.sync, { on: message.on, id: world.sync.id + (message.on ? 1 : 0), start: Date.now() + 600 }); break;
         case 'ping': ws.send(JSON.stringify({ type: 'pong', t: message.t, server: Date.now() })); break;
+        case 'volume': world.volume = message.level; break;
         case 'delay':
           if (delayMode === 'off') break;
           delay.on = Boolean(message.on);
@@ -373,6 +391,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
     setInterval(broadcastEsp, 80),
     setInterval(() => {
       sendAll(state());
+      if (lyricsFor !== player.index) sendLyrics();
       const { cycle, moment } = timeline(now());
       if (moment === 'drop' && cycle !== lastDropCycle && now() >= world.dropUntil) {
         lastDropCycle = cycle;

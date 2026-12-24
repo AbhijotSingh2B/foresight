@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ClickFinder, measureLag } from '../js/mic-sync.js';
+import { ClickFinder, measureLag } from '../setup/sound/mic-sync.js';
 
 const RATE = 48000;
 
@@ -93,7 +93,7 @@ test('lag: clicks all over the place', () => {
 });
 
 test('result words: what was measured and set, and what to do when it failed', async () => {
-  const { micResultText } = await import('../js/mic-sync.js');
+  const { micResultText } = await import('../setup/sound/mic-sync.js');
   assert.equal(micResultText({ ok: true, ms: 212 }, { set: 212, was: 0 }), 'Measured: you hear the sound 212 ms after the lights. Light timing set to +212 ms (was 0 ms).');
   assert.equal(micResultText({ ok: true, ms: 420 }, { set: 300, was: 40 }), 'Measured: you hear the sound 420 ms after the lights. Light timing set to its limit, +300 ms (was +40 ms).');
   assert.equal(micResultText({ ok: true, ms: -30 }, { set: 0, was: 0 }), 'Measured: you hear the sound 30 ms before the lights. Light timing set to 0 ms (was 0 ms).');

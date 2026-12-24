@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { WebSocket } from 'ws';
+import { El, drawCalls, installDom } from './dom-stub.js';
+import { contrastOf } from '../core/cover-colours.js';
 import { startFakeServer } from '../dev/fake-server.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -12,89 +14,34 @@ const unrefTimer = (make) => (...args) => make(...args).unref();
 globalThis.setTimeout = unrefTimer(realSetTimeout);
 globalThis.setInterval = unrefTimer(setInterval);
 
-class El {
-  constructor(tagName = 'div') {
-    this.tagName = tagName.toUpperCase();
-    this.children = [];
-    this.attributes = {};
-    this.listeners = {};
-    this.classes = new Set();
-    this.dataset = {};
-    this.textContent = '';
-    this.hidden = false;
-    this.checked = false;
-    this.value = '';
-    this.className = '';
-    this.style = { props: {}, setProperty(k, v) { this.props[k] = v; } };
-    this.classList = {
-      add: (c) => this.classes.add(c),
-      remove: (c) => this.classes.delete(c),
-      toggle: (c, on) => (on ?? !this.classes.has(c) ? this.classes.add(c) : this.classes.delete(c)),
-      contains: (c) => this.classes.has(c),
-    };
-  }
-  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
-  dispatch(type, event = {}) {
-    for (const fn of this.listeners[type] ?? []) fn({ button: 0, pointerId: 1, detail: 1, preventDefault() {}, ...event });
-  }
-  append(...nodes) { this.children.push(...nodes); }
-  replaceChildren(...nodes) { this.children = nodes; }
-  setAttribute(k, v) { this.attributes[k] = String(v); }
-  getAttribute(k) { return this.attributes[k]; }
-  removeAttribute(k) { delete this.attributes[k]; }
-  toggleAttribute(k, on) { if (on) this.attributes[k] = ''; else delete this.attributes[k]; }
-  setPointerCapture() {}
-  getBoundingClientRect() { return { width: 375, height: 117 }; }
-  getContext() { return ctx; }
-}
-
-const drawCalls = { arc: 0, fillRect: 0 };
-const ctx = new Proxy({}, {
-  get: (target, name) => {
-    if (name in target) return target[name];
-    if (name === 'createLinearGradient' || name === 'createRadialGradient') return () => ({ addColorStop() {} });
-    return (...args) => { if (name in drawCalls) drawCalls[name]++; return args; };
-  },
-  set: (target, name, value) => { target[name] = value; return true; },
-});
-
 test('page against the fake server', async (t) => {
   const server = await startFakeServer({ port: 0, count: 40 });
   const sent = [];
   class RecordingSocket extends WebSocket {
     send(data, ...rest) { if (typeof data === 'string') sent.push(JSON.parse(data)); return super.send(data, ...rest); }
   }
-  const elements = new Map();
-  for (const [, tag, id] of html.matchAll(/<(\w+)[^>]*\sid="([^"]+)"/g)) elements.set(id, new El(tag));
-  elements.get('pc-only').hidden = true;
-  for (const id of ['not-drop', 'phone-info', 'strobe-warning', 'pads-note', 'cards-box', 'teach-box', 'version']) elements.get(id).hidden = true;
-  const docListeners = {};
-  const winListeners = {};
-  const document = {
-    hidden: false,
-    body: new El('body'),
-    documentElement: new El('html'),
-    getElementById: (id) => elements.get(id) ?? assert.fail(`missing #${id}`),
-    createElement: (tag) => new El(tag),
-    addEventListener: (type, fn) => (docListeners[type] ??= []).push(fn),
-  };
-  Object.assign(globalThis, {
-    document,
+  const { elements, listeners, document } = installDom({
+    html,
     WebSocket: RecordingSocket,
-    location: { protocol: 'http:', host: `127.0.0.1:${server.port}` },
+    location: { protocol: 'http:', host: `127.0.0.1:${server.port}`, hash: '', pathname: '/' },
     requestAnimationFrame: (fn) => setTimeout(() => fn(performance.now()), 5),
-    matchMedia: () => ({ matches: false }),
-    ResizeObserver: class { observe() {} },
     Audio: class extends El { play() { return Promise.reject(new Error('no audio')); } get paused() { return true; } },
   });
-  globalThis.window = { devicePixelRatio: 2, addEventListener: (type, fn) => (winListeners[type] ??= []).push(fn) };
+  const docListeners = listeners.document;
+  const winListeners = listeners.window;
 
-  await import('../js/main.js');
+  await import('../main.js');
   await sleep(700);
-  const el = (id) => elements.get(id);
+  const el = (id) => elements.get(id) ?? assert.fail(`missing #${id}`);
+  const choose = (id, index) => {
+    const radio = el(id).children[index].children[0];
+    radio.checked = true;
+    radio.dispatch('change');
+  };
 
   await t.test('shows hello and state', () => {
-    assert.equal(el('themes').children.length, 8);
+    assert.equal(el('themes').children.length, 10);
+    assert.equal(el('themes').children[0].children[0].value, 'auto', 'Auto comes first');
     assert.equal(el('looks').children.length, 3);
     assert.equal(el('effects').children.length, 5);
     assert.equal(el('pc-only').hidden, false);
@@ -106,13 +53,14 @@ test('page against the fake server', async (t) => {
     assert.equal(el('s-brightness').value, 0.8);
     assert.equal(el('o-brightness').textContent, '80%');
     assert.ok(document.documentElement.style.props['--accent']);
+    assert.equal(el('conn-text').textContent, 'LED strip connected');
   });
 
   await t.test('transport shows the song position, and the buttons and slider send media messages', async () => {
-    assert.equal(el('transport').hidden, false);
-    assert.equal(el('scrub').hidden, false);
+    assert.equal(el('transport').getAttribute('data-idle'), null);
+    assert.equal(el('scrub').getAttribute('data-idle'), null);
     assert.match(el('time-now').textContent, /^\d:\d\d$/);
-    assert.equal(el('time-total').textContent, '1:30');
+    assert.match(el('time-left').textContent, /^-1:\d\d$/);
     assert.equal(el('seek').max, '90');
     assert.equal(el('media-toggle').getAttribute('aria-label'), 'Pause');
     sent.length = 0;
@@ -249,47 +197,108 @@ test('page against the fake server', async (t) => {
 
   await t.test('delay pill and indicator stay in step with the Setup switch', async () => {
     const radio = (id, index) => el(id).children[index].children[0];
-    assert.equal(el('delay-pill').hidden, false);
+    assert.equal(el('delay-quick').hidden, false);
     assert.equal(radio('delay-pill', 1).checked, true);
     assert.equal(el('delay-ind').hidden, false);
-    assert.match(el('delay-ind-text').textContent, /^(Delayed 2\.3 s|Filling)/);
+    assert.match(el('delay-ind').textContent, /^(Delayed 2\.3 s|Filling)/);
     sent.length = 0;
     const live = radio('delay-pill', 0);
     live.checked = true;
     live.dispatch('change');
-    assert.equal(el('delay-switch').checked, false);
     await sleep(200);
     assert.deepEqual(sent.filter((m) => m.type === 'delay').at(-1), { type: 'delay', on: false, seconds: 2.3 });
     await sleep(300);
     assert.equal(el('delay-ind').hidden, true);
+    assert.equal(el('delay-switch').checked, false);
     el('delay-switch').checked = true;
     el('delay-switch').dispatch('change');
+    await sleep(300);
     assert.equal(radio('delay-pill', 1).checked, true);
   });
 
-  await t.test('accent is set from the picker and saved', () => {
-    const radio = el('accent-picker').children[3].children[0];
-    radio.checked = true;
-    radio.dispatch('change');
-    assert.equal(document.documentElement.style.props['--accent'], '#ff8a7a');
-    assert.equal(document.documentElement.style.props['--on-accent'], '#0b0c0e');
+  await t.test('the accent is chosen in Setup, kept, and readable on the card', () => {
+    choose('accent-picker', 2);
+    const accent = document.documentElement.style.props['--accent'];
+    assert.ok(contrastOf(accent, '#ffffff') >= 4.5, accent);
+    assert.equal(localStorage.getItem('lightshow.accentChoice'), '"blue"');
+    choose('accent-picker', 0);
   });
 
-  await t.test('system choice and the Use / Setup switch', () => {
+  await t.test('buttons open one pop-up at a time; Escape and the same button close it', () => {
     assert.equal(el('systems').children.length, 6);
-    assert.equal(el('panel-use').hidden, false);
-    assert.equal(el('panel-setup').hidden, true);
-    el('tab-setup').dispatch('click');
-    assert.equal(el('panel-setup').hidden, false);
-    assert.equal(el('panel-use').hidden, true);
-    assert.equal(document.body.dataset.page, 'setup');
-    el('tab-use').dispatch('click');
-    assert.equal(el('panel-use').hidden, false);
+    el('buttons').children.find((b) => b.id === 'open-style').dispatch('click');
+    assert.equal(el('pop-name-style').textContent !== undefined, true);
+    assert.equal(document.body.dataset.side, 'panel');
+    const button = (id) => el('buttons').children.find((b) => b.id === `open-${id}`);
+    button('colours').dispatch('click');
+    assert.equal(button('style').getAttribute('aria-pressed'), 'false');
+    assert.equal(button('colours').getAttribute('aria-pressed'), 'true');
+    docListeners.keydown.forEach((fn) => fn({ key: 'Escape', target: document.body, preventDefault() {} }));
+    assert.notEqual(document.body.dataset.side, 'panel');
+  });
+
+  await t.test('lyrics show for this song, follow it, and a line can be pressed to go there', async () => {
+    assert.equal(document.body.dataset.side, 'lyrics');
+    const rows = el('lyric-track').children;
+    assert.ok(rows.length > 10);
+    sent.length = 0;
+    rows[3].children[0].dispatch('click');
+    assert.equal(sent.at(-1).action, 'seek');
+    await sleep(300);
+    assert.ok(rows.some((row) => row.classes.has('on')), 'one line is lit');
+    el('buttons').children.find((b) => b.id === 'open-lyrics').dispatch('click');
+    assert.equal(document.body.dataset.side, 'none');
+  });
+
+  await t.test('Setup opens over the page and gives it back', () => {
+    el('setup-open').dispatch('click');
+    assert.equal(el('setup').hidden, false);
+    assert.equal(el('app').inert, true);
+    el('sgtab-sound').dispatch('click');
+    assert.equal(el('sg-sound').hidden, false);
+    assert.equal(el('sg-guide').hidden, true);
+    el('setup-close').dispatch('click');
+    assert.equal(el('app').inert, false);
+  });
+
+  await t.test('buttons can be moved and hidden in Setup', () => {
+    const names = () => el('buttons').children.map((b) => b.id);
+    assert.equal(names()[0], 'open-style');
+    el('button-order').children[0].children[3].dispatch('click'); // Down
+    assert.equal(names()[1], 'open-style');
+    const toggle = el('button-order').children[0].children[4].children[0];
+    toggle.checked = false;
+    toggle.dispatch('change');
+    assert.ok(!names().includes('open-colours'));
+  });
+
+  await t.test('Light asks for fewer pictures, and none when the strip is switched off', () => {
+    sent.length = 0;
+    choose('performance', 2);
+    assert.deepEqual(sent.filter((m) => m.type === 'preview').at(-1), { type: 'preview', views: [2], fps: 10 });
+    el('paused-switch').checked = false;
+    el('paused-switch').dispatch('change');
+    assert.equal(sent.filter((m) => m.type === 'preview').at(-1).fps, 0);
+    el('paused-switch').checked = true;
+    el('paused-switch').dispatch('change');
+    choose('performance', 1);
+    assert.equal(sent.filter((m) => m.type === 'preview').at(-1).fps, 40);
+  });
+
+  await t.test('volume shows while the app carries the sound, and sends whole percents', () => {
+    assert.equal(el('level-volume').hidden, false);
+    sent.length = 0;
+    el('s-volume').value = '0.426';
+    el('s-volume').dispatch('input');
+    assert.deepEqual(sent, [{ type: 'volume', level: 43 }]);
+    assert.equal(el('o-volume').textContent, '43%');
   });
 
   await t.test('reset buttons: per setting after a change, and version label', async () => {
-    const reset = el('rh-brightness').children[0];
-    assert.equal(reset.getAttribute('aria-label'), 'Reset brightness');
+    const reset = el('pop-reset-levels').children[0];
+    assert.equal(reset.getAttribute('aria-label'), 'Reset all in Levels');
+    el('s-energy').value = '0.6';
+    el('s-energy').dispatch('input');
     el('s-brightness').value = '0.3';
     el('s-brightness').dispatch('input');
     assert.equal(reset.disabled, false);
@@ -299,24 +308,18 @@ test('page against the fake server', async (t) => {
     assert.equal(sent.filter((m) => m.type === 'set').at(-1).settings.brightness, 0.8);
     assert.equal(el('s-brightness').value, 0.8);
     assert.equal(reset.disabled, true);
-    globalThis.confirm = () => true;
-    el('sec-levels').children.at(-1).dispatch('click');
-    assert.equal(el('version').hidden, el('version').textContent === '', 'version shown only when the server sends one');
-    if (!el('version').hidden) assert.match(el('version').textContent, /^v\d/);
+    assert.equal(el('version-box').hidden, false);
+    assert.match(el('version-text').textContent, /^v\d[\d.]*$/, 'without the commit');
   });
 
-  // The fake server on this branch is the old one (no sliders); once the new one is merged the same test checks the cards.
-  await t.test('system cards and the teach switch follow what hello offers', async () => {
-    if (el('cards-box').hidden) return assert.equal(el('pads-note').hidden, true, 'old server: nothing shown');
+  await t.test('system cards and the teach switch follow what hello offers', () => {
+    assert.equal(el('cards-box').hidden, false);
     assert.ok(el('system-cards').children.length >= 2);
+    assert.equal(el('teach-box').hidden, false);
     sent.length = 0;
     el('teach-switch').checked = true;
     el('teach-switch').dispatch('change');
     assert.deepEqual(sent, [{ type: 'teachSongs', on: true }]);
-    assert.equal(el('pads-note').hidden, true);
-    el('teach-switch').checked = false;
-    el('teach-switch').dispatch('change');
-    assert.equal(el('pads-note').hidden, false);
   });
 
   await t.test('watch is sent only while the ESP32 view is selected and visible', async () => {
@@ -324,7 +327,7 @@ test('page against the fake server', async (t) => {
     const view = el('view-switch').children[2].children[0];
     view.checked = true;
     view.dispatch('change');
-    assert.deepEqual(sent, [{ type: 'watch', on: true }]);
+    assert.deepEqual(sent, [{ type: 'preview', views: [3], fps: 40 }, { type: 'watch', on: true }]);
     document.hidden = true;
     docListeners.visibilitychange.forEach((fn) => fn());
     assert.deepEqual(sent.at(-1), { type: 'watch', on: false });
@@ -335,7 +338,7 @@ test('page against the fake server', async (t) => {
     document.hidden = false;
     docListeners.visibilitychange.forEach((fn) => fn());
     await sleep(600);
-    assert.deepEqual(sent.filter((m) => m.type === 'watch'), [{ type: 'watch', on: true }]);
+    assert.deepEqual(sent.filter((m) => m.type === 'watch').at(-1), { type: 'watch', on: true });
     assert.equal('data-offline' in document.body.attributes, false);
   });
 

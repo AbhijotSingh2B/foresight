@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diffusedRows, paintDiffused, spotMap } from '../js/diffuser.js';
-import { joinFrames, layoutStacked, toDisplay, decodeFrame, layoutLeds } from '../js/frames.js';
-import { BatchSender, SettingSync } from '../js/sync.js';
-import { keyAction } from '../js/keys.js';
-import { accentFor, contrastOnDark, onAccent } from '../js/color.js';
-import { editorHint, flashText, patternSteps } from '../js/format.js';
-import { airplayText, connectionText, delayIndicator, delayText } from '../js/status.js';
-import { beatPulse, bpmText, currentText, problems, songText } from '../js/status.js';
-import { effectOptions, lookActive, prettyName, reconnectDelay, wsUrl } from '../js/format.js';
+import { diffusedRows, paintDiffused, spotMap } from '../strip/diffuser.js';
+import { joinFrames, layoutStacked, toDisplay, decodeFrame, layoutLeds } from '../core/frames.js';
+import { BatchSender, SettingSync } from '../core/sync.js';
+import { keyAction } from '../core/keys.js';
+import { accentFor, contrastOnDark, onAccent } from '../core/color.js';
+import { editorHint, flashText, patternSteps } from '../core/format.js';
+import { airplayText, connectionText, delayIndicator, delayText } from '../core/status.js';
+import { beatPulse, bpmText, currentText, problems, songText } from '../core/status.js';
+import { effectOptions, lookActive, prettyName, reconnectDelay, wsUrl } from '../core/format.js';
 
 test('decodeFrame reads view and count and rejects bad lengths', () => {
   const frame = decodeFrame(Uint8Array.from([2, 1, 2, 3, 4, 5, 6]).buffer);
@@ -282,7 +282,7 @@ test('patternSteps and editorHint cover fixed, fast, custom and auto patterns', 
 
 test('connectionText and delayText', () => {
   assert.equal(connectionText('lost', null).level, 'error');
-  assert.equal(connectionText('live', { wled: { connected: true, output: false } }).text, 'ESP32 paused, not sending');
+  assert.equal(connectionText('live', { wled: { connected: true, output: false } }).text, 'LED strip paused');
   assert.equal(delayText(undefined), '');
   assert.equal(delayText({ on: true, ready: true, active: true, seconds: 1.5, input: 'CABLE Output' }), 'Sound delayed by 1.5 s, from CABLE Output.');
   assert.equal(delayText({ on: true, problem: 'No cable', seconds: 1 }), '');

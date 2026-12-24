@@ -6,9 +6,22 @@ import { MAX_MESSAGE_BYTES, parseMessage } from './messages.js';
 const OPEN = 1;
 const MAX_MESSAGES_PER_SECOND = 100;
 
+const FULL_RATE = 40;
+
+/** Whether this page should get this picture now. A page that never said what it shows (null) gets everything. */
+export function previewDue(preview, view, now) {
+  if (!preview) return true;
+  if (preview.fps === 0 || !preview.views.has(view)) return false;
+  if (preview.fps >= FULL_RATE) return true;
+  // Half a frame early is close enough: otherwise 10 a second drifts down to 8.
+  if (now - (preview.sentAt.get(view) ?? -Infinity) < 1000 / preview.fps - 500 / FULL_RATE) return false;
+  preview.sentAt.set(view, now);
+  return true;
+}
+
 /** Web socket clients: pages and phones. */
 export class LiveHub {
-  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, setup = null, services = null, eventLog = null, log = () => {}, maxClients = 16, maxRemoteClients = 12, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
+  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, setup = null, services = null, eventLog = null, lyrics = null, store = null, log = () => {}, maxClients = 16, maxRemoteClients = 12, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
     this.version = version;
     this.loop = loop;
     this.phone = phone;
@@ -18,6 +31,9 @@ export class LiveHub {
     this.speakers = speakers;
     this.setup = setup;
     this.services = services;
+    this.lyrics = lyrics;
+    this.store = store;
+    lyrics?.on('change', (now) => this.#broadcastJson({ type: 'lyrics', ...now }));
     setup?.on('change', () => this.#broadcastSetup());
     this.log = log;
     this.eventLog = eventLog;
@@ -48,7 +64,7 @@ export class LiveHub {
       ws.close(1013, 'Too many connections');
       return null;
     }
-    const client = { ws, kind, address, local, watching: false, alive: true, windowStart: 0, windowCount: 0 };
+    const client = { ws, kind, address, local, watching: false, preview: null, alive: true, windowStart: 0, windowCount: 0 };
     this.clients.add(client);
     ws.on('message', (data, isBinary) => this.#onMessage(client, data, isBinary));
     ws.on('pong', () => {
@@ -80,12 +96,17 @@ export class LiveHub {
       isPhone: !client.local,
       log: this.eventLog?.lines ?? [],
     });
+    if (this.lyrics) this.#send(client, { type: 'lyrics', ...this.lyrics.current() });
     return client;
   }
 
   broadcastState() {
     const state = { ...this.loop.state(), ledfx: this.guest?.info() ?? { active: false, fps: 0, milliamps: 0 } };
     this.eventLog?.state(state);
+    if (this.lyrics) {
+      state.lyrics = { on: this.lyrics.enabled };
+      if (this.clients.size > 0) this.lyrics.song(state.song); // looked up only while a page is open to show them
+    }
     const forLocal = JSON.stringify({ ...state, phone: this.phone.info(true), airplay: this.airplay?.info() ?? null, speakers: this.speakers?.info() ?? null });
     const forPhone = JSON.stringify({ ...state, phone: this.phone.info(false) });
     for (const client of this.clients) this.#sendIfFree(client, client.local ? forLocal : forPhone);
@@ -147,7 +168,10 @@ export class LiveHub {
       case 'teachSongs': this.loop.setTeachSongs(msg.on); break;
       case 'remember': this.loop.system.remember(msg.on); break;
       case 'genreLookup': if (client.local) this.loop.setGenreLookup(msg.on); break;
+      case 'lyricsLookup': if (client.local) this.#setLyrics(msg.on); break;
+      case 'preview': client.preview = { views: new Set(msg.views), fps: msg.fps, sentAt: new Map() }; break;
       case 'delay': if (client.local) this.loop.setDelay(msg.on, msg.seconds); break;
+      case 'volume': this.loop.setVolume(msg.level); break;
       case 'timing': this.loop.setTiming(msg.mode, msg.ms); break;
       case 'syncCheck': if (client.local) this.loop.setSyncCheck(msg.on); break;
       case 'ping': this.#send(client, { type: 'pong', t: msg.t, server: Date.now() }); break;
@@ -175,6 +199,14 @@ export class LiveHub {
     }
   }
 
+  #setLyrics(on) {
+    if (!this.lyrics) return;
+    this.lyrics.enabled = on;
+    if (!this.store) return;
+    this.store.data.lyricsLookup = on;
+    this.store.save();
+  }
+
   #send(client, value) {
     if (client.ws.readyState !== OPEN) return;
     try {
@@ -198,10 +230,17 @@ export class LiveHub {
   }
 
   #broadcastBinary(view, bytes) {
-    const message = Buffer.allocUnsafe(bytes.length + 1);
-    message[0] = view;
-    message.set(bytes, 1);
-    for (const client of this.clients) this.#sendIfFree(client, message, { binary: true });
+    const now = performance.now();
+    let message = null;
+    for (const client of this.clients) {
+      if (!previewDue(client.preview, view, now)) continue;
+      if (!message) {
+        message = Buffer.allocUnsafe(bytes.length + 1);
+        message[0] = view;
+        message.set(bytes, 1);
+      }
+      this.#sendIfFree(client, message, { binary: true });
+    }
   }
 
   #heartbeat() {

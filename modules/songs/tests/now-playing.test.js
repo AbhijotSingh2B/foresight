@@ -395,6 +395,6 @@ test('the page\'s own demo track is shown but never remembered', () => {
 });
 
 test('the page labels its demo track with the title the player ignores', () => {
-  const page = readFileSync(new URL('../../web/js/main.js', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../../web/setup/music/demo.js', import.meta.url), 'utf8');
   assert.ok(page.includes(`'${DEMO_TITLE}'`));
 });

@@ -1,0 +1,28 @@
+/* The buttons, and the pop-ups they open: a sheet on a phone, a card beside the player on a PC. */
+.buttons { position: fixed; z-index: 12; left: 50%; translate: -50% 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 1.125rem); display: flex; width: min(100vw - 2.5rem, 27.5rem); height: 3.875rem; padding: 0.25rem; border-radius: var(--round); background: var(--card); box-shadow: var(--shadow-bar); }
+.buttons button { flex: 1; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 0.125rem; border-radius: var(--round); font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
+.buttons button[aria-pressed="true"] { background: var(--soft); color: var(--accent); }
+body[data-side="panel"] .buttons { background: var(--track); box-shadow: none; }
+
+.pop { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; width: min(100%, 30rem); margin: 0 auto; max-height: calc(100dvh - 17rem); padding: 0 1.25rem calc(env(safe-area-inset-bottom, 0px) + 6.125rem); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--card); box-shadow: var(--shadow-pop); overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.pop-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 0.75rem; margin: 0 -1.25rem; padding: 1.8125rem 1.25rem 0.75rem; background: var(--card); touch-action: none; }
+.pop-head::before { content: ""; position: absolute; top: 0.625rem; left: 50%; width: 2.375rem; height: 0.3125rem; margin-left: -1.1875rem; border-radius: var(--round); background: var(--track); }
+.pop-head h2 { font: 700 1.25rem/1.2 var(--font-large); }
+.pop-reset { margin-inline-start: auto; }
+.pop-close { display: grid; place-items: center; width: var(--touch); height: var(--touch); margin: -0.75rem -0.75rem -0.75rem 0; color: var(--dim); }
+/* Sheets close by a swipe or a press outside; this is for the keyboard and screen readers. */
+.pop-close:not(:focus-visible) { position: absolute; right: 1.25rem; width: 0.0625rem; height: 0.0625rem; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.pop h3 { margin: 1rem 0 0.5rem; color: var(--dim); font-size: 0.8125rem; }
+
+@media (min-width: 64rem) {
+  .buttons { position: static; translate: none; width: auto; height: auto; padding: 0; gap: 0.5rem; background: none; box-shadow: none; }
+  body[data-side="panel"] .buttons { background: none; }
+  .buttons button { display: flex; flex: none; align-items: center; gap: 0.5625rem; min-height: 2.75rem; padding: 0 1.125rem 0 0.9375rem; background: var(--card); font-size: 0.875rem; }
+  .buttons .icon { color: var(--accent); }
+  .buttons button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .buttons button[aria-pressed="true"] .icon { color: inherit; }
+  .pop { position: absolute; left: calc(var(--art-size) + 7rem); right: auto; bottom: 0.25rem; width: 26.875rem; margin: 0; max-height: 100%; padding: 0 1.125rem 1rem; border-radius: var(--radius-pop); transform-origin: 50% 100%; }
+  .pop-head { margin: 0 -1.125rem; padding: 1rem 1.125rem 0.75rem; touch-action: auto; }
+  .pop-head::before { display: none; }
+  .pop-head h2 { font-size: 1.0625rem; font-weight: 650; }
+}

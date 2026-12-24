@@ -1,0 +1,42 @@
+/* The artwork is as large as the stills show, and smaller on a short window so the controls stay on screen. */
+:root { --art-size: clamp(9rem, 100dvh - 30.5rem, min(20rem, 100vw - 3.4375rem)); }
+.art { position: relative; justify-self: center; width: var(--art-size); height: var(--art-size); margin: 0.125rem 0 0.875rem; border-radius: var(--radius-art); overflow: hidden; background: var(--cover); box-shadow: var(--shadow-art); }
+.art > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04); transition: opacity var(--fade), transform calc(var(--fade) * 2) var(--ease); }
+.art > .on { opacity: 1; transform: none; }
+.art-note { fill: var(--paper); }
+.meta h1 { font: 700 1.5625rem/1.15 var(--font-large); letter-spacing: -0.01em; padding-bottom: 0.1em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
+.meta p { font-size: 1.125rem; margin-bottom: 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.scrub[data-idle] { visibility: hidden; }
+.seek-note { visibility: visible; }
+.seek { --fill-colour: var(--ink); --rail: var(--bar); height: 1.25rem; }
+.seek::-webkit-slider-runnable-track { height: 0.4375rem; }
+.seek::-webkit-slider-thumb { width: 1rem; height: 1rem; margin-top: -0.28125rem; background: var(--ink); opacity: 0; transition: opacity var(--quick); }
+.seek::-moz-range-thumb { width: 1rem; height: 1rem; background: var(--ink); opacity: 0; }
+.seek:hover::-webkit-slider-thumb, .seek:active::-webkit-slider-thumb, .seek:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.seek:hover::-moz-range-thumb, .seek:active::-moz-range-thumb, .seek:focus-visible::-moz-range-thumb { opacity: 1; }
+.times { display: flex; justify-content: space-between; color: var(--dim); font-size: 0.75rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.transport { display: flex; align-items: center; justify-content: center; gap: 2.5rem; }
+.transport button { display: grid; place-items: center; width: 3.5rem; height: 3rem; border-radius: var(--radius-small); }
+.transport svg { width: 2.75rem; fill: var(--ink); stroke: var(--ink); stroke-width: 0; }
+.transport .skip { width: 2.625rem; }
+#media-back .skip { transform: scaleX(-1); }
+.transport button:disabled { opacity: 0.3; }
+[data-playing="true"] .when-paused, [data-playing="false"] .when-playing { display: none; }
+
+@media (max-width: 63.99rem) {
+  body:not([data-side="none"]) .art { width: 3.875rem; height: 3.875rem; margin-bottom: 0; border-radius: 0.625rem; box-shadow: none; }
+  body:not([data-side="none"]) .meta h1 { font-size: 1.1875rem; }
+  body:not([data-side="none"]) .meta p { font-size: 0.9375rem; margin-bottom: 0; }
+}
+@media (min-width: 90rem) and (min-height: 64rem) { :root { --art-size: min(34rem, 100dvh - 32rem); } }
+@media (min-width: 64rem) and (max-height: 63.99rem), (min-width: 64rem) and (max-width: 89.99rem) { :root { --art-size: clamp(14rem, 100dvh - 28.75rem, 27.5rem); } }
+@media (min-width: 64rem) {
+  .art { margin: 0 0 1.125rem; border-radius: 1rem; }
+  .meta h1 { font-size: 1.9375rem; -webkit-line-clamp: 2; }
+  .meta p { font-size: 1.1875rem; }
+  .transport { gap: 2.25rem; }
+  .transport button { width: 4rem; }
+  .transport .skip { width: 2.5rem; }
+}

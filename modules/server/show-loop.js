@@ -95,6 +95,7 @@ export class ShowLoop extends EventEmitter {
       this.#listen(this.audio, 'error', (err) => {
         this.audioInfo = { ok: false, device: this.audioInfo.device, message: String(err?.message ?? err) };
       });
+      this.#guard('audio', () => this.audio.setVolume?.(this.store.data.volume ?? 100));
       this.#guard('audio', () => this.audio.start());
     }
     if (this.nowPlaying) {
@@ -258,6 +259,13 @@ export class ShowLoop extends EventEmitter {
     this.#logDelay();
   }
 
+  /** How loud the sound that passes through the app is played, 0 to 100. */
+  setVolume(level) {
+    this.store.data.volume = level;
+    this.store.save();
+    this.#guard('audio', () => this.audio?.setVolume?.(level));
+  }
+
   /** Light timing in ms for 'live' or 'delayed'; positive fires the lights later. Live mode can't run ahead of the sound. */
   setTiming(mode, ms) {
     if (!TIMING_MODES.includes(mode) || !validTiming(ms)) return;
@@ -417,6 +425,7 @@ export class ShowLoop extends EventEmitter {
       audio: { ...this.audioInfo },
       delay: { ...this.delayInfo, active: this.#wantedDelay() },
       timing: this.timing,
+      volume: { level: this.store.data.volume ?? 100, ready: this.delayInfo.ready },
       syncCheck: this.sync?.info() ?? { on: false },
       rate: this.rate,
     };

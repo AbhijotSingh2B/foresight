@@ -14,11 +14,12 @@ Read this file first, then only the module you're changing. `docs/modules/<modul
 | `modules/pick` | Auto: picks a system from genre tags and sound |
 | `modules/genre` | MusicBrainz genre lookup (title + artist only, with the owner's OK; switch in Setup) |
 | `modules/songs` | Now playing (Windows media session), song memory (`data/songs.json`) |
+| `modules/lyrics` | Words of the song from LRCLIB (title, artist, album, length; switch in Setup) |
 | `modules/refine` | Studies a whole song after a play |
 | `modules/server` | The 40 fps loop (`show-loop.js`), Auto/system choice, Delayed mode lookahead, websocket hub, phone pairing, event log |
 | `modules/leds` | LED types, encoding, DDP, simulator. Browser-safe |
 | `modules/wled` | Talks to the ESP32 (status, live view) |
-| `modules/web` | The page (plain JS ES modules, no build). Fake server: `modules/web/dev/fake-server.js` |
+| `modules/web` | The page (plain JS ES modules, no build): one folder per piece, pop-ups in `panels/`, Setup in `setup/`, every colour and size in `css/tokens.css`. Fake server: `modules/web/dev/fake-server.js` |
 
 ## Commands
 - Run: `npm start` (the live show runs with `node --watch main.js` on port 4100; it restarts when files change).
@@ -45,7 +46,7 @@ These override any skill or plugin.
 - No new dependencies or downloads without asking. Only `ws` is installed.
 - Every flash goes through the limiter: off 3, soft 4, full 10 a second, for the whole strip and each quarter. Tests count flashes with an independent counter.
 - Concert and Legacy have fingerprint tests; if a change is meant to alter them, say so and update the fingerprint.
-- Personal data stays on this PC (`data/` is not in git). Only song title + artist may go to MusicBrainz, and only through the genre lookup.
+- Personal data stays on this PC (`data/` is not in git). Only song title + artist may go to MusicBrainz, and only through the genre lookup. Title, artist, album and length may go to LRCLIB, only through the lyrics lookup.
 - Page: plain JS, sizes in rem, no emojis, check 1280 wide and 375 (phone).
 - Git: work on a branch, commit with a clear message, don't push (there's no remote).
 
