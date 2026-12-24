@@ -8,6 +8,11 @@ $boolType = [bool]
 $propertiesType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
 $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
 $streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
+# PowerShell sees the opened stream as a bare COM object, with no Size and no fit for AsStreamForRead: both have to be
+# reached through their Windows interfaces.
+$streamSize = [Windows.Storage.Streams.IRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime].GetProperty('Size')
+$inputType = [Windows.Storage.Streams.IInputStream,Windows.Storage.Streams,ContentType=WindowsRuntime]
+$asNetStream = [System.IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', [Type[]]@($inputType))
 $maxArt = 1000000
 $stdout = [Console]::OpenStandardOutput()
 $utf8 = New-Object System.Text.UTF8Encoding $false
@@ -75,9 +80,10 @@ function Step-Art {
     try {
         if ($task.IsFaulted -or $task.IsCanceled) { return }
         $stream = $task.Result
-        if ($stream.Size -le 0 -or $stream.Size -gt $maxArt) { $stream.Dispose(); return }
-        $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
-        $buffer = New-Object byte[] ([int]$stream.Size)
+        $size = $streamSize.GetValue($stream)
+        $net = $asNetStream.Invoke($null, @($stream))
+        if ($size -le 0 -or $size -gt $maxArt) { $net.Dispose(); return }
+        $buffer = New-Object byte[] ([int]$size)
         $got = 0
         while ($got -lt $buffer.Length) {
             $n = $net.Read($buffer, $got, $buffer.Length - $got)
