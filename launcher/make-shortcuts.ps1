@@ -26,5 +26,7 @@ $py = $env:LIGHTSHOW_PYTHON
 if (-not $py) { $py = Join-Path $env:USERPROFILE '.venvs\wled-lightshow\Scripts\pythonw.exe' }
 if (-not (Test-Path $py)) { $found = Get-Command pythonw.exe -ErrorAction SilentlyContinue; if ($found) { $py = $found.Source } }
 $controller = '"' + (Join-Path $PSScriptRoot 'controller.py') + '"'
+# No Python yet: the icon opens Foresight.bat, which offers to install it.
+if (-not (Test-Path $py)) { $py = Join-Path $root 'Foresight.bat'; $controller = '' }
 New-Link $Folder 'Foresight' $py 1 $controller
 if ($StartAtLogin) { New-Link $StartupFolder 'Foresight' $py 7 $controller }

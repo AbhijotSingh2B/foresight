@@ -26,7 +26,14 @@ import time
 import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import deps  # noqa: E402
+import deps_view  # noqa: E402
+import esp32_check  # noqa: E402
 import logo  # noqa: E402
+import scroll_view  # noqa: E402
+import services_view  # noqa: E402
+import widgets  # noqa: E402
+from theme import ACCENT, BAD, BG, EDGE, MUTED, PANEL, TEXT  # noqa: E402
 
 
 class WebSocket:
@@ -113,11 +120,6 @@ def read_services(host, port, wait=6):
         ws.close()
 
 
-STATE_WORDS = {'running': 'Running', 'stopped': 'Stopped', 'problem': 'Problem', 'missing': 'Not installed'}
-STATE_COLOURS = {'running': '#1c7c47', 'stopped': '#3a3f48', 'problem': '#b8362a', 'missing': '#3a3f48'}
-VERBS = [('start', 'Start'), ('stop', 'Stop'), ('restart', 'Restart')]
-
-
 LOG = os.path.join(tempfile.gettempdir(), 'light-show-controller.log')
 
 
@@ -134,13 +136,33 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
-def start_show(port):
+class ShowDidNotStart(Exception):
+    """Why the show is not running, in words for the owner."""
+
+
+def start_show(port, watch_s=20):
     """Starts the show with no console window of its own (its output goes to %TEMP%\\light-show.log) and detached,
-    so closing this window leaves it running. Light show.bat is the way to see its console."""
+    so closing this window leaves it running. Light show.bat is the way to see its console.
+    Watches the first seconds and raises ShowDidNotStart, with the show's own error, if it ends in them."""
+    needs = deps.Dependencies()
+    problem = needs.start_problem()
+    if problem:
+        raise ShowDidNotStart(problem)
     env = dict(os.environ, LIGHT_SHOW_PORT=str(port))
     flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
-    out = open(os.path.join(tempfile.gettempdir(), 'light-show.log'), 'ab')
-    subprocess.Popen(['node', 'main.js', '--no-open', '--port', str(port)], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out, creationflags=flags)
+    path = os.path.join(tempfile.gettempdir(), 'light-show.log')
+    with open(path, 'ab') as out:
+        before = out.seek(0, os.SEEK_END)
+        show = subprocess.Popen([needs.node(), 'main.js', '--no-open', '--port', str(port)], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out, creationflags=flags)
+    try:
+        code = show.wait(watch_s)
+    except subprocess.TimeoutExpired:
+        return  # still running: it started
+    if code != 0:
+        with open(path, 'rb') as f:
+            f.seek(before)
+            said = f.read().decode('utf-8', 'replace')
+        raise ShowDidNotStart(f'The show stopped with an error. {deps.reason(said)}\nMore in {path}')
 
 
 def stop_show(port):
@@ -209,9 +231,6 @@ def stop_by_pid(pid):
     subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-ProcessId', str(int(pid))], creationflags=NO_WINDOW, timeout=30)
 
 
-BG, PANEL, TEXT, MUTED, EDGE = '#0a0b0d', '#15171b', '#f2f4f7', '#b7bdc8', '#3a3f48'
-
-
 def apply_dark(root, ttk):
     """Dark colours like the page: black background, soft text, flat buttons; dark title bar on Windows 10/11."""
     root.configure(bg=BG)
@@ -224,7 +243,7 @@ def apply_dark(root, ttk):
     style.configure('TSeparator', background=EDGE)
     style.configure('Vertical.TScrollbar', background=PANEL, troughcolor=BG, bordercolor=BG, arrowcolor=MUTED, lightcolor=PANEL, darkcolor=PANEL)
     style.map('Vertical.TScrollbar', background=[('active', '#2f3440')])
-    style.configure('Horizontal.TProgressbar', troughcolor=PANEL, background='#9ccbff', bordercolor=EDGE, lightcolor='#9ccbff', darkcolor='#9ccbff', thickness=6)
+    style.configure('Horizontal.TProgressbar', troughcolor=PANEL, background=ACCENT, bordercolor=EDGE, lightcolor=ACCENT, darkcolor=ACCENT, thickness=6)
     style.configure('TButton', background=PANEL, foreground=TEXT, bordercolor=EDGE, focuscolor=EDGE, padding=(12, 5), relief='flat')
     style.map('TButton', background=[('disabled', BG), ('pressed', '#4a5262'), ('active', '#2f3440')], foreground=[('disabled', '#5b616c')], bordercolor=[('disabled', '#23262c')])
     dark_title_bar(root)
@@ -289,9 +308,10 @@ def run_window(host, port, autostart=True):
         log(f'taskbar identity not set: {err}')
     root = tk.Tk()
     root.title('Foresight')
-    root.geometry('580x520')
-    root.minsize(460, 300)
+    root.geometry('630x600')
+    root.minsize(560, 320)
     apply_dark(root, ttk)
+    widgets.add_styles()
     try:
         icon_path = os.path.join(ROOT, 'launcher', 'light-show.ico')
         root.iconbitmap(icon_path)  # on the window itself: default= leaves the Tk feather in the taskbar
@@ -306,11 +326,11 @@ def run_window(host, port, autostart=True):
     heading = ttk.Frame(header)
     heading.pack(side='left', fill='x', expand=True)
     ttk.Label(heading, text='Foresight', font=('Segoe UI', 14, 'bold')).pack(anchor='w')
-    top = ttk.Label(heading, text='Looking for the show...')
+    top = ttk.Label(heading, text='Looking for the show...', wraplength=470)
     top.pack(anchor='w')
     playing = ttk.Label(heading, text='', style='Muted.TLabel')
     playing.pack(anchor='w')
-    bar = ttk.Frame(root, padding=(12, 0))
+    bar = ttk.Frame(root, padding=(12, 12, 12, 2))
     bar.pack(fill='x')
     show_buttons = {}
     scans = ScanSchedule()
@@ -319,8 +339,12 @@ def run_window(host, port, autostart=True):
         def run():
             try:
                 work()
+            except ShowDidNotStart as err:
+                log(str(err))
+                if not state['stopped_by_user']:
+                    inbox.put(('failed', str(err)))
             except Exception:
-                pass
+                log('button: ' + traceback.format_exc())
             scans.ask()
         threading.Thread(target=run, daemon=True).start()
 
@@ -354,13 +378,13 @@ def run_window(host, port, autostart=True):
         def go():
             if question and not messagebox.askyesno('Foresight', question, icon='warning'):
                 return
-            if stops:
-                state['stopped_by_user'] = True
+            state['stopped_by_user'] = stops
             # Visible at once: the button says what it is doing, every show button is locked, and the status line says so.
             show_buttons[key].config(text='Working...')
             for b in show_buttons.values():
                 b.state(['disabled'])
-            top.config(text=doing[key])
+            state['problem'] = None
+            top.config(text=doing[key], foreground=TEXT)
             if key != 'open':
                 loading_on()
             state['pending'] = key
@@ -375,34 +399,30 @@ def run_window(host, port, autostart=True):
         ('open', 'Open page', lambda: webbrowser.open(f'http://127.0.0.1:{port}/'), None, False),
     ]:
         labels[key] = label
-        b = ttk.Button(bar, text=label, command=pressed(key, work, question, stops))
+        b = ttk.Button(bar, text=label, command=pressed(key, work, question, stops), style='AccentBig.TButton' if key == 'start' else 'TButton')
         b.pack(side='left', padx=(0, 6))
         show_buttons[key] = b
     loading = ttk.Progressbar(root, mode='indeterminate', length=200)
     # Everything under the buttons scrolls (mouse wheel, the bar on the right, or the arrow and page keys), so a long
     # list of shows and services never runs off the bottom of the window.
-    scroll_area = ttk.Frame(root)
-    scroll_area.pack(fill='both', expand=True)
-    canvas = tk.Canvas(scroll_area, bg=BG, highlightthickness=0, bd=0)
-    scrollbar = ttk.Scrollbar(scroll_area, orient='vertical', command=canvas.yview)
-    canvas.configure(yscrollcommand=scrollbar.set)
-    scrollbar.pack(side='right', fill='y')
-    canvas.pack(side='left', fill='both', expand=True)
-    inner = ttk.Frame(canvas)
-    window_id = canvas.create_window((0, 0), window=inner, anchor='nw')
-    canvas.bind('<Configure>', lambda e: canvas.itemconfigure(window_id, width=e.width))
-    inner.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
-    root.bind_all('<MouseWheel>', lambda e: canvas.yview_scroll(int(-e.delta / 120) or (-1 if e.delta > 0 else 1), 'units'))
-    for key, step in (('<Up>', (-1, 'units')), ('<Down>', (1, 'units')), ('<Prior>', (-1, 'pages')), ('<Next>', (1, 'pages'))):
-        root.bind(key, lambda e, st=step: canvas.yview_scroll(*st))
-    shows_box = ttk.Frame(inner, padding=(12, 0))
-    shows_box.pack(fill='x')
-    ttk.Separator(inner).pack(fill='x', padx=12, pady=8)
-    body = ttk.Frame(inner, padding=(12, 0, 12, 12))
-    body.pack(fill='both', expand=True)
-    rows = {}
+    inner = scroll_view.ScrollView(root).inner
+    needs = deps_view.DependencyView(inner, lambda: state['services'] is not None, log, lambda items: state.update(needs=items))
+    shows_card, shows_box = widgets.card(inner)
+
+    def troubleshoot():
+        service_rows.note('esp32', 'Checking the ESP32. This takes about 15 seconds...', working=True)
+
+        def work():
+            found = 'The check itself went wrong. Details are in the Foresight log.'
+            try:
+                found = esp32_check.troubleshoot(state['wled'], lambda: send('esp32', 'restart'))
+            finally:
+                inbox.put(('esp32', found))
+        background(work)
+
+    service_rows = services_view.ServicesView(inner, lambda id_, verb: send(id_, verb), {'esp32': ('Troubleshoot', troubleshoot)})
     inbox = queue.Queue()
-    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'since': time.time(), 'stopped_by_user': False, 'pending': None, 'shows': [], 'scanned': False}
+    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'since': time.time(), 'stopped_by_user': False, 'pending': None, 'shows': [], 'scanned': False, 'needs': None, 'problem': None, 'wled': {}}
 
     def send(service_id, action):
         ws = state['ws']
@@ -417,18 +437,21 @@ def run_window(host, port, autostart=True):
         for child in shows_box.winfo_children():
             child.destroy()
         if not shows:
+            shows_card.pack_forget()
             return
-        ttk.Label(shows_box, text='Shows running on this PC', font=('Segoe UI', 10, 'bold')).pack(anchor='w', pady=(6, 2))
+        widgets.pack_card(shows_card)
+        widgets.title(shows_box, 'Shows running on this PC').pack(anchor='w', pady=(0, 4))
         for show in shows:
             ours = port in (show.get('ports') or [])
-            row = ttk.Frame(shows_box)
-            row.pack(fill='x', pady=2)
-            ttk.Label(row, text=('This one (the window controls it): ' if ours else 'Another show: ') + f"process {show['pid']}, " + describe_show(show), style='Muted.TLabel', wraplength=420).pack(side='left', fill='x', expand=True)
+            row = ttk.Frame(shows_box, style='Card.TFrame')
+            row.pack(fill='x', pady=3)
             if not ours:
                 def stop_it(pid=show['pid']):
                     if messagebox.askyesno('Foresight', f'Stop the other show (process {pid})? Its lights and AirPlay stop.', icon='warning'):
                         background(lambda: stop_by_pid(pid))
-                ttk.Button(row, text='Stop it', command=stop_it).pack(side='right')
+                ttk.Button(row, text='Stop it', command=stop_it, style='Card.TButton').pack(side='right')
+            widgets.label(row, 'This one' if ours else 'Another show').pack(anchor='w')
+            widgets.label(row, f"Process {show['pid']}, " + describe_show(show), muted=True, wraplength=420).pack(anchor='w')
 
     def refresh_buttons():
         up = state['services'] is not None
@@ -438,54 +461,21 @@ def run_window(host, port, autostart=True):
 
     def paint():
         services = state['services']
+        service_rows.paint(services or [])
         if services is None:
-            for row in rows.values():
-                row['frame'].destroy()
-            rows.clear()
             return
         state['stopped_by_user'] = False
+        state['problem'] = None
         settle()
-        top.config(text='The show is running.')
+        top.config(text='The show is running.', foreground=TEXT)
         refresh_buttons()
-        shape = [s['id'] for s in services]
-        if shape != list(rows):
-            for row in rows.values():
-                row['frame'].destroy()
-            rows.clear()
-            for s in services:
-                frame = ttk.Frame(body, padding=(0, 6))
-                frame.pack(fill='x')
-                head = ttk.Frame(frame)
-                head.pack(fill='x')
-                name = ttk.Label(head, text=s['name'], font=('Segoe UI', 10, 'bold'))
-                name.pack(side='left')
-                badge = tk.Label(head, fg='white', padx=8, pady=1, font=('Segoe UI', 9, 'bold'), bd=0)
-                badge.pack(side='left', padx=8)
-                detail = ttk.Label(frame, style='Muted.TLabel', wraplength=520)
-                detail.pack(fill='x')
-                bar = ttk.Frame(frame)
-                bar.pack(fill='x', pady=(4, 0))
-                buttons = {}
-                for verb, label in VERBS:
-                    b = ttk.Button(bar, text=label, command=lambda i=s['id'], v=verb: send(i, v))
-                    b.pack(side='left', padx=(0, 6))
-                    buttons[verb] = b
-                ttk.Separator(body).pack(fill='x')
-                rows[s['id']] = {'frame': frame, 'badge': badge, 'detail': detail, 'buttons': buttons}
-        for s in services:
-            row = rows[s['id']]
-            row['badge'].config(text=STATE_WORDS.get(s['state'], s['state']), bg=STATE_COLOURS.get(s['state'], '#6b7280'))
-            row['detail'].config(text=('Working... ' if s.get('busy') else '') + s.get('detail', ''))
-            for verb, b in row['buttons'].items():
-                b.state(['!disabled'] if verb in s.get('actions', []) and not s.get('busy') else ['disabled'])
-                if verb == 'start' and s['state'] == 'running':
-                    b.state(['disabled'])
-                if verb == 'stop' and s['state'] in ('stopped', 'missing'):
-                    b.state(['disabled'])
 
     def lost(message):
         state['services'] = None
-        top.config(text='The show is stopped. Press Start show.' if state['stopped_by_user'] else message)
+        blocked = state['needs'] is not None and not deps.can_start(state['needs'])
+        top.config(text='The show is stopped. Press Start show.' if state['stopped_by_user'] else state['problem'] or
+                   ('The show cannot start yet. Install what is missing below.' if blocked else message),
+                   foreground=BAD if state['problem'] or blocked else TEXT)
         playing.config(text='')
         state['now'] = None
         if state.get('pending') != 'start':
@@ -497,9 +487,9 @@ def run_window(host, port, autostart=True):
         if already and not state['services']:
             top.config(text=f"A show is already running (process {already[0]['pid']}) and is getting ready. Waiting for it.")
             loading_on()
-        elif autostart and not state['started'] and state['scanned'] and time.time() - state['since'] > 2.5:
+        elif autostart and not state['started'] and state['scanned'] and not blocked and time.time() - state['since'] > 2.5:
             state['started'] = True
-            top.config(text='Starting the show...')
+            top.config(text='Starting the show...', foreground=TEXT)
             loading_on()
             background(lambda: start_show(port))
 
@@ -515,6 +505,7 @@ def run_window(host, port, autostart=True):
                         break
                     message = json.loads(text)
                     if message.get('type') == 'state':
+                        state['wled'] = message.get('wled') or state['wled']
                         song = message.get('song') or {}
                         line = f"{song.get('title', 'Unknown title')}{' - ' + song['artist'] if song.get('artist') else ''}" if song else 'Nothing playing'
                         if song and song.get('playing') is False:
@@ -536,14 +527,21 @@ def run_window(host, port, autostart=True):
 
     def drain():
         try:
+            needs.pump()
             while True:
                 kind, value = inbox.get_nowait()
                 if kind == 'paint':
                     paint()
                 elif kind == 'shows':
                     paint_shows()
+                elif kind == 'esp32':
+                    service_rows.note('esp32', value)
                 elif kind == 'now':
                     playing.config(text='Now playing: ' + value)
+                elif kind == 'failed':
+                    state['problem'] = value
+                    state['pending'] = None
+                    lost(value)
                 else:
                     lost(value)
         except queue.Empty:

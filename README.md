@@ -48,6 +48,8 @@ npm start
 
 Then open <http://127.0.0.1:4100>. The page starts on **Setup, Start here**; follow the cards.
 
+Or open `Foresight.bat`: it checks for everything above and offers to install what is missing.
+
 For everyday use, double-click `Light show.bat` (a console you can watch), or run `launcher\make-shortcuts.ps1` once to put a **Foresight** icon on the Desktop. Foresight starts the show for you and gives you Start, Stop and Restart for it and every service. The shortcut script does not start anything at login unless you add `-StartAtLogin`. Details: [docs/launcher.md](docs/launcher.md).
 
 ## How it works

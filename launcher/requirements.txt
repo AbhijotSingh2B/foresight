@@ -1,0 +1,2 @@
+# The audio helper's only package. Foresight installs exactly this version (launcher/deps.py reads this file).
+PyAudioWPatch==0.2.12.9

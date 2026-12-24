@@ -15,4 +15,21 @@ The checklist's "Make shortcuts" button sends `setupShortcuts` (PC page only); t
 
 Foresight asks before Stop show and Restart show (they cut the lights and the phone's AirPlay). A pressed show button says "Working...", every show button is locked, and the status line says what is happening ("Stopping the show...", "Starting the show...") until the show answers; the window then reads "The show is stopped. Press Start show." after a stop you asked for. It also shows what is playing, and clearer hover and pressed colours.
 
-The window scrolls: mouse wheel, the bar on the right, or the arrow and page keys.
+The window scrolls: mouse wheel (it glides), the bar on the right, or the arrow and page keys. The bar only shows when it is needed.
+
+If the show ends in its first 20 seconds, the window says why, using the show's own error from %TEMP%\light-show.log.
+
+### What the show needs (dependencies)
+`launcher/deps.py` checks Node.js (version from `engines` in package.json), the npm packages (versions from package-lock.json), Python 3.12, PyAudioWPatch (pinned in `launcher/requirements.txt`) and, as optional extras, VB-CABLE and UxPlay. Foresight shows the result as a card: "All set", or a list with Install buttons.
+- Checking downloads nothing. An install only runs after a button and a yes. Node.js and Python come through winget (or their download page when winget is missing), npm packages through `npm install`, and PyAudioWPatch through pip into `%USERPROFILE%\.venvs\wled-lightshow`, never into another Python. VB-CABLE and UxPlay only get a link.
+- npm packages, and any package at another version, are not touched while the show runs.
+- Starting the show does not wait for the check; it only looks whether Node.js and the npm packages are there.
+- `Foresight.bat` offers to install Python when there is none, because Foresight itself needs it. A shortcut made on a PC without Python points at `Foresight.bat`.
+- Without the window: `python launcher\deps.py` (list), `--json`, `--install` (asks before each one).
+- To move to a newer PyAudioWPatch, change `launcher/requirements.txt`; Foresight then offers the new version.
+
+### Troubleshoot (ESP32 stream)
+`launcher/esp32_check.py` asks the ESP32 for its status (GET only), names what it finds (no answer, weak Wi-Fi, strip off, live lights ignored in WLED, show not sending), and presses the show's own Restart for the stream when no lights are arriving. It never changes WLED settings.
+
+### Files
+`controller.py` (window and show control), `deps.py` and `deps_view.py`, `esp32_check.py`, `services_view.py`, `scroll_view.py`, `widgets.py` (cards, dots, badges, button styles), `theme.py` (colours), `logo.py`. Tests: `modules/server/tests/launcher.test.js` and `launcher-deps.test.js`.

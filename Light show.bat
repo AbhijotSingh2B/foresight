@@ -9,6 +9,11 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+if not exist "node_modules\ws\package.json" (
+  echo The project's npm packages are not installed. Open Foresight.bat to install them, or run: npm install
+  pause
+  exit /b 1
+)
 if "%LIGHT_SHOW_PORT%"=="" set LIGHT_SHOW_PORT=4100
 rem Opens the page once the server answers (not before, so there is no error page).
 start "" /b powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0launcher\open-when-ready.ps1" -Port %LIGHT_SHOW_PORT%
