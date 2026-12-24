@@ -1,0 +1,33 @@
+/* Where the pieces sit. Phone first; from 64rem the player and its side (lyrics or a pop-up) stand next to each other. */
+.app { display: grid; grid-template-columns: 3.875rem minmax(0, 1fr); column-gap: 0.8125rem; align-content: start; width: min(100%, 30rem); min-height: 100dvh; margin: 0 auto; padding: env(safe-area-inset-top, 0) 1.25rem calc(env(safe-area-inset-bottom, 0px) + 6rem); }
+.app > *, .stage > *, .player > *, .dock > *, .pads > * { grid-column: 1 / -1; min-width: 0; }
+.stage, .player, .dock, .pads { display: contents; }
+.top { order: 1; }
+.notes { order: 2; }
+.art { order: 3; }
+.meta { order: 4; }
+.lyrics { order: 5; }
+.scrub { order: 6; }
+.transport { order: 7; }
+.strip { order: 8; margin: 1rem 0; }
+.pad-notes { order: 9; }
+.pad-row { order: 10; }
+
+/* Phone, with lyrics or a pop-up open: the artwork shrinks to the top line and the pads make room. */
+@media (max-width: 63.99rem) {
+  body:not([data-side="none"]) .top, body:not([data-side="none"]) .pad-row, body:not([data-side="none"]) .pad-notes { display: none; }
+  body:not([data-side="none"]) .art { grid-column: 1; margin-top: 0.875rem; }
+  body:not([data-side="none"]) .meta { grid-column: 2; align-self: center; margin-top: 0.875rem; }
+  body[data-side="panel"] .strip { order: 5; margin-bottom: 0.75rem; }
+}
+
+@media (min-width: 64rem) {
+  .app *:where(.top, .notes, .strip, .art, .meta, .lyrics, .scrub, .transport, .pad-notes, .pad-row) { order: 0; }
+  .app { display: flex; flex-direction: column; width: min(100% - 11rem, 84rem); padding: 0 0 1.5rem; }
+  .stage { position: relative; display: flex; justify-content: center; gap: 5.75rem; }
+  .player { display: flex; flex-direction: column; flex: none; width: var(--art-size); }
+  body[data-side="panel"] .stage { justify-content: flex-start; }
+  .strip { margin: 0.75rem 0 0.875rem; }
+  .dock { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .pads { display: block; position: relative; }
+}

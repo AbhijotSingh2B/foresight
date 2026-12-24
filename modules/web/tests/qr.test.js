@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { __internals, encodeQr } from '../js/qr.js';
+import { __internals, encodeQr } from '../core/qr.js';
 
 test('Reed-Solomon: the well known HELLO WORLD example (version 1-M) gives its published check bytes', () => {
   const data = [32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17];

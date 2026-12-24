@@ -1,6 +1,6 @@
 // The guided setup's checklist: pure functions, so every sentence is tested without a PC, a strip or Windows.
 // Each item says what is wrong in one line and offers the buttons that fix it. `actions` are ids that the page
-// maps to messages (web/js/setup-actions.js); nothing here changes anything.
+// maps to messages (web/setup/guide/actions.js); nothing here changes anything.
 
 /** Choices the owner answers once; kept in settings.json as `setup.answered`. */
 export const ANSWER_IDS = ['strip', 'speakers', 'genre', 'phone', 'airplay', 'launcher'];

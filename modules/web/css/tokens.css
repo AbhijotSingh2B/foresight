@@ -1,0 +1,66 @@
+/* Every colour, size and duration of the page. Change the look here; the other files only use these names. */
+@property --base { syntax: "<color>"; inherits: true; initial-value: #fdeaf0; }
+@property --tint { syntax: "<color>"; inherits: true; initial-value: #9c2456; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #d92662; }
+
+:root {
+  color-scheme: light dark;
+  /* Colours: light first, dark second. --base, --accent and --on-accent follow the cover (core/theme.js). */
+  --base: light-dark(#fdeaf0, #0c0709);
+  --tint: #9c2456; /* the pink of the dark page's gradient (css/backdrop.css) */
+  --shade-black: #0c0709;
+  --accent: light-dark(#d92662, #ff7ba6);
+  --on-accent: light-dark(#ffffff, #0b0c0e);
+  --card: light-dark(#ffffff, #262123);
+  --ink: light-dark(#1f1b1d, #fbf5f7);
+  --dim: light-dark(#61585c, #d6ccd0);
+  --line: light-dark(#ece6e8, #3a3336);
+  --track: light-dark(#eeeaec, #3a3336);
+  --thumb: light-dark(#ffffff, #675b60);
+  --warn: light-dark(#8a5200, #ffc06b);
+  --error: light-dark(#b3171f, #ff8f8a);
+  --ok: light-dark(#1d6b39, #7fd99b);
+  --wall: #0a0b0d;
+  --paper: #ffffff;
+  --cover: #f58bad;
+  --swatch-pink: light-dark(#d92662, #ff7ba6);
+  --swatch-blue: light-dark(#1468c7, #6aaef5);
+  --swatch-green: light-dark(#177a48, #5fcf95);
+  --swatch-graphite: light-dark(#5f5a5c, #b9b2b5);
+  --hairline: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.18));
+  --shade: light-dark(rgb(60 20 35 / 0.2), rgb(0 0 0 / 0.5));
+  --soft: color-mix(in srgb, var(--accent) 14%, var(--card));
+  --side: color-mix(in srgb, var(--base) 45%, var(--card));
+  --bar: color-mix(in srgb, var(--ink) 15%, transparent);
+  --quiet: color-mix(in srgb, var(--ink) var(--quiet-share), transparent);
+  --quiet-share: 32%;
+
+  --font: -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-large: -apple-system, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-code: ui-monospace, "SF Mono", Consolas, monospace;
+
+  --radius-art: 0.875rem;
+  --radius-card: 1.25rem;
+  --radius-pop: 1.375rem;
+  --radius-sheet: 1.875rem;
+  --radius-small: 0.75rem;
+  --round: 99rem;
+  --touch: 2.75rem;
+  --gap: 1rem;
+
+  --shadow-art: 0 0.5rem 1.5rem var(--shade);
+  --shadow-pop: 0 0.875rem 2.75rem var(--shade);
+  --shadow-bar: 0 0.25rem 1.125rem var(--shade);
+
+  --quick: 160ms;
+  --fade: 320ms;
+  --recolour: 900ms;
+  --drift: 26s;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  transition: --base var(--recolour) linear, --accent var(--recolour) linear, --tint var(--recolour) linear;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; --quiet-share: 48%; }
+:root[data-light] { --quick: 0ms; --fade: 0ms; --recolour: 0ms; }
+@media (prefers-reduced-motion: reduce) { :root { --fade: 160ms; --recolour: 160ms; } }

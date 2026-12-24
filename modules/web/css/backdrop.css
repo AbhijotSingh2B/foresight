@@ -1,0 +1,17 @@
+/*
+ * The dark page: pink and black, always slowly moving. The page itself is one flat colour (--tint) and two black shades
+ * slide over it. The shades are drawn once and only moved, which the graphics chip does alone: nothing is repainted,
+ * also not when the colour changes. They are drawn at half size and enlarged, to use a quarter of the memory.
+ */
+:root[data-theme="dark"], :root[data-theme="dark"] body { background: transparent; }
+:root[data-theme="dark"] { background: var(--tint); }
+[data-theme="dark"] body::before, [data-theme="dark"] body::after { content: ""; position: fixed; z-index: -1; left: 25%; top: 25%; width: 50%; height: 50%; pointer-events: none; will-change: transform; animation: drift-a var(--drift) ease-in-out infinite alternate; }
+[data-theme="dark"] body::before { background: linear-gradient(155deg, var(--shade-black) 22%, transparent 58%, var(--shade-black) 92%); transform: scale(3.4); }
+[data-theme="dark"] body::after { background: linear-gradient(65deg, var(--shade-black) 12%, transparent 62%, var(--shade-black) 100%); transform: scale(3.4); animation-name: drift-b; animation-duration: calc(var(--drift) * 1.6); }
+@keyframes drift-a { from { transform: translate(-32%, -40%) scale(3.4); } to { transform: translate(34%, 42%) scale(3.4); } }
+@keyframes drift-b { from { transform: translate(42%, 22%) scale(3.4); } to { transform: translate(-40%, -26%) scale(3.4); } }
+
+/* Still, but just as pink: Light mode, reduced motion, and while Setup covers the page. */
+[data-light] body::before, [data-light] body::after { animation: none; will-change: auto; }
+body:has(> .setup:not([hidden]))::before, body:has(> .setup:not([hidden]))::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none !important; } }

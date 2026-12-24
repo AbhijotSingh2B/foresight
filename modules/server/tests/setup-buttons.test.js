@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import WebSocket from 'ws';
 import { createApp } from '../index.js';
-import { messagesFor } from '../../web/js/setup-actions.js';
+import { messagesFor } from '../../web/setup/guide/actions.js';
 import { FakeAnalyser, FakeShow, makeLeds } from './fakes.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 

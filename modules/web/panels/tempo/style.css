@@ -1,0 +1,5 @@
+.tempo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.bpm { font: 600 2.875rem/1 var(--font-large); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.bar-dots { display: flex; gap: 0.4375rem; margin-bottom: 0.375rem; }
+.bar-dots i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--track); }
+.bar-dots .on { background: var(--accent); }

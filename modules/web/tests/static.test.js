@@ -6,27 +6,50 @@ import { startFakeServer } from '../dev/fake-server.js';
 
 const root = new URL('../', import.meta.url);
 const html = readFileSync(new URL('index.html', root), 'utf8');
-const sources = readdirSync(new URL('js/', root)).map((name) => [name, readFileSync(new URL(`js/${name}`, root), 'utf8')]);
+// Every file the page is made of, whatever folder it is in.
+const files = readdirSync(root, { recursive: true }).map((name) => name.replaceAll('\\', '/')).filter((name) => !/^(dev|tests)\//.test(name));
+const read = (end) => files.filter((name) => name.endsWith(end)).map((name) => [name, readFileSync(new URL(name, root), 'utf8')]);
+const sources = read('.js');
+const styles = read('.css');
+const markup = html + sources.map(([, text]) => text).join('');
 
 test('page is CSP-clean: no inline script, style or handlers', () => {
   assert.equal(/<script(?![^>]*\ssrc=)/i.test(html), false);
-  assert.equal(/<style/i.test(html), false);
-  assert.equal(/\sstyle\s*=/i.test(html), false);
-  assert.equal(/\son[a-z]+\s*=/i.test(html), false);
-  assert.equal(/https?:\/\//.test(html + sources.map(([, text]) => text).join('')), false, 'no external URLs');
+  assert.equal(/<style/i.test(markup), false);
+  assert.equal(/<[^>]*\sstyle\s*=/i.test(markup), false);
+  assert.equal(/<\w[^>]*\son[a-z]+\s*=\s*"/i.test(markup), false);
+  assert.equal(/https?:\/\//.test(markup + styles.map(([, text]) => text).join('')), false, 'no external URLs');
 });
 
-test('untrusted text never goes through innerHTML', () => {
-  for (const [name, text] of sources) assert.equal(/innerHTML|insertAdjacentHTML|outerHTML|document\.write|eval\(/.test(text), false, name);
-});
-
-test('every id the scripts look up exists in index.html', () => {
-  const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+test('untrusted text never goes through innerHTML, and views are fixed text', () => {
   for (const [name, text] of sources) {
-    for (const [, id] of text.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.has(id), `${name}: #${id}`);
+    assert.equal(/innerHTML|insertAdjacentHTML|outerHTML|document\.write|eval\(/.test(text), false, name);
+    if (/DOMParser/.test(text)) assert.equal(name, 'core/markup.js');
   }
-  for (const key of ['brightness', 'energy', 'strobePower']) assert.ok(ids.has(`s-${key}`) && ids.has(`o-${key}`), key);
-  for (const pad of ['strobe', 'blackout', 'burst', 'drop']) assert.ok(ids.has(`pad-${pad}`));
+});
+
+test('every id the scripts look up exists once in the page', () => {
+  const ids = [...markup.matchAll(/\sid="([\w-]+)"/g)].map((m) => m[1]).filter((id) => id !== 'example-text');
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], 'no id twice');
+  // Made in code or from a template, one per pop-up or option.
+  const made = /^(pop-reset-|auto-playing$|example-text$)/;
+  for (const [name, text] of sources) {
+    for (const [, id] of text.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.includes(id) || made.test(id), `${name}: #${id}`);
+  }
+});
+
+test('raw colours live only in css/tokens.css, and sizes are in rem', () => {
+  for (const [name, text] of styles) {
+    if (name === 'css/tokens.css') continue;
+    const code = text.replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.equal(/#[0-9a-f]{3,8}\b(?=[^{}]*[;}])|\brgba?\(|\bhsl/i.test(code), false, `${name}: use a colour from tokens.css`);
+    for (const [size] of code.matchAll(/\b\d*\.?\d+px\b/g)) assert.ok(['1px', '0px'].includes(size), `${name}: ${size}`);
+  }
+});
+
+test('every pop-up folder has its style sheet, and the template stays loadable', () => {
+  const folders = new Set(files.filter((name) => /^panels\/[^/]+\//.test(name)).map((name) => name.split('/')[1]));
+  for (const folder of folders) assert.ok(files.includes(`panels/${folder}/style.css`) && files.includes(`panels/${folder}/index.js`), folder);
 });
 
 test('fake server follows the contract and strobes at most 4 times a second', async () => {

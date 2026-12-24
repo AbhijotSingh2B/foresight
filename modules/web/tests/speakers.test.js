@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { presetText, speakerStatus, speakersSummary, withDelay, withTicked } from '../js/speakers.js';
+import { presetText, speakerStatus, speakersSummary, withDelay, withTicked } from '../setup/music/speakers.js';
 
 test('ticking adds, unticking removes, never more than four', () => {
   let list = [];
@@ -31,10 +31,10 @@ test('plain words for each state', () => {
 });
 
 test('the page has the card in Music sources, after the AirPlay card, and no px sizes in the new code', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok(html.indexOf('id="slot-airplay"') < html.indexOf('id="slot-speakers"'));
-  assert.ok(html.indexOf('id="slot-speakers"') < html.indexOf('id="sec-demo"'));
-  assert.doesNotMatch(readFileSync(new URL('../js/speakers.js', import.meta.url), 'utf8'), /\d\s?px\b/);
+  const html = readFileSync(new URL('../setup/music/view.js', import.meta.url), 'utf8');
+  assert.ok(html.indexOf('id="airplay-box"') < html.indexOf('id="speakers-box"'));
+  assert.ok(html.indexOf('id="speakers-box"') < html.indexOf('id="sec-demo"'));
+  assert.doesNotMatch(readFileSync(new URL('../setup/music/speakers.js', import.meta.url), 'utf8'), /\d\s?px\b/);
 });
 
 test('presetText: says what is saved for a speaker', () => {

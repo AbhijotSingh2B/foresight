@@ -33,7 +33,7 @@ The flash limiter (`show/limiter.js`) holds the limit for the whole strip and, w
 - Message `{ type: 'segmentsRead' }` (PC only): reads the ESP32's own segments or LED outputs with GET only (`device.readSegments()`, see `docs/modules/wled.md`), saves them as the list and leaves the outcome in `state.segments.read` (`{ busy, at, source, skipped, error }`). Order and placement are still the owner's to set.
 - Message `{ type: 'segments', list }` (PC only): checked by `validSegments` against the real LED count; a list that does not fit changes nothing. `hello` and `state` carry `segments: { list, ledCount, showCount, fits }`.
 - If the strip later has fewer LEDs than the saved segments need, the plain strip is used until the list is fixed (`fits: false`); the saved list is kept.
-- Page: Setup, Lights, "Segments and placement" (`web/js/segments.js`). A wrong list shows why and sends nothing.
+- Page: Setup, Lights, "Segments and placement" (`web/setup/lights/segments.js`). A wrong list shows why and sends nothing.
 - The preview, the simulator and the power meter all see the real LEDs, so what the page draws is what the strip shows.
 
 ## Not yet

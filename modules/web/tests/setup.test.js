@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { messagesFor, nudgeText, progressText, usable } from '../js/setup-actions.js';
+import { messagesFor, nudgeText, progressText, usable } from '../setup/guide/actions.js';
 
 test('buttons send exactly their messages', () => {
   assert.deepEqual(messagesFor('scan'), [{ type: 'setupScan' }]);
@@ -43,7 +43,7 @@ test('progress and nudge lines', () => {
 });
 
 test('new buttons: delay off, stop streaming, make shortcuts; notes prove a press did something', async () => {
-  const { noteFor } = await import('../js/setup-actions.js');
+  const { noteFor } = await import('../setup/guide/actions.js');
   assert.deepEqual(messagesFor('delay-off', { seconds: 2 }), [{ type: 'delay', on: false, seconds: 2 }]);
   assert.deepEqual(messagesFor('output-off'), [{ type: 'output', on: false }]);
   assert.deepEqual(messagesFor('make-shortcuts'), [{ type: 'setupShortcuts' }]);

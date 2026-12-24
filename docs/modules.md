@@ -15,6 +15,7 @@ Plain JavaScript ES modules on Node 24, no build step, no TypeScript. Each modul
 | `songs` | Now playing and song memory | PC |
 | `refine` | Studies a whole song after it plays and makes its song map | PC + Safari |
 | `server` | Joins modules, control API, page hosting, PIN | PC |
+| `lyrics` | Finds the words of a song at LRCLIB | Node |
 | `web` | Control page (static files) | Browser |
 
 Data flow: `audio -> listen -> show -> leds -> wled`, with `songs` hinting `show`/`listen`, and `server` joining them.

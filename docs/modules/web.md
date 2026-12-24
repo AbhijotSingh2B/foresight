@@ -1,13 +1,35 @@
 # web
 
-The control page: plain JS ES modules in `modules/web/js`, no build. This file covers the cover art only.
+The control page: plain JS ES modules, no build. `index.html` holds only the places; `main.js` starts the shared parts, mounts every piece and passes each server message to all of them.
 
-## Cover art (`js/art.js`, `js/art-colors.js`, `js/covers.js`)
-- With real artwork (`song.art`, only `/art/<id>` paths) the page shows it; the backdrop takes its colours from a 32 by 32 copy (`art-colors.js`, dimmed so text stays readable, and `accent.js` follows).
-- Without artwork a default cover shows. `coverPicker()` turns the show's mood into a group, `calm` (silent, calm) or `lively` (groove, build, drop), held at least 6 s. `coverFor(group, key)` picks one cover of that group from `COVER_SETS` by a hash of `title|artist`, so a song keeps its cover.
-  - calm: `metal` (the photo `cover-metal.jpg`, made by `dev/render-cover.js`), `ridge`, `ridge-metal`, `aurora`
-  - lively: `circles` (inline SVG), `bauhaus`
-- `ridge`, `ridge-metal`, `bauhaus` and `aurora` are canvas drawings in `covers.js` (`COVERS[id](ctx, size)`), deterministic, drawn once into `#art-gen` (360 px) when the cover changes. `style.css` shows one layer at a time by `#art-ph[data-cover]`.
-- Add a cover: a draw function in `COVERS`, its id in `COVER_SETS`, and backdrop colours in `COVER_COLORS` (a test checks all three).
-- Idea, not built: a unique cover per song from title, artist, mood and colours (the hash is already in place).
-- Tests: `node --test modules/web/tests/art.test.js`.
+| Folder | What is in it |
+|---|---|
+| `css/` | `tokens.css` (every colour, size, duration), `base.css` (buttons, switches, sliders), `layout.css` (where pieces sit), `backdrop.css` (moving dark background) |
+| `core/` | Shared logic: socket, settings, theme, stage (what is open), motion, performance, icons, store |
+| `ui/` | Shared controls: segmented choice, sheet, slider, switch, toast |
+| `top/` `player/` `lyrics/` `strip/` `pads/` | One piece each |
+| `panels/` | The pop-ups, one folder each, and the button row |
+| `setup/` | Setup, one folder per group |
+
+## A piece
+`view.js` (fixed HTML), `index.js` (logic), `style.css` (look). `mount(ctx)` returns any of these hooks: `hello(m)`, `state(s)`, `message(m)`, `picture(buffer)`, `tick(now)`, `online(status)`, `stage(now, before)`, `width()`, `visible(on)`, `theme()`, `performance(light)`.
+`ctx`: `send`, `toast`, `settings`, `theme`, `performance`, `stage`, `playback`, `lyrics`, `strip`, `buttons`, `isWide()`, `isPhone()`, `isLive()`.
+
+## Change things
+- Colours, sizes, speeds: `css/tokens.css` only (a test refuses raw colours elsewhere).
+- Add a pop-up: copy `panels/_template`, add it to `PANELS` in `panels/index.js`. Button, sheet, motion, focus and closing come with it.
+- Add a Setup group: a folder in `setup/`, listed in `GROUPS` in `setup/index.js`.
+- A setting: `ctx.settings.bind(key, paint)`, `.edit(key, value)`, `.resettable(key, name, host)`.
+- Server text goes in with `setText`, never as HTML.
+
+## Rules built in
+- Cover colours (`core/cover-colours.js`): hue from a 32 by 32 copy of the artwork; accent and grey text keep 4.5:1 contrast on every cover (tested). No artwork: white and pink.
+- Dark background: a flat `--tint` with two black shades moved over it, compositor only. Pink and black, or the cover's colour (Setup, Appearance). Still in Light and with reduced motion.
+- Motion goes through `core/motion.js`: transform and opacity only.
+- Performance (`core/performance.js`), per device: Full (strip 40 times a second), Light (10, no animations), Auto (drops to Light after two bad 5 s checks in a row). A hidden page asks for no pictures.
+- Strip looks: Dots draws on the card; the older looks add light and keep a dark background.
+- Lyrics position is the player's position minus `state.delay.active`.
+
+## Try and test
+- `PORT=4191 LEDS=30 node modules/web/dev/fake-server.js` (`PHONE=1`, `SONG=n`, `ESP=off`, `FIRST=1`): made-up songs and lyrics.
+- `node --test modules/web/tests/page.test.js` runs the real page against it with `tests/dom-stub.js`.

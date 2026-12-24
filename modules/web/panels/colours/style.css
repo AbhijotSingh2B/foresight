@@ -1,0 +1,7 @@
+.themes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem 0.25rem; padding-top: 0.25rem; }
+.themes .seg-face { flex-direction: column; gap: 0.5rem; padding: 0.25rem 0; background: none; font-size: 0.75rem; font-weight: 400; }
+.themes .seg input:checked + .seg-face { background: none; color: var(--ink); }
+.theme-circle { width: 2.625rem; height: 2.625rem; border-radius: 50%; box-shadow: inset 0 0 0 0.0625rem var(--hairline); transition: box-shadow var(--quick), transform var(--quick) var(--ease); }
+.themes input:checked + .seg-face .theme-circle { box-shadow: 0 0 0 0.15625rem var(--card), 0 0 0 0.3125rem var(--accent); }
+.themes input:active + .seg-face .theme-circle { transform: scale(0.92); }
+@media (min-width: 64rem) { .themes { row-gap: 1.5rem; } }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { segmentProblem, segmentSummary, withAdded, withMoved } from '../js/segments.js';
+import { segmentProblem, segmentSummary, withAdded, withMoved } from '../setup/lights/segments.js';
 
 const seg = (start, length) => ({ name: '', place: '', start, length, reverse: false });
 
@@ -33,7 +33,7 @@ test('the summary says how long the show line is and how many LEDs stay dark', (
   assert.equal(segmentSummary(null), '');
 });
 
-import { readNote } from '../js/segments.js';
+import { readNote } from '../setup/lights/segments.js';
 
 test('the read note says what was filled, what was skipped or why it failed', () => {
   assert.equal(readNote(null), '');

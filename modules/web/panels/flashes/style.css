@@ -1,0 +1,3 @@
+#pop-flashes .switch { margin-top: 0.625rem; }
+#pop-flashes .hint, #pop-flashes .warning { margin-top: 0.25rem; }
+#tempo-slot:not(:empty) { margin-top: 1rem; padding-top: 1rem; border-top: 0.0625rem solid var(--line); }

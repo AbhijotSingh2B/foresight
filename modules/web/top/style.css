@@ -1,0 +1,17 @@
+.top { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; }
+.brand { font-size: 1rem; font-weight: 650; }
+.top-end, .conn { display: flex; align-items: center; gap: 1rem; }
+.conn { color: var(--dim); font-size: 0.875rem; }
+.conn [data-level="warn"] { color: var(--warn); }
+.conn [data-level="error"] { color: var(--error); }
+.banner, .nudge { margin-bottom: 0.75rem; padding: 0.625rem 1rem; border-radius: var(--radius-small); background: var(--card); font-size: 0.875rem; }
+.banner-line strong { color: var(--warn); font-weight: 600; }
+.banner-line.error strong { color: var(--error); }
+.banner-line.info strong { color: var(--ink); }
+.nudge { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+@media (max-width: 63.99rem) {
+  .conn { display: none; }
+  .top .round { width: 2.125rem; height: 2.125rem; position: relative; }
+  .top .round::after { content: ""; position: absolute; inset: -0.375rem; }
+}
+@media (min-width: 64rem) { .top { min-height: 4.125rem; } }

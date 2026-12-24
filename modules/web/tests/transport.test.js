@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clock, transportView } from '../js/transport.js';
+import { clock, transportView } from '../player/transport.js';
 
 test('clock formats m:ss and h:mm:ss', () => {
   assert.equal(clock(0), '0:00');

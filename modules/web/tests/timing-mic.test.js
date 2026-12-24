@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTiming } from '../js/timing.js';
+import { createTiming } from '../setup/sound/timing.js';
 
 // "Measure with microphone" against a made-up page and microphone; no real sound device is touched.
 function page() {
