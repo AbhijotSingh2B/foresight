@@ -100,6 +100,7 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
       name: typeof saved.airplay?.name === 'string' && /^[\w .'-]{1,40}$/.test(saved.airplay.name) ? saved.airplay.name : 'Light show',
     },
     speakers: cleanSpeakers(saved.speakers),
+    volume: isInt(saved.volume, 0, 100) ? saved.volume : 100,
     speakerPresets: cleanPresets(saved.speakerPresets),
     phonePin: saved.phonePin === true,
     setup: {

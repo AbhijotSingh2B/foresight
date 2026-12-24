@@ -171,6 +171,7 @@ export class LiveHub {
       case 'lyricsLookup': if (client.local) this.#setLyrics(msg.on); break;
       case 'preview': client.preview = { views: new Set(msg.views), fps: msg.fps, sentAt: new Map() }; break;
       case 'delay': if (client.local) this.loop.setDelay(msg.on, msg.seconds); break;
+      case 'volume': this.loop.setVolume(msg.level); break;
       case 'timing': this.loop.setTiming(msg.mode, msg.ms); break;
       case 'syncCheck': if (client.local) this.loop.setSyncCheck(msg.on); break;
       case 'ping': this.#send(client, { type: 'pong', t: msg.t, server: Date.now() }); break;

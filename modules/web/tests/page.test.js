@@ -285,6 +285,15 @@ test('page against the fake server', async (t) => {
     assert.equal(sent.filter((m) => m.type === 'preview').at(-1).fps, 40);
   });
 
+  await t.test('volume shows while the app carries the sound, and sends whole percents', () => {
+    assert.equal(el('level-volume').hidden, false);
+    sent.length = 0;
+    el('s-volume').value = '0.426';
+    el('s-volume').dispatch('input');
+    assert.deepEqual(sent, [{ type: 'volume', level: 43 }]);
+    assert.equal(el('o-volume').textContent, '43%');
+  });
+
   await t.test('reset buttons: per setting after a change, and version label', async () => {
     const reset = el('pop-reset-levels').children[0];
     assert.equal(reset.getAttribute('aria-label'), 'Reset all in Levels');

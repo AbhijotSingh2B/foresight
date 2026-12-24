@@ -95,6 +95,8 @@ function soundItems({ audio, mic, speakers, delay }) {
   out.push(item('cable', 'sound', 'ok', 'VB-CABLE', 'Found. The show can delay the sound to line it up with the lights.'));
   if (delay?.problem && /nothing is playing into cable/i.test(delay.problem)) {
     out.push(item('route', 'sound', 'problem', 'Send your music to CABLE Input', 'Nothing is playing into CABLE Input. In Windows Settings, System, Sound, Volume mixer, set Spotify or your browser to CABLE Input.', [act('delay-off', 'Turn Delayed mode off')], { needsPc: true }));
+  } else if (/output muted/i.test(delay?.problem ?? '')) {
+    out.push(item('route', 'sound', 'problem', 'Unmute CABLE Output', `${delay.problem} Press Win+R, type mmsys.cpl, open Recording, double-click CABLE Output, then Levels. If it stays silent after unmuting, stop and start the Audio helper.`, [act('recheck', 'Check again')], { needsPc: true }));
   } else if (delay?.problem) {
     out.push(item('route', 'sound', 'problem', 'Delayed mode', delay.problem, [act('delay-off', 'Turn Delayed mode off'), act('recheck', 'Check again')], { needsPc: true }));
   } else if (!delay?.on) {

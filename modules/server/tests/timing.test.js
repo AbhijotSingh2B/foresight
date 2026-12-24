@@ -236,3 +236,15 @@ test('sync check: its flashes and the show\'s share one count, so the two togeth
   const worst = countFlashes(frames.map((f) => f.mean));
   assert.ok(worst <= FLASH_LIMITS.full, `${worst} flashes in one second`);
 });
+
+test('volume: 0 to 100 whole, saved, handed to the audio capture and shown in the state', () => {
+  assert.deepEqual(parse({ type: 'volume', level: 40 }), { type: 'volume', level: 40 });
+  for (const level of [-1, 101, 40.5, '40', undefined]) assert.equal(parse({ type: 'volume', level }), null);
+  const ctx = makeLoop();
+  const sent = [];
+  ctx.audio.setVolume = (level) => sent.push(level);
+  ctx.loop.setVolume(40);
+  assert.deepEqual(sent, [40]);
+  assert.equal(ctx.loop.state().volume.level, 40);
+  ctx.loop.stop();
+});
