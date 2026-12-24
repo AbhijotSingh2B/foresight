@@ -270,7 +270,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
       system: systemState(),
       genre: { on: world.genre },
       teachSongs: world.teachSongs,
-      delay: delayState(),
+      delay: delayState(), volume: { level: world.volume ?? 100, ready: true },
       timing: { ...world.timing, mode: delay.on ? 'delayed' : 'live' },
       syncCheck: { ...world.sync, on: world.sync.on && Date.now() < world.sync.start + world.sync.durationMs },
       audio: { ok: true, device: 'Speakers (Realtek)', message: '' },
@@ -357,6 +357,7 @@ export function startFakeServer({ port = 4190, count: realCount = Number(process
         case 'timing': world.timing[message.mode] = message.ms; break;
         case 'syncCheck': Object.assign(world.sync, { on: message.on, id: world.sync.id + (message.on ? 1 : 0), start: Date.now() + 600 }); break;
         case 'ping': ws.send(JSON.stringify({ type: 'pong', t: message.t, server: Date.now() })); break;
+        case 'volume': world.volume = message.level; break;
         case 'delay':
           if (delayMode === 'off') break;
           delay.on = Boolean(message.on);

@@ -175,6 +175,7 @@ body[data-waiting] .song-title { color: var(--muted); }
 .time:last-child { text-align: end; }
 .seek { flex: 1 1 auto; min-width: 0; width: auto; }
 .seek:disabled { opacity: 0.4; cursor: default; }
+.volume { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s2); max-width: 24rem; }
 .transport-row { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; }
 .transport-buttons { display: flex; gap: var(--s2); }
 .b.icon-b { min-width: var(--touch); width: var(--touch); padding: 0; }

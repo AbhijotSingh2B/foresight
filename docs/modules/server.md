@@ -22,6 +22,7 @@ Messages from page, all JSON:
 `phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
 
 - `{ type: 'delay', on, seconds }` (PC page only; `seconds` 0.5 to 3, anything else is ignored)
+- `{ type: 'volume', level }` (0 to 100 whole, phone too): how loud the audio helper plays the cable's sound on the speakers (squared, never above the input). Saved as `volume`; what the show hears is untouched. `state.volume` is `{ level, ready }`; the Use page shows the slider when `ready` (the cable is in use).
 
 `phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
 

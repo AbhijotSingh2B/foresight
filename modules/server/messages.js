@@ -97,6 +97,8 @@ export function parseMessage(data, ledTypes) {
       const fits = typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= DELAY_RANGE.min && seconds <= DELAY_RANGE.max;
       return typeof on === 'boolean' && fits ? { type: 'delay', on, seconds } : null;
     }
+    case 'volume':
+      return Number.isInteger(msg.level) && msg.level >= 0 && msg.level <= 100 ? { type: 'volume', level: msg.level } : null;
     case 'timing':
       return TIMING_MODES.includes(msg.mode) && validTiming(msg.ms) ? { type: 'timing', mode: msg.mode, ms: msg.ms } : null;
     case 'ping':

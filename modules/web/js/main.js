@@ -8,6 +8,7 @@ import { createSegments } from './segments.js';
 import { createTiming } from './timing.js';
 import { createStatusView } from './statusview.js';
 import { createTransport } from './transport.js';
+import { createVolume } from './volume.js';
 import { createEventLog } from './eventlog.js';
 import { segmented } from './segmented.js';
 import { COMPARE, decodeFrame, VIEW } from './frames.js';
@@ -36,6 +37,7 @@ const status = createStatusView({ send });
 const segments = createSegments({ send });
 const speakers = createSpeakers({ send, isPhone: () => document.body.dataset.phone === 'true' });
 const transport = createTransport({ send });
+const volume = createVolume({ send });
 const art = createArt();
 const stripSize = createStripSize({ send });
 const paintStripLength = (strip) => {
@@ -269,6 +271,7 @@ function handleMessage(message) {
       lastDelay = message.delay;
       status.apply(message);
       transport.apply(message);
+      volume.apply(message.volume);
       art.apply(message.song);
       art.setMood(message.moment);
       stripSize.apply(message.previewStrip);
