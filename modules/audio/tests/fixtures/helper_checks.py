@@ -167,6 +167,23 @@ def logic():
     sess.drain(time.monotonic())
     check('only cable samples go out when on', samples_sent() == 480 and sess.active == 'cable', samples_sent())
 
+    # a muted cable is silence: asked only then, not more often than every few seconds, and said out loud
+    sess, cable, loop, st, ident = make(on=True)
+    asked = []
+    sess.muted = lambda: asked.append(1) or True
+    now = time.monotonic()
+    sess.check_muted(now)
+    check('muted: not asked while the cable has sound', not asked)
+    sess.audible['cable'] = now - 3.5
+    sess.check_muted(now)
+    sess.check_muted(now + 1.0)
+    sess.report()
+    check('muted: asked once and reported', len(asked) == 1 and delays()[-1]['problem'] == helper.CABLE_MUTED, delays()[-1])
+    sess.audible['cable'] = now + 2.0
+    sess.check_muted(now + 2.0)
+    sess.report()
+    check('muted: gone as soon as the cable is heard', delays()[-1]['problem'] == '', delays()[-1])
+
     # delay on, cable silent 3 s, speakers have sound: use the speakers and say so
     now = time.monotonic()
     sess.audible['cable'] = now - 3.5
