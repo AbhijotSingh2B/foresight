@@ -3,90 +3,97 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<title>Light show: a music-reactive LED show that knows what is coming</title>
-<meta name="description" content="A music-reactive LED light show for Windows. It listens to what your PC plays, knows what is coming, and drives a WLED strip over Wi-Fi.">
+<meta name="color-scheme" content="light dark">
+<title>Foresight: a light show that sees the drop coming</title>
+<meta name="description" content="Play a song on your Windows PC and Foresight plays your LED strip along with it, on the beat.">
 <style>
-  :root { --bg: #0a0b0d; --surface: #15171b; --text: #f2f4f7; --muted: #b7bdc8; --line: #3a3f48; --accent: #9ccbff; --pink: #ff4fa3; --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --sans: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  :root { --bg: #fff; --text: #1a1418; --muted: #6a5b63; --line: #f0dde5; --soft: #fff4f8; --link: #b8245f; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0a0a0b; --text: #f7f2f4; --muted: #b3a6ad; --line: #2f252a; --soft: #171215; --link: #ff9cc2; } }
   * { box-sizing: border-box; }
-  html { background: var(--bg); color: var(--text); font: 1rem/1.6 var(--sans); -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: radial-gradient(60rem 30rem at 70% -5rem, rgba(255, 79, 163, 0.16), transparent), radial-gradient(50rem 28rem at 10% 0, rgba(60, 120, 255, 0.16), transparent), var(--bg); }
-  a { color: var(--accent); }
-  main { width: min(64rem, 100% - 2.5rem); margin: 0 auto; padding: 3rem 0 4rem; }
-  .hero { display: grid; gap: 1.5rem; justify-items: center; text-align: center; padding: 2rem 0 1rem; }
-  .mark { width: 7.5rem; border-radius: 1.25rem; background: #fff; padding: 0.5rem; }
-  h1 { margin: 0; font: 400 clamp(2.75rem, 8vw, 4.75rem)/1 var(--serif); letter-spacing: -0.01em; }
-  .tag { max-width: 40rem; margin: 0; font-size: 1.25rem; color: var(--muted); }
-  .cta { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
-  .btn { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; border: 1px solid var(--line); border-radius: 999px; color: var(--text); text-decoration: none; font-weight: 600; }
-  .btn.primary { background: var(--text); border-color: var(--text); color: var(--bg); }
-  figure { margin: 2.5rem 0 0; }
-  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 0.75rem; box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.55); }
-  figcaption { margin-top: 0.75rem; text-align: center; color: var(--muted); font-size: 0.875rem; }
-  h2 { margin: 4rem 0 1rem; font: 400 2.25rem/1.1 var(--serif); }
-  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
-  .card { padding: 1.25rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--surface); }
-  .card h3 { margin: 0 0 0.375rem; font-size: 1.0625rem; }
-  .card p { margin: 0; color: var(--muted); font-size: 0.9375rem; }
-  .flow { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: center; margin: 1rem 0 0; padding: 0; list-style: none; }
-  .flow li { padding: 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); font-size: 0.9375rem; }
-  .flow li + li::before { content: "\2192"; margin-right: 0.75rem; color: var(--muted); }
-  .flow li { display: flex; }
-  pre { overflow-x: auto; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); font-size: 0.9375rem; }
-  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
-  ul.plain { padding-left: 1.25rem; color: var(--muted); }
-  ul.plain li { margin: 0.375rem 0; }
-  footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.875rem; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  html { background: var(--bg); color: var(--text); font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; }
+  main { width: min(66rem, 100% - 2.5rem); margin: 0 auto; padding: 1.5rem 0 4rem; }
+  a { color: var(--link); text-underline-offset: 0.2em; }
+  img { display: block; width: 100%; height: auto; }
+  h1 { max-width: 17ch; margin: 1rem 0 1.25rem; font-size: clamp(2.25rem, 6.5vw, 4.25rem); line-height: 1.05; letter-spacing: -0.03em; text-wrap: balance; }
+  h2 { margin: 5rem 0 0.75rem; font-size: clamp(1.5rem, 3.5vw, 2.125rem); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+  p, ul, ol { max-width: 38rem; }
+  .lead { font-size: 1.25rem; line-height: 1.5; color: var(--muted); }
+  .start { display: inline-block; margin: 0.75rem 0 3rem; padding: 0.75rem 1.5rem; border-radius: 999px; background: var(--text); color: var(--bg); font-weight: 600; text-decoration: none; }
+  .shot { border-radius: 0.875rem; }
+  .strips { overflow-x: auto; margin-top: 1.5rem; }
+  .strips img { min-width: 44rem; }
+  .note { margin-top: 0.75rem; color: var(--muted); font-size: 0.9375rem; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.75rem 2.5rem; margin: 2rem 0 0; }
+  dt { font-weight: 650; }
+  dd { margin: 0.25rem 0 0; color: var(--muted); }
+  .warning { margin-top: 5rem; padding: 1.5rem 1.75rem; border-radius: 0.875rem; background: var(--soft); }
+  .warning h2 { margin: 0; font-size: 1.25rem; letter-spacing: 0; }
+  .warning p { margin: 0.5rem 0 0; }
+  pre { max-width: 38rem; overflow-x: auto; padding: 1rem 1.25rem; border-radius: 0.875rem; background: var(--soft); }
+  code { font: 0.9375rem/1.6 ui-monospace, "Cascadia Code", Consolas, monospace; }
+  li { margin: 0.375rem 0; }
+  footer { margin-top: 5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9375rem; }
+  :focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
 </style>
 </head>
 <body>
 <main>
-  <header class="hero">
-    <img class="mark" src="foresight-logo.png" alt="Foresight logo: a ring of pink dots">
-    <h1>Light show</h1>
-    <p class="tag">A music-reactive LED show for Windows. It listens to what your PC plays, knows what is coming, and lights a WLED strip on the beat, not after it.</p>
-    <div class="cta">
-      <a class="btn primary" href="#start">Get started</a>
-    </div>
-  </header>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="img/banner-dark.svg">
+    <img src="img/banner-light.svg" alt="Foresight" width="1200" height="360">
+  </picture>
 
-  <figure>
-    <img src="img/use-desktop.png" alt="The Use page: now playing, a live picture of the LED strip, light styles, colours and strobe" width="1280" height="900">
-    <figcaption>The control page, on the PC or on a phone on the same Wi-Fi.</figcaption>
-  </figure>
+  <h1>A light show that sees the drop coming.</h1>
+  <p class="lead">Play a song on your Windows PC and Foresight plays your LED strip along with it. It can hold the sound back for a second or so, which gives the lights a head start, so they land on the beat.</p>
+  <a class="start" href="#start">Get it running</a>
+  <img class="shot" src="img/use-desktop.png" alt="The control page: the song that's playing, a live picture of the LED strip, light styles, colours and strobe" width="1280" height="900">
 
-  <h2>What it does</h2>
-  <div class="grid">
-    <section class="card"><h3>Lights ahead of the sound</h3><p>Delayed mode holds the sound back a moment on its way to your speakers, so the show already knows a drop is coming. A sync check and per-speaker presets line it up with Bluetooth and wired speakers.</p></section>
-    <section class="card"><h3>Five styles, and Auto</h3><p>Concert, Legacy, Drums, Club and Flow, each with sliders. Auto picks one from the song's genre and the sound itself.</p></section>
-    <section class="card"><h3>Learns your songs</h3><p>It remembers where a song's drops are, and studies a whole song after it plays.</p></section>
-    <section class="card"><h3>Safe by design</h3><p>Every flash goes through one limiter, for the whole strip and each quarter, and a power limit keeps the strip inside its supply.</p></section>
-    <section class="card"><h3>Guided setup</h3><p>Finds the ESP32 on your network, reads the LED count from WLED, spots the Windows microphone-privacy switch that silences the capture, and says what is wrong and what to press.</p></section>
-    <section class="card"><h3>Phone remote</h3><p>Switch it on and scan a QR code. Add a PIN if you want one.</p></section>
-    <section class="card"><h3>Foresight</h3><p>A small desktop window that starts, stops and restarts the show and each connected service: AirPlay, the audio helper, the ESP32 stream and more.</p></section>
-    <section class="card"><h3>Private</h3><p>Audio is never stored. Your data stays on your PC. Only a song's title and artist can go to MusicBrainz for its genre, and you can switch that off.</p></section>
+  <h2>One song, five ways</h2>
+  <p>Each picture is the whole strip, with time running left to right. They come from the real light engine. Pick a style yourself, or let Auto choose from the genre and the sound.</p>
+  <div class="strips" tabindex="0" role="region" aria-label="The five light styles">
+    <img src="img/styles.svg" alt="Five pictures of the same song: Concert holds one colour with white hits, Club sweeps a beam, Drums lights the ends and centre, Flow sparkles softly, Legacy is busy with chasing colours" width="1200" height="656">
   </div>
 
-  <figure>
-    <img src="img/setup-desktop.png" alt="The guided setup: one card per check, with what is wrong and the button that fixes it" width="1280" height="1000">
-    <figcaption>Setup, Start here: one card per check, one line on what is wrong, one button to fix it.</figcaption>
-  </figure>
+  <h2>It listens. It doesn't just react.</h2>
+  <p>Simple sound-reactive lights follow the volume: louder means brighter. Foresight takes the song apart about 94 times a second and works out what's happening in it.</p>
+  <div class="strips" tabindex="0" role="region" aria-label="What the engine hears">
+    <img src="img/hearing.svg" alt="What the engine hears in a test track: five bands of sound, separate marks for hats, snares, kicks and notes, the mood changing from calm to build-up, and a line where it heard the drop" width="1200" height="540" loading="lazy">
+  </div>
+  <p class="note">The real engine's own output for a computer-made test track.</p>
+  <dl>
+    <div><dt>Hears notes, not just drums</dt><dd>Plucked and struck notes, like guitar, piano and sitar, are found by pitch. In Flow, low notes sparkle on the left and high ones on the right.</dd></div>
+    <div><dt>Tells the drums apart</dt><dd>Kicks, snares and hats are separate events, so each can light its own part of the strip.</dd></div>
+    <div><dt>Feels a build-up</dt><dd>It senses the energy rising after about a second, and holds the tension until the drop.</dd></div>
+    <div><dt>Knows a real drop</dt><dd>A loud moment isn't enough. It looks for contrast with the last 8 seconds, and tells big drops from small ones.</dd></div>
+    <div><dt>Learns the pattern</dt><dd>An accent that keeps coming back becomes part of the groove. The one that breaks the pattern gets the light.</dd></div>
+    <div><dt>Studies the whole song</dt><dd>Once it has heard a song through, it maps the beats, parts and drops, ready for the next play.</dd></div>
+  </dl>
 
-  <h2>How it works</h2>
-  <ol class="flow" aria-label="Data flow">
-    <li>PC sound</li><li>Audio helper</li><li>Listen: tempo, beats, drops</li><li>Show: styles, strobe, flash limiter</li><li>DDP over Wi-Fi</li><li>ESP32 + WLED strip</li>
-  </ol>
+  <h2>See it before you wire it</h2>
+  <p>The control page has a built-in visualiser: a live picture of your strip, LED by LED. It works with no strip connected, so you can try any length from 1 to 5 metres and see how it would look, bare or behind a diffuser.</p>
+  <p>With a strip connected, it can also show what the ESP32 says it's displaying, next to what the show planned.</p>
 
-  <h2 id="start">Get started</h2>
-  <p>You need Windows 10 or 11, Node.js 22 or newer, an ESP32 running <a href="https://kno.wled.ge/">WLED</a> 16 with an addressable strip, and Python 3.12 with <a href="https://github.com/s0d3s/pyaudiowpatch">PyAudioWPatch</a> for the audio helper. <a href="https://vb-audio.com/Cable/">VB-CABLE</a> (Delayed mode) and <a href="https://github.com/FDH2/UxPlay">UxPlay</a> (AirPlay) are optional.</p>
+  <section class="warning">
+    <h2>This project flashes lights</h2>
+    <p>Strobe is on Full by default, up to 10 flashes a second. Set to Off, it still allows soft white swells, at most 3 a second. If someone in the room is photosensitive, don't run the show.</p>
+  </section>
+
+  <h2 id="start">Get it running</h2>
+  <p>You'll need:</p>
+  <ul>
+    <li>Windows 10 or 11, with <a href="https://nodejs.org/">Node.js</a> 22 or newer</li>
+    <li>Python 3.12 with <a href="https://github.com/s0d3s/pyaudiowpatch">PyAudioWPatch</a>, to hear what the PC is playing (the README has the two commands)</li>
+    <li>An ESP32 running <a href="https://kno.wled.ge/">WLED</a> 16, with an addressable strip such as WS2812B</li>
+  </ul>
+  <p>Then, from the project folder:</p>
   <pre><code>npm install
 npm start</code></pre>
-  <p>Open <code>http://127.0.0.1:4100</code> and follow <strong>Setup, Start here</strong>. For everyday use, run <code>launcher\make-shortcuts.ps1</code> once for a Foresight icon on the Desktop.</p>
+  <p>Open <code>http://127.0.0.1:4100</code> and follow the Start here cards. No strip yet? The visualiser is enough to start.</p>
+  <p>Sound is never saved. Only a song's title and artist go online, to look up its genre, and you can switch that off.</p>
+  <img class="shot" src="img/setup-desktop.png" alt="Setup: a card for each check, with what's wrong and the button that fixes it" width="1280" height="1000" loading="lazy">
 
-  <footer>
-    <p>Built on WLED, PyAudioWPatch, VB-CABLE, UxPlay, MusicBrainz and ws; none of them is included in this repository.</p>
-  </footer>
+  <footer>Built with help from WLED, PyAudioWPatch, VB-CABLE, UxPlay, MusicBrainz and ws. None of them is bundled with it.</footer>
 </main>
 </body>
 </html>
