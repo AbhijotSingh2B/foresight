@@ -84,6 +84,7 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
     typeId: typeof saved.typeId === 'string' ? saved.typeId : 'ws2812b',
     output: saved.output === true,
     genreLookup: saved.genreLookup !== false,
+    lyricsLookup: saved.lyricsLookup !== false,
     delay: {
       on: saved.delay?.on === true,
       seconds: Number.isFinite(saved.delay?.seconds) && saved.delay.seconds >= DELAY_RANGE.min && saved.delay.seconds <= DELAY_RANGE.max ? saved.delay.seconds : DELAY_DEFAULT,

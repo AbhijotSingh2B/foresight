@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { test } from 'node:test';
+import { LiveHub, previewDue } from '../live.js';
+import { parseMessage } from '../messages.js';
+import { makeLoop } from './fakes.js';
+
+function join(hub, kind = 'loopback') {
+  const ws = Object.assign(new EventEmitter(), { readyState: 1, bufferedAmount: 0, pictures: [], json: [], ping() {}, terminate() {}, close() {} });
+  ws.send = (data, options) => (options?.binary ? ws.pictures.push(data[0]) : ws.json.push(JSON.parse(data)));
+  ws.say = (message) => ws.emit('message', Buffer.from(JSON.stringify(message)), false);
+  hub.attach(ws, { kind, address: kind });
+  return ws;
+}
+
+test('preview message: only known pictures and rates', () => {
+  const parse = (message) => parseMessage(JSON.stringify(message), {});
+  assert.deepEqual(parse({ type: 'preview', views: [2], fps: 10, extra: 1 }), { type: 'preview', views: [2], fps: 10 });
+  for (const bad of [{ views: [9], fps: 10 }, { views: 'x', fps: 10 }, { views: [1], fps: 1000 }, { views: [1, 1, 1, 1, 1], fps: 40 }, {}]) assert.equal(parse({ type: 'preview', ...bad }), null);
+});
+
+test('a page gets only the pictures it shows; one that never asked gets what it always got', () => {
+  const { loop } = makeLoop();
+  const hub = new LiveHub({ loop, phone: { info: () => ({}) }, ledTypes: {} });
+  try {
+    const [old, one, none] = [join(hub), join(hub), join(hub)];
+    one.say({ type: 'preview', views: [2], fps: 40 });
+    none.say({ type: 'preview', views: [2], fps: 0 });
+    for (let i = 0; i < 3; i++) loop.emit('frame', { planned: new Uint8Array(3), simulated: new Uint8Array(3) });
+    assert.deepEqual([old.pictures, one.pictures, none.pictures], [[1, 2, 1, 2, 1, 2], [2, 2, 2], []]);
+  } finally {
+    hub.close();
+    loop.stop();
+  }
+});
+
+test('10 a second is close to 10 a second', () => {
+  const preview = { views: new Set([2]), fps: 10, sentAt: new Map() };
+  let sent = 0;
+  for (let t = 0; t < 10_000; t += 25) if (previewDue(preview, 2, t)) sent++;
+  assert.ok(sent >= 95 && sent <= 105, `${sent} in 10 s`);
+});
+
+test('lyrics: sent on joining and on change, looked up only with a page open, switched from the PC only and saved', () => {
+  const { loop } = makeLoop();
+  const lyrics = Object.assign(new EventEmitter(), { enabled: true, asked: 0, song() { this.asked++; }, current: () => ({ key: 'a', status: 'loading', lines: [], plain: [] }) });
+  const store = { data: {}, saved: 0, save() { this.saved++; } };
+  const hub = new LiveHub({ loop, phone: { info: () => ({}) }, ledTypes: {}, lyrics, store });
+  try {
+    hub.broadcastState();
+    assert.equal(lyrics.asked, 0);
+    const pc = join(hub);
+    const phone = join(hub, 'lan');
+    assert.equal(pc.json.at(-1).type, 'lyrics');
+    hub.broadcastState();
+    assert.equal(lyrics.asked, 1);
+    assert.deepEqual(phone.json.at(-1).lyrics, { on: true });
+    lyrics.emit('change', { key: 'a', status: 'none', lines: [], plain: [] });
+    assert.deepEqual(phone.json.at(-1), { type: 'lyrics', key: 'a', status: 'none', lines: [], plain: [] });
+    phone.say({ type: 'lyricsLookup', on: false });
+    assert.equal(lyrics.enabled, true, 'a phone cannot switch it');
+    pc.say({ type: 'lyricsLookup', on: false });
+    assert.deepEqual([lyrics.enabled, store.data.lyricsLookup, store.saved], [false, false, 1]);
+  } finally {
+    hub.close();
+    loop.stop();
+  }
+});

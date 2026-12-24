@@ -11,6 +11,9 @@ export const MAX_MESSAGE_BYTES = 4096;
 
 const HOLD_PADS = ['strobe', 'blackout'];
 const PADS = [...HOLD_PADS, 'burst', 'drop'];
+/** The strip pictures a page can ask for (planned, on the strip, real ESP32, LedFx) and how many a second. */
+export const PREVIEW_VIEWS = [1, 2, 3, 4];
+export const PREVIEW_RATES = [0, 10, 40];
 const STROBE_MODES = ['off', 'soft', 'full'];
 const NAME = /^[\w .-]{1,40}$/;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
@@ -87,6 +90,11 @@ export function parseMessage(data, ledTypes) {
       return validPreviewStrip(msg.perMetre, msg.metres) ? { type: 'previewStrip', perMetre: msg.perMetre, metres: msg.metres } : null;
     case 'segments':
       return validSegments(msg.list, MAX_LEDS) ? { type: 'segments', list: cleanSegments(msg.list, MAX_LEDS) } : null;
+    case 'preview': {
+      const { views, fps } = msg;
+      const fits = Array.isArray(views) && views.length <= PREVIEW_VIEWS.length && views.every((view) => PREVIEW_VIEWS.includes(view));
+      return fits && PREVIEW_RATES.includes(fps) ? { type: 'preview', views: [...views], fps } : null;
+    }
     case 'powerLimit': {
       const { milliamps } = msg;
       const fits = Number.isInteger(milliamps) && milliamps >= POWER_LIMIT_RANGE.min && milliamps <= POWER_LIMIT_RANGE.max;
@@ -130,6 +138,7 @@ export function parseMessage(data, ledTypes) {
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
     case 'remember':
     case 'genreLookup':
+    case 'lyricsLookup':
     case 'teachSongs':
     case 'output':
     case 'syncCheck':

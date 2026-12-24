@@ -76,6 +76,9 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   const genres = modules.GenreLookup && tryCreate(log, 'Genre lookup', () => new modules.GenreLookup({ file: join(dataDir, 'genres.json'), enabled: store.data.genreLookup }));
   genres?.on('problem', (message) => log(`Genre lookup: ${message}`));
 
+  const lyrics = modules.LyricsLookup && tryCreate(log, 'Lyrics', () => new modules.LyricsLookup({ file: join(dataDir, 'lyrics.json'), enabled: store.data.lyricsLookup, version }));
+  lyrics?.on('problem', (message) => log(`Lyrics: ${message}`));
+
   const loop = new ShowLoop({
     Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, autoConfig: modules.autoConfig, FlashLimiter: modules.FlashLimiter, FLASH_LIMITS: modules.FLASH_LIMITS, genres, log,
   });
@@ -132,7 +135,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   const guest = guestPort === null ? null : new GuestStrip({ Simulator: modules.leds.Simulator, settings: () => loop.stripSettings, port: guestPort, log });
   const services = new Services({ loop, audio, airplay, phone, store, log });
   const setup = new Setup({ store, loop, device, speakers, airplay, phone, services, log });
-  hub = new LiveHub({ loop, phone, guest, airplay, speakers, setup, services, ledTypes: modules.leds.LED_TYPES, eventLog, log, version });
+  hub = new LiveHub({ loop, phone, guest, airplay, speakers, setup, services, ledTypes: modules.leds.LED_TYPES, eventLog, log, version, lyrics, store });
   const server = makeServer('loopback', loopbackHosts);
 
   async function connectDevice() {
@@ -193,6 +196,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
       setup.stop();
       airplay?.stop();
       hub.close();
+      lyrics?.close();
       loop.stop();
       eventLog.stop();
       memory?.flush?.();
