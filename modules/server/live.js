@@ -148,6 +148,7 @@ export class LiveHub {
       case 'remember': this.loop.system.remember(msg.on); break;
       case 'genreLookup': if (client.local) this.loop.setGenreLookup(msg.on); break;
       case 'delay': if (client.local) this.loop.setDelay(msg.on, msg.seconds); break;
+      case 'volume': this.loop.setVolume(msg.level); break;
       case 'timing': this.loop.setTiming(msg.mode, msg.ms); break;
       case 'syncCheck': if (client.local) this.loop.setSyncCheck(msg.on); break;
       case 'ping': this.#send(client, { type: 'pong', t: msg.t, server: Date.now() }); break;

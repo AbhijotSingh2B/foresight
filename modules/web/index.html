@@ -64,6 +64,11 @@
           <p class="hint" id="seek-note" role="status" hidden>This player cannot seek.</p>
         </div>
       </div>
+      <div class="volume" id="volume-row" hidden>
+        <label class="tb-label" for="volume">Volume</label>
+        <input type="range" class="seek" id="volume" min="0" max="100" step="1" value="100" title="For sound that goes through this app (AirPlay, Delayed mode, chosen speakers)">
+        <span class="time" id="volume-value">100%</span>
+      </div>
     </div>
     <div class="tempo">
       <div class="bar-dots" id="bar-dots" aria-hidden="true"></div>

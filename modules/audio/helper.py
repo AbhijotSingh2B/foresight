@@ -82,6 +82,7 @@ class Settings:
         self.seconds = 1.0
         self.listeners = []
         self.speakers = []   # [{'name', 'delayMs'}]; empty means the Windows default speakers
+        self.gain = 1.0      # how loud the cable's sound is played; what the show hears is untouched
         self.speaker_listeners = []
 
     def via_cable(self):
@@ -104,6 +105,11 @@ class Settings:
         if changed:
             for listener in list(self.speaker_listeners):
                 listener()
+
+    def set_volume(self, level):
+        """0 to 100. Squared, so the slider's middle sounds about half as loud. Never above what came in."""
+        if isinstance(level, (int, float)) and 0 <= level <= 100:
+            self.gain = (level / 100.0) ** 2
 
     def target(self):
         with self.lock:
@@ -155,6 +161,8 @@ def handle_command(line, settings):
         settings.apply(command.get('on'), command.get('seconds'))
     elif command.get('type') == 'speakers':
         settings.set_speakers(command.get('list'))
+    elif command.get('type') == 'volume':
+        settings.set_volume(command.get('level'))
 
 
 def watch_parent(settings=None):
@@ -176,6 +184,13 @@ def to_mono(raw, channels):
         return array.array('f', [(left + right) * 0.5 for left, right in zip(samples[0::2], samples[1::2])])
     columns = [samples[i::channels] for i in range(channels)]
     return array.array('f', [sum(frame) / channels for frame in zip(*columns)])
+
+
+def louder(data, gain):
+    """The same float samples, each times `gain`."""
+    if gain >= 1.0:
+        return data
+    return array.array('f', [v * gain for v in array.array('f', data)]).tobytes()
 
 
 def reshape(chunk, have, want, fb):
@@ -597,7 +612,7 @@ class Output:
             self.cable.underflows += 1
         line = self.line
         data = line.read(frames) if line is not None else bytes(frames * self.cable.channels * 4)
-        return (data, self.cable.pyaudio.paContinue)
+        return (louder(data, self.cable.settings.gain), self.cable.pyaudio.paContinue)
 
     def close(self):
         stream, self.stream = self.stream, None
