@@ -1,6 +1,8 @@
-# Module contracts
+# How the modules fit together
 
-Plain JavaScript ES modules on Node 24, no build step, no TypeScript. Each module is a folder in `modules/` with one public entry, `index.js`. Other modules import only that entry. Tests sit in the module's `tests/*.test.js` and use `node:test`. The only npm dependency is `ws`, used by `server`.
+The show is a line of small modules, each doing one job and handing its result to the next. This page is the overview; every module has its own page with the details.
+
+Everything is plain JavaScript (ES modules, Node 22 or newer), with no build step and no TypeScript. Each module is a folder in `modules/` with one public entry, `index.js`. Other modules import only that entry. Tests sit in the module's `tests/*.test.js` and use `node:test`. The only npm dependency is `ws`, used by `server`.
 
 **Browser-safe** modules (`listen`, `show`, `leds`, `layout`, `refine`) also run in iPhone Safari: no Node built-ins, no `Buffer`, no globals that Safari lacks.
 

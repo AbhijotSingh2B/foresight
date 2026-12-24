@@ -1,97 +1,141 @@
 <p align="center">
-  <img src="docs/foresight-logo.png" alt="Foresight" width="150">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/banner-dark.svg">
+    <img src="docs/img/banner-light.svg" alt="Foresight" width="100%">
+  </picture>
 </p>
 
-<h1 align="center">Light show</h1>
+<p align="center"><b>A light show for your room that sees the drop coming.</b></p>
 
 <p align="center">
-  A music-reactive LED light show for Windows. It listens to what your PC is playing, knows what is coming, and drives a WLED strip over Wi-Fi, 40 times a second.
+  <a href="#get-it-running">Get it running</a> ·
+  <a href="#the-light-styles">Light styles</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="docs/README.md">Docs</a> ·
+  <a href="docs/roadmap.md">What's next</a>
 </p>
+
+Play a song on your Windows PC and Foresight plays the LED strip along with it. It runs on a PC, a cheap ESP32 with [WLED](https://kno.wled.ge/), and whatever strip you have stuck behind the desk.
+
+Most music lights are a little late, because they have to hear a beat before they can show it. Foresight can hold the sound back for a second or so on its way to your speakers. With music you won't notice the wait, but the lights get a head start, so they land on the beat.
 
 <p align="center">
-  <img src="docs/img/use-desktop.png" alt="The Use page: now playing, a live picture of the LED strip, light styles, colours and strobe" width="880">
+  <img src="docs/img/use-desktop.png" alt="The control page: the song that's playing, a live picture of the LED strip, light styles, colours and strobe" width="880">
 </p>
 
-## What it does
+## The light styles
 
-- **Listens to the PC.** Whatever Spotify, YouTube or a phone over AirPlay plays, it hears: bass, mids, highs, tempo, beats, build-ups and drops.
-- **Lights ahead of the sound.** In *Delayed mode* the sound is held back a second or so on its way to your speakers, so the show already knows a drop is coming and the lights fire on the beat instead of after it. A sync check and per-speaker timing presets line the lights up with Bluetooth and wired speakers.
-- **Five light styles, and Auto.** Concert, Legacy, Drums, Club and Flow, each with its own sliders. Auto picks one from the song's genre and the sound itself.
-- **Learns your songs.** It remembers where a song's drops are and studies a whole song after it plays.
-- **Safe by design.** Every flash goes through one limiter (3, 4 or 10 a second depending on the strobe setting, for the whole strip, each quarter and each segment), and a power limit keeps the strip inside its supply.
-- **Segments and placement.** Split the strip into parts, say which way each runs and where it sits in the room (behind the TV, left wall), or read them from the ESP32. See [docs/segments.md](docs/segments.md).
-- **A page you can use from a phone.** The control page runs on the PC; switch on phone control and scan a QR code to open it on a phone on the same Wi-Fi.
-- **Easy to set up.** A guided checklist finds the ESP32 on your network, reads the LED count from WLED, spots the Windows microphone-privacy setting that silences the capture, and says what is wrong and what to press.
-- **Foresight, a small desktop window** that starts the show, stops it, restarts it and controls each connected service (AirPlay receiver, audio helper, ESP32 stream, phone remote, genre lookup).
+Here is one made-up song, played five ways. Time runs left to right, and each picture is the whole strip from end to end.
 
 <p align="center">
-  <img src="docs/img/setup-desktop.png" alt="The guided setup: one card per check, with what is wrong and the button that fixes it" width="880">
+  <img src="docs/img/styles.svg" alt="Five horizontal pictures of the same song: Concert holds one colour with white hits, Club sweeps a beam, Drums lights the ends and centre, Flow sparkles softly, Legacy is busy with chasing colours" width="100%">
 </p>
 
-## What you need
+| Style | What it does | Try it with |
+|---|---|---|
+| **Concert** | Holds one colour low and saves itself for the big hits | Rock, anything with a long build-up |
+| **Club** | Sweeps a beam across once a bar, then flashes in halves on the drop | House, EDM |
+| **Drums** | Kicks light the ends, snares light the centre | Dhol, bhangra, hip-hop |
+| **Flow** | Small sparkles on a slow wash; notes land low on the left, high on the right | Slow and romantic songs |
+| **Legacy** | The first version of the show, busy and proud of it | Pop, disco, funk |
 
-| | |
-|---|---|
-| PC | Windows 10 or 11, Node.js 22 or newer |
-| Lights | An ESP32 running [WLED](https://kno.wled.ge/) 16 with an addressable strip (WS2812B and similar). The show sends it DDP on UDP port 4048. |
-| Audio helper | Python 3.12 with [PyAudioWPatch](https://github.com/s0d3s/pyaudiowpatch) (`pip install PyAudioWPatch`, in a virtual environment at `%USERPROFILE%\.venvs\wled-lightshow` or named by `LIGHTSHOW_PYTHON`) |
-| Optional | [VB-CABLE](https://vb-audio.com/Cable/) for Delayed mode; [UxPlay](https://github.com/FDH2/UxPlay) for AirPlay from an iPhone |
+Can't decide? **Auto** picks a style from the genre and the sound, and can switch when the song does.
 
-The only npm dependency is `ws`. Nothing is built or bundled.
+<sub>The picture comes from the real light engine, not a mock-up. <code>node docs/dev/draw-styles.mjs</code> draws it again.</sub>
 
-## Run it
+## What else it does
+
+- **Listens to anything your PC plays.** Spotify, YouTube, or your iPhone over AirPlay.
+- **Remembers songs.** After a play it knows where the drops are, and it's ready for them next time.
+- **Works from your phone.** Scan a QR code and the controls open in the browser. There's no app to install.
+- **Fits your room.** Split the strip into [segments](docs/segments.md), so a wave can run from the left wall, behind the TV, to the right wall.
+- **Lines up with your speakers.** Bluetooth is slower than a cable, so each speaker can keep its own timing.
+- **Goes quiet when the music does.** In silence the strip settles into a dim glow.
+
+> [!WARNING]
+> **This project flashes lights.** Strobe is on Full by default, which is up to 10 flashes a second. Setting it to Off still allows soft white swells, at most 3 a second. One limiter enforces those numbers, but no limit makes flashing light safe for everyone: if someone in the room is photosensitive, don't run the show.
+
+## Get it running
+
+You'll need:
+
+- Windows 10 or 11, with [Node.js](https://nodejs.org/) 22 or newer
+- Python 3.12, for the small helper that hears what the PC is playing
+- An ESP32 running [WLED](https://kno.wled.ge/) 16, with an addressable strip such as WS2812B
+
+No strip yet? Start anyway. The page draws one for you.
+
+**1. Set up the audio helper**
+
+```powershell
+py -3.12 -m venv "$env:USERPROFILE\.venvs\wled-lightshow"
+& "$env:USERPROFILE\.venvs\wled-lightshow\Scripts\pip" install PyAudioWPatch
+```
+
+**2. Start the show** from this folder
 
 ```powershell
 npm install
 npm start
 ```
 
-Then open <http://127.0.0.1:4100>. The page starts on **Setup, Start here**; follow the cards.
+**3. Open <http://127.0.0.1:4100>** and follow the **Start here** cards. They find the ESP32 on your network, read the number of LEDs, and tell you what to press if something isn't right.
 
-For everyday use, double-click `Light show.bat` (a console you can watch), or run `launcher\make-shortcuts.ps1` once to put a **Foresight** icon on the Desktop. Foresight starts the show for you and gives you Start, Stop and Restart for it and every service. The shortcut script does not start anything at login unless you add `-StartAtLogin`. Details: [docs/launcher.md](docs/launcher.md).
+<p align="center">
+  <img src="docs/img/setup-desktop.png" alt="Setup: a card for each check, with what's wrong and the button that fixes it" width="880">
+</p>
+
+Two extras are worth having:
+
+- [VB-CABLE](https://vb-audio.com/Cable/) lets the show delay the sound, which is where the head start comes from.
+- [UxPlay](https://github.com/FDH2/UxPlay) lets an iPhone play through the PC over AirPlay.
+
+After the first time, run `launcher\make-shortcuts.ps1` once and start everything from the Foresight icon on your Desktop. [More about the launcher](docs/launcher.md).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  A[PC sound<br/>Spotify, YouTube, AirPlay] --> B[Audio helper<br/>Python, WASAPI]
-  B --> C[Listen<br/>bands, tempo, drops]
-  C --> D[Show<br/>light styles, strobe,<br/>flash limiter]
-  D --> E[DDP over Wi-Fi]
-  E --> F[ESP32 + WLED<br/>LED strip]
-  D --> G[Page preview<br/>PC and phone]
+  A["What the PC plays"] --> B["Listen<br/>beats, tempo, drops"]
+  B --> C["Show<br/>style, colours, strobe"]
+  C --> D["Flash limiter"]
+  D -->|Wi-Fi| E["ESP32 and strip"]
+  D --> F["Preview on PC and phone"]
 ```
 
-Each part is a folder in `modules/` with one entry file and its own tests; any of them may be missing and the rest still run. [docs/modules.md](docs/modules.md) is the overview and `docs/modules/<name>.md` has each API.
+This happens 40 times a second. The lights go out as DDP, a simple network format that WLED understands.
+
+The code is plain JavaScript with no build step and one npm package, [`ws`](https://github.com/websockets/ws). Each job has its own folder in `modules/`:
 
 | Folder | Job |
 |---|---|
-| `modules/audio` | Windows sound capture, VB-CABLE Delayed mode |
-| `modules/listen` | Analyser: bands, tempo, moods, kicks, hits, drops, song parts, notes |
-| `modules/show` | Light systems, shared effects, strobe, flash limiter, themes, ambient looks |
-| `modules/pick` | Auto: picks a system from genre tags and sound |
-| `modules/songs`, `modules/refine` | Now playing, song memory, whole-song study |
-| `modules/server` | The 40 fps loop, Delayed mode lookahead, web socket hub, setup checklist, services |
-| `modules/leds`, `modules/wled` | LED types, DDP, simulator; the ESP32 link |
-| `modules/web` | The page: plain JavaScript modules, no build step |
+| `audio` | Hears the PC, and delays the sound when you ask it to |
+| `listen` | Finds beats, tempo, build-ups, drops and notes |
+| `show` | Draws the light styles and limits the flashes |
+| `pick`, `genre` | Choose a style for Auto |
+| `songs`, `refine` | Know what's playing, and study it afterwards |
+| `leds`, `wled`, `layout` | Know the strip, the ESP32 and where it all sits |
+| `airplay` | Lets an iPhone play through the PC |
+| `server`, `web` | Run the show, and the page that controls it |
 
-## Privacy
+## Your music stays yours
 
-- Audio is never recorded, stored or printed. Only numbers about it (levels, tempo) are kept in memory.
-- Your settings, song memory and event log stay in `data/` on your PC. It is not in git.
-- The only thing that can leave the PC is a song's **title and artist**, sent to [MusicBrainz](https://musicbrainz.org/) to look up its genre. It is on by default and is a switch in Setup (the setup checklist asks you about it); turn it off and Auto picks a style from the sound alone.
-- Phone control is off until you switch it on. While it is on, any device on your home Wi-Fi can open the page; add a PIN in Setup, Common if you want one.
+Sound is never recorded or saved. Settings and song memory stay in the `data/` folder on your PC.
 
-## Develop
+One thing does go online: the title and artist of a song, sent to [MusicBrainz](https://musicbrainz.org/) to look up its genre. You can switch that off in Setup, and Auto will go by sound alone.
+
+Phone control is off until you turn it on. After that, anyone on your Wi-Fi can open the page unless you set a PIN.
+
+## Work on it
 
 ```powershell
-npm test                                   # the whole suite
-node --test modules/server/tests/setup.test.js   # one file
-node modules/web/dev/fake-server.js        # the page with pretend data on http://127.0.0.1:4190
+npm run test:quick                    # the fast tests
+npm test                              # all of them
+node modules/web/dev/fake-server.js   # the page with a pretend song, on port 4190
 ```
 
-Tests count flashes with an independent counter, and the Concert and Legacy looks have fingerprint tests. The agent and contributor notes are in [CLAUDE.md](CLAUDE.md); ideas and known problems are in [docs/roadmap.md](docs/roadmap.md) and [docs/to-fix.md](docs/to-fix.md).
+Making a new light style is a good first project: copy [`modules/show/systems/_template`](modules/show/systems/_template/config.js) and change the drawing. The [docs](docs/README.md) cover the rest.
 
-## Credits
+## Thanks
 
-Built on [WLED](https://kno.wled.ge/), [PyAudioWPatch](https://github.com/s0d3s/pyaudiowpatch), [VB-CABLE](https://vb-audio.com/Cable/) (VB-Audio), [UxPlay](https://github.com/FDH2/UxPlay), [MusicBrainz](https://musicbrainz.org/) and [ws](https://github.com/websockets/ws). None of them is included in this repository.
+Foresight leans on [WLED](https://kno.wled.ge/), [PyAudioWPatch](https://github.com/s0d3s/pyaudiowpatch), [VB-CABLE](https://vb-audio.com/Cable/), [UxPlay](https://github.com/FDH2/UxPlay), [MusicBrainz](https://musicbrainz.org/) and [ws](https://github.com/websockets/ws). None of them is bundled here.
