@@ -24,10 +24,10 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 
 ## Rules built in
 - Cover colours (`core/cover-colours.js`): hue from a 32 by 32 copy of the artwork; accent and grey text keep 4.5:1 contrast on every cover (tested). No artwork: white and pink.
-- Dark background: a flat `--tint` with two black shades moved over it, compositor only. Pink and black, or the cover's colour (Setup, Appearance). Still in Light and with reduced motion.
+- Dark background: black, with `--tint` light rising from below (`css/backdrop.css`), moved by the compositor only. Loose text never lies on more than half of it, and buttons sit on `--raise` bars (tested). Pink and black, or the cover's colour (Setup, Appearance). Still in Light and with reduced motion.
 - Motion goes through `core/motion.js`: transform and opacity only.
 - Performance (`core/performance.js`), per device: Full (strip 40 times a second), Light (10, no animations), Auto (drops to Light after two bad 5 s checks in a row). A hidden page asks for no pictures.
-- Strip looks: Dots draws on the card; the older looks add light and keep a dark background.
+- Strip looks: Dots draws on the card (in the dark dim LEDs are lifted a little; Realistic is exact); the older looks add light and keep a dark background.
 - Lyrics position is the player's position minus `state.delay.active`.
 
 ## Try and test

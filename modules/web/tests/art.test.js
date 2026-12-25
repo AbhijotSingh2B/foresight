@@ -12,14 +12,24 @@ test('artUrl takes only this server\'s artwork paths', () => {
   for (const bad of [null, undefined, 5, '', '/art/', '//evil.test/a.png', 'javascript:alert(1)', '/art/../data', '/other/abc']) assert.equal(artUrl(bad), null, String(bad));
 });
 
+/** `top` laid over `under`, as strong as `share`. */
+const over = (top, under, share) => `#${[1, 3, 5].map((i) => Math.round(parseInt(top.slice(i, i + 2), 16) * share + parseInt(under.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
+// The dark page's pink rises from below: behind loose text it is at most half as strong as --tint (measured on screens
+// from 320 to 1920 wide), and the button bars (--raise in css/tokens.css) can lie on all of it.
+function assertLight(tint, base, name) {
+  const [ink, dim, bar] = ['#ffffff', '#d6ccd0', over('#2c282b', tint, 0.8)];
+  assert.ok(contrastOf(dim, over(tint, base, 0.5)) >= MIN_CONTRAST, `${name}: grey text over ${tint}`);
+  assert.ok(contrastOf(ink, bar) >= 7, `${name}: buttons over ${tint}`);
+}
+
 test('accent and text are readable whatever the cover is', () => {
   for (let i = 0; i < 216; i++) {
     const art = plain((i % 6) * 51, (Math.floor(i / 6) % 6) * 51, Math.floor(i / 36) * 51);
     for (const dark of [false, true]) {
       const { base, card, accent, tint } = coverColours(art, dark);
-      const ink = dark ? '#fbf5f7' : '#1f1b1d';
+      const ink = dark ? '#ffffff' : '#1f1b1d';
       const dim = dark ? '#d6ccd0' : '#61585c';
-      if (dark) assert.ok(contrastOf(ink, tint) >= 6 && contrastOf(dim, tint) >= MIN_CONTRAST, `${i}: text on the gradient's ${tint}`);
+      if (dark) assertLight(tint, base, i);
       for (const ground of [base, card]) {
         assert.ok(contrastOf(accent, ground) >= MIN_CONTRAST, `${i} ${dark}: ${accent} on ${ground}`);
         assert.ok(contrastOf(ink, ground) >= 7 && contrastOf(dim, ground) >= MIN_CONTRAST, `${i} ${dark}: text on ${ground}`);
@@ -27,7 +37,7 @@ test('accent and text are readable whatever the cover is', () => {
     }
   }
   for (const { base, card, accent } of Object.values(DEFAULTS)) for (const ground of [card, base]) assert.ok(contrastOf(accent, ground) >= 4, accent);
-  assert.ok(contrastOf('#d6ccd0', DEFAULTS.dark.tint) >= MIN_CONTRAST, 'grey text on the pink');
+  assertLight(DEFAULTS.dark.tint, DEFAULTS.dark.base, 'pink');
   assert.equal(ACCENTS[0].value, 'cover');
 });
 

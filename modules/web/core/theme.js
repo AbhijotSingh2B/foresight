@@ -14,7 +14,7 @@ export const ACCENTS = [
   { value: 'graphite', label: 'Graphite', h: 340, s: 0.04 },
 ];
 // The default colours, as in tokens.css, used here only to check that a chosen accent reads on them.
-export const DEFAULTS = { light: { base: '#fdeaf0', card: '#ffffff', accent: '#d92662' }, dark: { base: '#0c0709', card: '#262123', accent: '#ff7ba6', tint: '#f0457f' } };
+export const DEFAULTS = { light: { base: '#fdeaf0', card: '#ffffff', accent: '#d92662' }, dark: { base: '#060405', card: '#1c1b1d', accent: '#ff7ba6', tint: '#f0457f' } };
 
 const pick = (list, value) => (list.some((item) => item.value === value) ? value : list[0].value);
 

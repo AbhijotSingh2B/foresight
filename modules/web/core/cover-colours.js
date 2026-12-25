@@ -8,11 +8,11 @@ export const MIN_CONTRAST = 4.5;
 const HUES = 24;
 const COLOURFUL = 0.012; // average colour strength below which a cover counts as grey
 const LIGHT_ENOUGH = 0.72;
-const DARK_ENOUGH = 0.09;
-const CARD = { light: '#ffffff', dark: '#262123' };
+const DARK_ENOUGH = 0.25;
+const CARD = { light: '#ffffff', dark: '#1c1b1d' };
 const GREY = {
   light: { base: '#ececee', accent: '#1f1b1d', card: CARD.light },
-  dark: { base: '#0c0709', accent: '#f2f0f1', card: CARD.dark, tint: '#55525a' },
+  dark: { base: '#060405', accent: '#f2f0f1', card: CARD.dark, tint: '#55525a' },
 };
 
 /** The artwork's address, or null. Only this server's own /art/ paths are ever loaded. */
@@ -82,9 +82,9 @@ export function mainHue(pixels) {
   return { h: (Math.atan2(top.y, top.x) * 180 / Math.PI + 360) % 360, s: top.s / top.weight };
 }
 
-/** The dark page's second colour, beside black: as strong as white and grey text on it allow. */
+/** The dark page's second colour, beside black: as strong as the text above it and the button bars on it allow. */
 function darkTint(h, s) {
-  let l = 0.45;
+  let l = 0.65;
   while (lum(hslHex(h, s, l)) > DARK_ENOUGH) l -= 0.005;
   return hslHex(h, s, l);
 }

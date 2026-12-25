@@ -1,6 +1,6 @@
 /* Every colour, size and duration of the page. Change the look here; the other files only use these names. */
 @property --base { syntax: "<color>"; inherits: true; initial-value: #fdeaf0; }
-@property --tint { syntax: "<color>"; inherits: true; initial-value: #9c2456; }
+@property --tint { syntax: "<color>"; inherits: true; initial-value: #f0457f; }
 @property --accent { syntax: "<color>"; inherits: true; initial-value: #d92662; }
 
 :root {
