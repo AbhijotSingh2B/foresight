@@ -7,13 +7,15 @@
 
 <p align="center"><b>A light show for your room that sees the drop coming.</b></p>
 
+<p align="center">Still in early development: expect rough edges, and expect things to change between versions.</p>
+
 <p align="center">
   <a href="#get-it-running">Get it running</a> ·
   <a href="#the-light-styles">Light styles</a> ·
   <a href="#it-listens-it-doesnt-just-react">How it listens</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="https://abhijotsingh2b.github.io/foresight/">Website</a> ·
-  <a href="docs/README.md">Docs</a> ·
+  <a href="https://abhijotsingh2b.github.io/foresight/guide/">Docs</a> ·
   <a href="docs/roadmap.md">What's next</a>
 </p>
 
@@ -165,8 +167,17 @@ npm test                              # all of them
 node modules/web/dev/fake-server.js   # the page with a pretend song, on port 4190
 ```
 
-Making a new light style is a good first project: copy [`modules/show/systems/_template`](modules/show/systems/_template/config.js) and change the drawing. The [docs](docs/README.md) cover the rest.
+Making a new light style is a good first project: copy [`modules/show/systems/_template`](modules/show/systems/_template/config.js) and change the drawing. [How it works](https://abhijotsingh2b.github.io/foresight/guide/how-it-works.html) explains the basics, and the [developer notes](docs/README.md) cover each module.
 
 ## Thanks
 
 Foresight leans on [WLED](https://kno.wled.ge/), [PyAudioWPatch](https://github.com/s0d3s/pyaudiowpatch), [VB-CABLE](https://vb-audio.com/Cable/), [UxPlay](https://github.com/FDH2/UxPlay), [MusicBrainz](https://musicbrainz.org/), [LRCLIB](https://lrclib.net/) and [ws](https://github.com/websockets/ws). None of them is bundled here.
+
+## License
+
+Foresight belongs to its author, and the code is open for you to read, run and change under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). In short:
+
+- **Hobby, study and other non-commercial projects:** free. If you share it or something built on it, pass on the license and the lines in [NOTICE](NOTICE), which credit Foresight and the projects it works with.
+- **Companies and commercial products:** you need a paid license first. [Open an issue](https://github.com/AbhijotSingh2B/foresight/issues) to ask for one.
+
+The license text is what counts; this is only a summary.

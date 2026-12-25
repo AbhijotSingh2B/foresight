@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>How to · Foresight docs</title>
+<meta name="description" content="Short answers for using Foresight: styles, strobe, phone, speakers and segments.">
+<link rel="icon" href="../foresight-logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<main class="guide">
+  <nav aria-label="Docs">
+    <a class="home" href="../"><picture><source media="(prefers-color-scheme: dark)" srcset="../img/banner-dark.svg"><img src="../img/banner-light.svg" alt="Foresight home" width="1200" height="360"></picture></a>
+    <ul>
+      <li><a href="./">Start</a></li>
+      <li><a href="setup.html">Set it up</a></li>
+      <li><a href="how-to.html" aria-current="page">How to</a></li>
+      <li><a href="how-it-works.html">How it works</a></li>
+      <li><a href="fixes.html">Fix a problem</a></li>
+      <li><a href="https://github.com/AbhijotSingh2B/foresight">Code on GitHub</a></li>
+    </ul>
+  </nav>
+  <article>
+<h1>How to</h1>
+  <p class="lead">Short answers for everyday things. Names in bold are what you'll see on the page.</p>
+
+  <h2>The look</h2>
+  <h3>Change the light style</h3>
+  <p>Press <b>Style</b>. Auto picks one from the genre and the sound. If you'd rather keep your own choice for the song that's playing, press <b>Remember for this song</b>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Style</th><th scope="col">Looks like</th><th scope="col">Try it with</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Concert</th><td>One colour held low, with rare big hits</td><td>Rock, long build-ups</td></tr>
+      <tr><th scope="row">Club</th><td>A beam once a bar, halves flashing on the drop</td><td>House, EDM</td></tr>
+      <tr><th scope="row">Drums</th><td>Kicks at the ends, snares in the centre</td><td>Dhol, bhangra, hip-hop</td></tr>
+      <tr><th scope="row">Flow</th><td>Small sparkles on a slow wash</td><td>Slow and romantic songs</td></tr>
+      <tr><th scope="row">Legacy</th><td>The busy first version</td><td>Pop, disco, funk</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Change the colours</h3>
+  <p>Press <b>Colours</b> and pick a theme, or leave it on Auto and the show chooses one to suit the song.</p>
+  <h3>Make it calmer or wilder</h3>
+  <p>Press <b>Levels</b>. Brightness is how bright the strip gets; Energy is how hard it reacts. For finer control, go to Setup, Light details, <b>Tune each light style</b>.</p>
+  <h3 id="strobe">Turn flashes down</h3>
+  <p>Press <b>Flashes</b> and choose Off, Soft or Full. Full allows up to 10 flashes a second and Soft up to 4. Off still allows soft swells, at most 3 a second, so it isn't a promise that the show is safe for someone photosensitive.</p>
+
+  <h2>Play it live</h2>
+  <p>The Strobe, Blackout, Burst and Drop pads take over for a moment. On a keyboard:</p>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Key</th><th scope="col">Does</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>Space</kbd></td><td>Strobe while you hold it</td></tr>
+      <tr><td><kbd>B</kbd></td><td>Blackout while you hold it</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Burst</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Drop</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Tap along when the BPM is wrong</td></tr>
+    </tbody>
+  </table></div>
+  <p>You can also teach it a song. Turn on <b>Let the pads teach song memory</b> in Setup, Music sources. From then on, a drop you trigger with the pad is saved with the song, and <b>That wasn't a drop</b> removes one it got wrong.</p>
+
+  <h2>Phones and speakers</h2>
+  <h3>Control it from a phone</h3>
+  <p>On the PC, go to Setup, Common and turn on <b>Control from a phone</b>. Scan the code with the phone's camera, on the same Wi-Fi. Anyone on that Wi-Fi can then open the page, so turn on <b>Ask for a PIN</b> if you share it.</p>
+  <h3>Play from an iPhone</h3>
+  <p>This uses <a href="https://github.com/FDH2/UxPlay">UxPlay</a>, which you have to build yourself for now. <a href="https://github.com/AbhijotSingh2B/foresight/blob/main/docs/modules/airplay.md">The AirPlay notes</a> say where the show looks for it. Then turn on <b>Receive AirPlay audio</b> in Setup, Music sources, and pick <b>Light show</b> from AirPlay on the phone.</p>
+  <h3>Line the lights up with your speakers</h3>
+  <p>Bluetooth and TV speakers play a little late. Start by telling the <b>Speaker timing</b> card in Start here what you listen on. To fine-tune, go to Setup, Sound and press <b>Sync check</b>: the strip flashes and clicks for 20 seconds while you move the slider until they match. <b>Measure with microphone</b> sets it for you. It listens only for the clicks and records nothing.</p>
+
+  <h2>The strip</h2>
+  <h3>Use two strips, or one that goes round corners</h3>
+  <p>On the PC, go to Setup, Light details, <b>Segments and placement</b>. Each row is a run of LEDs, and the order of the rows is the order the lights travel through the room. <a href="https://github.com/AbhijotSingh2B/foresight/blob/main/docs/segments.md">More about segments</a>.</p>
+  <h3>See how a diffuser would look</h3>
+  <p>Press the strip picture and choose <b>Diffused</b>, or <b>Both</b> to compare.</p>
+
+  <h2>What goes online</h2>
+  <p>Sound is never recorded or saved. Two lookups send song details, and both can be switched off under <b>Song info</b> in Setup, Common: genre (title and artist, to MusicBrainz) and lyrics (title, artist, album and length, to LRCLIB).</p>
+  <footer>Free for hobby and other non-commercial use, with credit. Companies need a paid license: <a href="https://github.com/AbhijotSingh2B/foresight#license">see the license</a>.</footer>
+  </article>
+</main>
+</body>
+</html>
