@@ -384,10 +384,23 @@ test('page against the fake server', async (t) => {
     assert.equal('data-offline' in document.body.attributes, true);
     assert.match(el('banner').children[0].children[0].children[0].textContent, /Lost connection/);
     assert.equal(el('banner').children[0].children.length, 1, 'no way to close this one');
+    assert.equal(el('notes').hidden, false, 'a lost connection opens the card by itself');
+    assert.equal(el('notes-label').textContent, 'Connection lost');
     assert.equal(el('pad-strobe').classes.has('active'), false);
-    const again = await startFakeServer({ port: server.port, count: 40 });
+    const again = await startFakeServer({ port: server.port, count: 40, esp: false });
     await sleep(3500);
     assert.equal('data-offline' in document.body.attributes, false);
+
+    // Now the strip is missing: a button says so, and the card opens only when asked.
+    assert.equal(el('notes-label').textContent, 'LED strip not found');
+    assert.deepEqual([el('notes-open').hidden, el('notes').hidden], [false, true]);
+    el('notes-open').dispatch('click');
+    assert.equal(el('notes').hidden, false);
+    docListeners.keydown.forEach((fn) => fn({ key: 'Escape', target: document.body, preventDefault() {} }));
+    assert.equal(el('notes').hidden, true, 'Escape closes it');
+    el('notes-open').dispatch('click');
+    el('setup-nudge-open').dispatch('click');
+    assert.equal(el('notes').hidden, true, 'it does not lie over Setup');
     again.close();
   });
 });

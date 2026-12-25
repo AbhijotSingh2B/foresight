@@ -60,6 +60,7 @@ export function mount(ctx) {
     paintNotices();
   }
   $('notes-open').addEventListener('click', () => toggle(!open));
+  $('setup-nudge-open').addEventListener('click', () => toggle(false));
   document.addEventListener('pointerdown', (event) => { if (!event.target?.closest?.('#notes, #notes-open')) toggle(false); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') toggle(false); });
   ctx.onSetupNotice = paintNotices;
