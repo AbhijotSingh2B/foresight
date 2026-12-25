@@ -12,6 +12,7 @@
   <a href="#the-light-styles">Light styles</a> ·
   <a href="#it-listens-it-doesnt-just-react">How it listens</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="https://abhijotsingh2b.github.io/foresight/">Website</a> ·
   <a href="docs/README.md">Docs</a> ·
   <a href="docs/roadmap.md">What's next</a>
 </p>
