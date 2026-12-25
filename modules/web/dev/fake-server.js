@@ -245,7 +245,7 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
     const problem = delayMode === 'problem' && delay.on ? 'CABLE Input was not found. Install VB-CABLE, then restart the show.' : '';
     const working = delay.on && !problem;
     return {
-      on: delay.on, seconds: delay.seconds, ready: !problem, active: working && now() > 1,
+      on: delay.on, seconds: delay.seconds, ready: !problem, active: working && now() > 1 ? delay.seconds : 0,
       input: working ? 'CABLE Output (VB-Audio Virtual Cable)' : '', output: working ? 'Speakers (Realtek)' : '', problem,
     };
   }
