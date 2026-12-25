@@ -12,6 +12,7 @@ import * as top from './top/index.js';
 import * as player from './player/index.js';
 import * as lyrics from './lyrics/index.js';
 import * as strip from './strip/index.js';
+import * as waiting from './waiting/index.js';
 import * as pads from './pads/index.js';
 import * as panels from './panels/index.js';
 import * as setup from './setup/index.js';
@@ -97,7 +98,7 @@ function onJson(message) {
   } else each('message', message);
 }
 
-pieces = [top, player, lyrics, strip, pads, panels, setup].flatMap((piece) => piece.mount(ctx));
+pieces = [top, player, lyrics, strip, waiting, pads, panels, setup].flatMap((piece) => piece.mount(ctx));
 wide.addEventListener?.('change', () => {
   each('width', wide.matches);
   ctx.stage.refresh();

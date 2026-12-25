@@ -8,6 +8,7 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 | `core/` | Shared logic: socket, settings, theme, stage (what is open), motion, performance, icons, store |
 | `ui/` | Shared controls: segmented choice, sheet, slider, switch, toast |
 | `top/` `player/` `lyrics/` `strip/` `pads/` | One piece each |
+| `waiting/` | In Delayed mode, counts down to when a pause, skip or jump is heard and lit |
 | `panels/` | The pop-ups, one folder each, and the button row |
 | `setup/` | Setup, one folder per group |
 

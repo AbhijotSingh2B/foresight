@@ -9,7 +9,7 @@ import view from './view.js';
 export function mount(ctx) {
   loadView(view, $('player'));
   const art = createArt({ onPixels: (pixels) => ctx.theme.setCover(pixels) });
-  const transport = createTransport({ send: ctx.send });
+  const transport = createTransport({ send: (message) => { ctx.onMedia?.(); ctx.send(message); } });
   // Other pieces (the lyrics) follow the song and seek in it through this.
   ctx.playback = transport;
 

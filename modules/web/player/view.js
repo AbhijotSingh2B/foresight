@@ -11,7 +11,7 @@ export default `
   </div>
   <div class="scrub" id="scrub" data-idle>
     <input type="range" class="seek" id="seek" min="0" max="0" step="1" value="0" aria-label="Playback position" disabled>
-    <div class="times" aria-hidden="true"><span id="time-now">0:00</span><span class="seek-note" id="seek-note" hidden></span><span id="time-left">-0:00</span></div>
+    <div class="times" aria-hidden="true"><span id="time-now">0:00</span><span class="wait-note" id="wait-note" hidden></span><span class="seek-note" id="seek-note" hidden></span><span id="time-left">-0:00</span></div>
   </div>
   <div class="transport" id="transport" role="group" aria-label="Playback" data-idle>
     <button type="button" id="media-back" aria-label="Back: restart this song, press again for the previous song"><svg class="skip" viewBox="0 0 34 24" aria-hidden="true" focusable="false">${skip}</svg></button>
