@@ -195,6 +195,20 @@ test('page against the fake server', async (t) => {
     assert.equal(el('o-delay-seconds').textContent, '2.3 s');
   });
 
+  await t.test('Delayed mode counts down to when a pause is heard', async () => {
+    assert.equal(el('wait-note').hidden, true, 'nothing on its way');
+    el('media-toggle').dispatch('pointerdown');
+    assert.equal(el('wait-note').hidden, false, 'at once, without waiting for the player');
+    assert.equal(el('wait-note').textContent, 'Reaches you in 3 s');
+    await sleep(700);
+    assert.equal(el('wait-note').textContent, 'Reaches you in 2 s', 'the player confirming it does not start the wait again');
+    assert.equal(el('wait-line').hidden, false);
+    await sleep(1800);
+    assert.ok(el('wait-note').hidden && el('wait-line').hidden, 'gone once it is heard');
+    el('media-toggle').dispatch('pointerdown');
+    await sleep(2500);
+  });
+
   await t.test('delay pill and indicator stay in step with the Setup switch', async () => {
     const radio = (id, index) => el(id).children[index].children[0];
     assert.equal(el('delay-quick').hidden, false);
