@@ -230,3 +230,65 @@ test('a delay per song is saved, limited, and survives looking the song up again
     again.lookup.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+const MUX = { track: { title: 'Test Song', artist: 'Test Band', duration: 180 }, meta: { level: 'line' }, lines: [{ text: 'Fallback made up line', start: 1500 }, { text: 'And another', start: 61_250 }] };
+const isMux = (url) => url.hostname === 'api.lrcmux.dev';
+
+test('lrcmux is asked only when LRCLIB has no timed words, with the title and artist alone', async () => {
+  const found = setup({ fallback: true });
+  await found.play(SONG);
+  assert.ok(!found.calls.some((c) => isMux(c.url)), 'LRCLIB had them');
+
+  const { lookup, calls, play } = setup({ fallback: true, answer: (url) => reply(isMux(url) ? MUX : []) });
+  await play(SONG);
+  const asked = calls.filter((c) => isMux(c.url));
+  assert.equal(asked.length, 1);
+  assert.deepEqual(Object.fromEntries(asked[0].url.searchParams), { artist: 'Test Band', title: 'Test Song', level: 'line' });
+  assert.deepEqual(lookup.current().lines, [{ at: 1.5, text: 'Fallback made up line' }, { at: 61.25, text: 'And another' }]);
+  const count = calls.length;
+  await play({ ...SONG, key: 'again' });
+  assert.equal(calls.length, count, 'the answer is kept');
+});
+
+test('lrcmux: another song is refused, and its failure leaves what LRCLIB found', async () => {
+  const wrong = setup({ fallback: true, answer: (url) => reply(isMux(url) ? { ...MUX, track: { ...MUX.track, artist: 'Other Band' } } : []) });
+  await wrong.play(SONG);
+  assert.equal(wrong.lookup.current().status, 'none');
+
+  const plain = { ...RECORD, syncedLyrics: null };
+  const { lookup, calls, play, clock } = setup({ fallback: true, answer: (url) => (isMux(url) ? reply({}, 429) : reply(url.pathname.endsWith('get') ? plain : [plain])) });
+  await play(SONG);
+  assert.deepEqual([lookup.current().status, lookup.current().plain], ['plain', ['First made up line']]);
+  const count = calls.length;
+  for (let i = 0; i < 3; i++) await play(SONG);
+  assert.equal(calls.length, count, 'not asked over and over');
+  clock.t += 3600_001;
+  await play({ ...SONG, key: 'later' });
+  assert.ok(calls.length > count, 'tried again after an hour');
+});
+
+test('lrcmux covers for LRCLIB while it is down; with nothing from either, it is an error', async () => {
+  const down = (mux) => setup({ fallback: true, answer: (url) => (isMux(url) ? reply(mux, mux ? 200 : 404) : reply({}, 500)) });
+  const covered = down(MUX);
+  await covered.play(SONG);
+  assert.equal(covered.lookup.current().status, 'timed');
+  const asked = covered.calls.length;
+  await covered.play({ ...SONG, key: 'next', title: 'Next Song' });
+  assert.ok(covered.calls.slice(asked).every((c) => isMux(c.url)), 'LRCLIB is left alone while it backs off');
+
+  const none = down(null);
+  await none.play(SONG);
+  assert.equal(none.lookup.current().status, 'error');
+  const count = none.calls.length;
+  await none.play(SONG, 100);
+  assert.equal(none.calls.length, count);
+});
+
+test('switching lrcmux on asks again for songs without timed words; off never asks it', async () => {
+  const { lookup, calls, play } = setup({ answer: (url) => reply(isMux(url) ? MUX : []) });
+  await play(SONG);
+  assert.ok(!calls.some((c) => isMux(c.url)));
+  lookup.fallback = true;
+  await play(SONG);
+  assert.equal(lookup.current().status, 'timed');
+});
