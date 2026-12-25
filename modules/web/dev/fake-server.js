@@ -54,9 +54,12 @@ const artSvg = (id) => {
 };
 // Made-up lines (nobody's song): timed for the first song, words only for the third, none for the others.
 const LINES = ['Streetlights fold into the river', 'We were counting every train', 'Paper maps and borrowed jackets', 'Drawing circles in the rain', '', 'Hold the morning by the handle', 'Let the kettle sing it slow', 'Every window is a lantern', 'Every lantern says hello'];
-const lyricsOf = (key, on) => {
+// Made-up Punjabi and Hindi lines, for the letters and for "unconfirmed timing".
+const INDIC_LINES = ['ਸ਼ਹਿਰ ਦੀਆਂ ਬੱਤੀਆਂ ਜਗਦੀਆਂ', 'ਮੈਂ ਗਿਣਦਾ ਰਿਹਾ ਹਰ ਗੱਡੀ', 'ਕਾਗਜ਼ ਦੇ ਨਕਸ਼ੇ ਤੇ ਉਧਾਰੇ ਕੋਟ', 'ਬਾਰਿਸ਼ ਵਿੱਚ ਗੋਲ ਘੇਰੇ', 'सुबह को हाथ से थामो', 'हर खिड़की एक दीया है', 'हर दीया कुछ कहता है'];
+const lyricsOf = (key, on, useUnconfirmed) => {
   if (!on) return { key, status: 'off', lines: [], plain: [] };
   if (key === 'a') return { key, status: 'timed', lines: Array.from({ length: 27 }, (_, i) => ({ at: 2 + i * 3.2, text: LINES[i % LINES.length] })), plain: [] };
+  if (key === 'b') return { key, status: 'plain', lines: [], plain: INDIC_LINES, unconfirmed: INDIC_LINES.map((text, i) => ({ at: 2 + i * 3.2, text })), useUnconfirmed: Boolean(useUnconfirmed) };
   if (key === 'c') return { key, status: 'plain', lines: [], plain: [...LINES, '', ...LINES] };
   return { key, status: 'none', lines: [], plain: [] };
 };
@@ -78,7 +81,7 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
   const delay = { on: false, seconds: 1.5 };
   // The real strip's count while the (pretend) ESP32 is connected, else the preview strip chosen on the page.
   const preview = { perMetre: 30, metres: 1 };
-  const world = { teachSongs: false, lyrics: true, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, segments: [], timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
+  const world = { teachSongs: false, lyrics: true, useUnconfirmed: false, lyricsScript: 'any', systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, segments: [], timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
   const started = Date.now();
   let count = realCount;
   const segmentsInfo = (ledCount) => ({ list: world.segments, ledCount, showCount: world.segments.length ? world.segments.reduce((sum, s) => sum + s.length, 0) : ledCount, fits: true, read: world.segmentsRead ?? { busy: false, at: 0, source: '', skipped: [], error: '' } });
@@ -279,7 +282,7 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
       power: { limit: world.powerLimit ?? 0, device: 850 },
       system: systemState(),
       genre: { on: world.genre },
-      lyrics: { on: world.lyrics },
+      lyrics: { on: world.lyrics, script: world.lyricsScript },
       teachSongs: world.teachSongs,
       delay: delayState(), volume: { level: world.volume ?? 100, ready: true },
       timing: { ...world.timing, mode: delay.on ? 'delayed' : 'live' },
@@ -295,7 +298,7 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
     for (const ws of clients) if (ws.readyState === 1) ws.send(text);
   }
 
-  const lyricsMessage = () => JSON.stringify({ type: 'lyrics', ...lyricsOf(SONGS[player.index % SONGS.length].key, world.lyrics) });
+  const lyricsMessage = () => JSON.stringify({ type: 'lyrics', ...lyricsOf(SONGS[player.index % SONGS.length].key, world.lyrics, world.useUnconfirmed) });
   let lyricsFor = null;
   function sendLyrics() {
     lyricsFor = player.index;
@@ -368,6 +371,8 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
           break;
         }
         case 'preview': ws.preview = { views: message.views, fps: message.fps }; break;
+        case 'lyricsTiming': world.useUnconfirmed = Boolean(message.on); sendLyrics(); break;
+        case 'lyricsScript': world.lyricsScript = message.script; break;
         case 'lyricsLookup': world.lyrics = Boolean(message.on); sendLyrics(); break;
         case 'genreLookup': world.genre = Boolean(message.on); break;
         case 'segmentsRead':

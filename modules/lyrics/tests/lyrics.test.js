@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LyricsLookup } from '../index.js';
 import { parseLrc, plainLines } from '../lrc.js';
-import { pickMatch, wantedSong } from '../match.js';
+import { artistNames, isMatch, isSameSong, wantedSong } from '../match.js';
+import { readRecords } from '../answer.js';
+import { scriptOf } from '../script.js';
 
 // All words here are made up for the tests.
 const LRC = '[00:01.00] First made up line\n[00:04.50] Second made up line\n[00:08.00]';
@@ -31,14 +33,89 @@ test('parseLrc: order, repeated stamps, word stamps, offset, rubbish', () => {
   assert.deepEqual([parseLrc(null), parseLrc('x'), plainLines(''), plainLines('a\n\nb')], [[], [], [], ['a', '', 'b']]);
 });
 
-test('pickMatch: refuses another artist or length, prefers timed lyrics', () => {
+const PUNJABI = '[00:01.00] ਪਹਿਲੀ ਬਣਾਈ ਸਤਰ\n[00:04.50] ਦੂਜੀ ਬਣਾਈ ਸਤਰ';
+
+test('same song: the title and one artist in common; a match also needs the length', () => {
+  const wanted = wantedSong({ ...SONG, artist: 'Test Band, Guest and Friend' });
+  assert.deepEqual(artistNames('Guest feat. Test Band & Zed'), ['guestfeattestbandandzed', 'guest', 'testband', 'zed']);
+  assert.ok(isMatch(RECORD, wanted), 'the first artist alone is enough');
+  assert.ok(isMatch({ ...RECORD, artistName: 'Friend' }, wanted));
+  assert.ok(!isSameSong({ ...RECORD, artistName: 'Other Band' }, wanted));
+  assert.ok(!isSameSong({ ...RECORD, trackName: 'Other Song' }, wanted));
+  assert.ok(isSameSong({ ...RECORD, duration: 190 }, wanted) && !isMatch({ ...RECORD, duration: 190 }, wanted));
+});
+
+test('readRecords: timed first; another length gives plain words with unconfirmed timing', () => {
   const wanted = wantedSong(SONG);
-  assert.equal(pickMatch([{ ...RECORD, artistName: 'Other Band' }], wanted), null);
-  assert.equal(pickMatch([{ ...RECORD, duration: 190 }], wanted), null);
   const plain = { ...RECORD, syncedLyrics: null };
-  assert.equal(pickMatch([plain, RECORD], wanted), RECORD);
-  assert.equal(pickMatch([{ ...RECORD, artistName: 'Test Band feat. Guest' }], wanted)?.trackName, 'Test Song');
-  assert.equal(pickMatch('rubbish', wanted), null);
+  assert.equal(readRecords([plain, RECORD], wanted).status, 'timed');
+  assert.equal(readRecords([{ ...RECORD, artistName: 'Other Band' }], wanted).status, 'none');
+  assert.equal(readRecords('rubbish', wanted).status, 'none');
+  const far = { ...RECORD, duration: 240, syncedLyrics: '[00:02.00] far' };
+  const near = { ...RECORD, duration: 190, syncedLyrics: '[00:03.00] near' };
+  const got = readRecords([far, near], wanted);
+  assert.deepEqual([got.status, got.plain, got.unconfirmed], ['plain', ['First made up line'], [{ at: 3, text: 'near' }]]);
+  const both = readRecords([plain, near], wanted);
+  assert.deepEqual([both.status, both.unconfirmed.length], ['plain', 1], 'right length, untimed: the other timing is offered');
+  assert.equal(readRecords([{ ...RECORD, instrumental: true, syncedLyrics: null, plainLyrics: null }, near], wanted).status, 'instrumental');
+});
+
+test('readRecords: keeps the other letters too', () => {
+  assert.deepEqual([scriptOf('ਪਹਿਲੀ ਸਤਰ'), scriptOf('पहली पंक्ति oh'), scriptOf('pehli satar'), scriptOf('')], ['native', 'native', 'roman', 'roman']);
+  const got = readRecords([RECORD, { ...RECORD, syncedLyrics: PUNJABI }], wantedSong(SONG));
+  assert.equal(got.lines[0].text, 'First made up line');
+  assert.equal(got.other.lines[0].text, 'ਪਹਿਲੀ ਬਣਾਈ ਸਤਰ');
+});
+
+test('searches again with the first artist, then the title alone', async () => {
+  const song = { ...SONG, artist: 'Test Band, Guest', album: null };
+  const { lookup, calls, play } = setup({ answer: (url) => reply(url.searchParams.get('artist_name') ? [] : [RECORD]) });
+  await play(song);
+  assert.deepEqual(calls.map((c) => c.url.searchParams.get('artist_name')), ['Test Band, Guest', 'Test Band', null]);
+  assert.equal(lookup.current().status, 'timed');
+});
+
+test('unconfirmed timing is offered, switched on per song and remembered', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lyr-'));
+  const file = join(dir, 'lyrics.json');
+  try {
+    const answer = () => reply([{ ...RECORD, duration: 200 }]);
+    const first = setup({ file, answer });
+    await first.play({ ...SONG, album: null });
+    assert.deepEqual([first.lookup.current().status, first.lookup.current().useUnconfirmed, first.lookup.current().unconfirmed.length], ['plain', false, 3]);
+    let changes = 0;
+    first.lookup.on('change', () => changes++);
+    first.lookup.useUnconfirmed(true);
+    assert.deepEqual([first.lookup.current().useUnconfirmed, changes], [true, 1]);
+    first.lookup.close();
+    const again = setup({ file, answer });
+    again.lookup.song({ ...SONG, album: null });
+    assert.deepEqual([again.lookup.current().useUnconfirmed, again.calls.length], [true, 0]);
+    again.lookup.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the chosen letters are shown, and looked for when the first answer lacks them', async () => {
+  const native = { ...RECORD, syncedLyrics: PUNJABI };
+  const { lookup, calls, play } = setup({ script: 'native', answer: (url) => reply(url.pathname.endsWith('get') ? RECORD : [RECORD, native]) });
+  await play(SONG);
+  assert.equal(calls.length, 2);
+  assert.equal(lookup.current().lines[0].text, 'ਪਹਿਲੀ ਬਣਾਈ ਸਤਰ');
+  lookup.script = 'roman';
+  assert.equal(lookup.current().lines[0].text, 'First made up line');
+  lookup.script = 'any';
+  assert.equal(lookup.current().lines[0].text, 'First made up line');
+});
+
+test('"not found" from the old search is asked again; found words are kept', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lyr-'));
+  const file = join(dir, 'lyrics.json');
+  try {
+    writeFileSync(file, JSON.stringify({ version: 1, songs: [['test band|test song|180', { at: 1_000_000, status: 'none' }]] }));
+    const { play, calls } = setup({ file });
+    await play(SONG);
+    assert.equal(calls.length, 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('asks once, after 3 s of playing, and sends only the four fields and the app name', async () => {

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStage } from '../core/stage.js';
 import { FrameJudge, createPerformance } from '../core/performance.js';
-import { heardAt, lineAt, whyNoLyrics } from '../lyrics/follow.js';
+import { heardAt, lineAt, scriptLang, shown, whyNoLyrics } from '../lyrics/follow.js';
 import { moved, orderOf } from '../panels/buttons.js';
 import { slices } from '../panels/colours/index.js';
 import { createDismissed } from '../core/dismissed.js';
@@ -111,4 +111,14 @@ test('a closed notice stays closed until its problem is over or changes', () => 
   } finally {
     globalThis.localStorage = before;
   }
+});
+
+test('unconfirmed timing is followed only once it is switched on', () => {
+  const message = { status: 'plain', lines: [], plain: ['a'], unconfirmed: [{ at: 1, text: 'a' }], useUnconfirmed: false };
+  assert.deepEqual(shown(message), { status: 'plain', lines: [], plain: ['a'] });
+  assert.deepEqual(shown({ ...message, useUnconfirmed: true }), { status: 'timed', lines: message.unconfirmed, plain: [] });
+});
+
+test('a line says which language it is in, for its letters and spacing', () => {
+  assert.deepEqual(['ਸਤਰ ਇੱਕ।', 'पंक्ति', 'a line'].map(scriptLang), ['pa', 'hi', '']);
 });

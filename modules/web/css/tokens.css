@@ -42,8 +42,8 @@
   --quiet: color-mix(in srgb, var(--ink) var(--quiet-share), transparent);
   --quiet-share: 32%;
 
-  --font: -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-large: -apple-system, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font: "Noto Gurmukhi Web", "Noto Devanagari Web", -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-large: "Noto Gurmukhi Web", "Noto Devanagari Web", -apple-system, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --font-code: ui-monospace, "SF Mono", Consolas, monospace;
 
   --radius-art: 0.875rem;

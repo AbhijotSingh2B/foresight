@@ -1,3 +1,6 @@
+/* Shipped so Punjabi and Hindi look the same on every device; other letters fall through to the system font. */
+@font-face { font-family: "Noto Gurmukhi Web"; src: url("../fonts/noto-sans-gurmukhi.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0964-0965, U+0A01-0A76, U+200C-200D, U+25CC; }
+@font-face { font-family: "Noto Devanagari Web"; src: url("../fonts/noto-sans-devanagari.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A830-A839, U+A8E0-A8FF; }
 /* Plain elements and the shared controls (ui/). */
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }

@@ -1,5 +1,5 @@
 import { cleanTitle } from '../genre/clean-title.js';
-import { artistCandidates, normalizeName } from '../genre/musicbrainz.js';
+import { normalizeName } from '../genre/musicbrainz.js';
 
 const LENGTH_SLACK_S = 3;
 
@@ -13,20 +13,25 @@ export function wantedSong(song) {
   return { key: song.key, title: cleaned.title, artist: cleaned.artist, album, duration };
 }
 
-const names = (artist) => artistCandidates(artist).map(normalizeName).filter(Boolean);
+const SEPARATORS = /,|&|;|\/|\+|\bfeat\b\.?|\bft\b\.?|\bfeaturing\b|\bwith\b|\bx\b|\band\b/i;
 
-/** True when a record from LRCLIB is this song: same title and artist, and the same length when we know it. */
-export function isMatch(record, wanted) {
+/** The whole credit and every artist in it, normalized. Players and LRCLIB list different numbers of them. */
+export function artistNames(artist) {
+  const whole = String(artist ?? '').slice(0, 300);
+  return [...new Set([whole, ...whole.split(SEPARATORS)].map(normalizeName).filter(Boolean))];
+}
+
+/** True when a record from LRCLIB is this song: the same title and at least one artist in common. */
+export function isSameSong(record, wanted) {
   if (!record || typeof record !== 'object') return false;
   const title = cleanTitle({ title: record.trackName, artist: record.artistName })?.title ?? record.trackName;
   if (normalizeName(title) !== normalizeName(wanted.title)) return false;
-  const theirs = names(record.artistName);
-  if (!names(wanted.artist).some((name) => theirs.includes(name))) return false;
-  return wanted.duration === null || Math.abs(Number(record.duration) - wanted.duration) <= LENGTH_SLACK_S;
+  const theirs = artistNames(record.artistName);
+  return artistNames(wanted.artist).some((name) => theirs.includes(name));
 }
 
-/** The best record for the song, timed lyrics first, or null. */
-export function pickMatch(results, wanted) {
-  const good = (Array.isArray(results) ? results.slice(0, 40) : []).filter((record) => isMatch(record, wanted));
-  return good.find((r) => r.syncedLyrics) ?? good.find((r) => r.plainLyrics) ?? good.find((r) => r.instrumental) ?? null;
+/** The same song at the same length, when we know it. */
+export function isMatch(record, wanted) {
+  if (!isSameSong(record, wanted)) return false;
+  return wanted.duration === null || Math.abs(Number(record.duration) - wanted.duration) <= LENGTH_SLACK_S;
 }
