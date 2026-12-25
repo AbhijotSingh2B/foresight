@@ -1,7 +1,7 @@
 import { icon } from '../core/icons.js';
 
 export const bar = `
-  <h2 class="brand">Light Show</h2>
+  <h2 class="brand" role="img" aria-label="Foresight light show"></h2>
   <div class="top-end">
     <p class="conn" role="status"><span id="conn-text">Connecting</span><span id="delay-ind" hidden></span></p>
     <button type="button" class="round" id="setup-open" aria-label="Setup">${icon('settings')}</button>

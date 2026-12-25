@@ -25,7 +25,7 @@
 /* "Unconfirmed timing": a small button in the corner, with its note on hover, focus, or just after a press. */
 .lyric-tools { position: sticky; top: 0; z-index: 2; height: 0; }
 .lyric-timing { position: absolute; top: 0; right: 0; width: 2.25rem; height: 2.25rem; }
-.lyric-timing[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.lyric-timing[aria-pressed="true"] { background: var(--main); color: var(--on-main); }
 .lyric-tip { position: absolute; top: 2.625rem; right: 0; width: max-content; max-width: 16rem; padding: 0.5rem 0.75rem; border-radius: var(--radius-small); background: var(--card); color: var(--ink); box-shadow: var(--shadow-bar); font-size: 0.8125rem; line-height: 1.35; visibility: hidden; }
 .lyric-timing:focus-visible + .lyric-tip, .lyric-tip[data-show] { visibility: visible; }
 @media (hover: hover) { .lyric-timing:hover + .lyric-tip { visibility: visible; } }

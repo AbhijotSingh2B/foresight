@@ -1,5 +1,8 @@
 .top { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; }
-.brand { font-size: 1rem; font-weight: 650; }
+/* The logo: a ring of dots (a mask, so it takes the page's pink) and its ball. */
+.brand { --logo: 2.375rem; position: relative; width: var(--logo); height: var(--logo); }
+.brand::before { content: ""; position: absolute; inset: 0; background: linear-gradient(120deg, var(--logo-from), var(--logo-to)); mask: url("logo-ring.svg") center / contain no-repeat; }
+.brand::after { content: ""; position: absolute; left: 74.7%; top: 24.8%; width: 12.2%; height: 12.2%; translate: -50% -50%; border-radius: 50%; background: var(--ink); }
 .top-end, .conn { display: flex; align-items: center; gap: 1rem; }
 .conn { color: var(--dim); font-size: 0.875rem; }
 .conn [data-level="warn"] { color: var(--warn); }
@@ -23,7 +26,7 @@
   .top .round::after { content: ""; position: absolute; inset: -0.375rem; }
 }
 @media (min-width: 64rem) {
-  .brand { font-size: 1.0625rem; }
+  .brand { --logo: 3rem; }
   .notes { display: flex; gap: 0.75rem; }
   .notes > * { flex: 1; }
   .banner { display: grid; align-content: center; }

@@ -10,6 +10,10 @@ import { startFakeServer } from '../dev/fake-server.js';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const realSetTimeout = setTimeout;
 const sleep = (ms) => new Promise((resolve) => realSetTimeout(resolve, ms));
+/** Waits for an answer from the server, however busy the PC is. The check after it says what is missing. */
+const until = async (ready, limit = 5000) => {
+  for (const end = Date.now() + limit; !ready() && Date.now() < end; ) await sleep(20);
+};
 const unrefTimer = (make) => (...args) => make(...args).unref();
 globalThis.setTimeout = unrefTimer(realSetTimeout);
 globalThis.setInterval = unrefTimer(setInterval);
@@ -32,6 +36,7 @@ test('page against the fake server', async (t) => {
   const winListeners = listeners.window;
 
   await import('../main.js');
+  await until(() => elements.get('song-title')?.textContent === 'Midnight Run', 15000); // connected, first state shown
   await sleep(700);
   const el = (id) => elements.get(id) ?? assert.fail(`missing #${id}`);
   const choose = (id, index) => {
@@ -69,12 +74,24 @@ test('page against the fake server', async (t) => {
     el('media-toggle').dispatch('pointerdown');
     el('media-next').dispatch('pointerdown');
     assert.deepEqual(sent, [{ type: 'media', action: 'back' }, { type: 'media', action: 'toggle' }, { type: 'media', action: 'next' }]);
-    await sleep(250);
+    const shows = (label) => until(() => el('media-toggle').getAttribute('aria-label') === label);
+    await shows('Play');
     assert.equal(el('media-toggle').getAttribute('aria-label'), 'Play');
     assert.equal(el('media-toggle').dataset.playing, 'false');
     el('media-toggle').dispatch('pointerdown');
-    await sleep(250);
+    await shows('Pause');
     assert.equal(el('media-toggle').getAttribute('aria-label'), 'Pause');
+    // After 3 s "back" restarts the song, so on a slow PC "next" ended on the second one. The steps below need the first.
+    const first = () => el('song-title').textContent === 'Midnight Run';
+    if (!first()) el('media-back').dispatch('pointerdown');
+    await until(first);
+    assert.ok(first(), 'the first song again');
+  });
+
+  await t.test('the cover can be fetched again', () => {
+    sent.length = 0;
+    el('art-again').dispatch('click');
+    assert.deepEqual(sent, [{ type: 'media', action: 'cover' }]);
   });
 
   await t.test('slider seeks on release only, and arrows nudge 5 s', async () => {
@@ -254,12 +271,13 @@ test('page against the fake server', async (t) => {
 
   await t.test('lyrics show for this song, follow it, and a line can be pressed to go there', async () => {
     assert.equal(document.body.dataset.side, 'lyrics');
+    await until(() => el('lyric-track').children.length > 10);
     const rows = el('lyric-track').children;
     assert.ok(rows.length > 10);
     sent.length = 0;
     rows[3].children[0].dispatch('click');
     assert.equal(sent.at(-1).action, 'seek');
-    await sleep(300);
+    await until(() => rows.some((row) => row.classes.has('on')));
     assert.ok(rows.some((row) => row.classes.has('on')), 'one line is lit');
     el('buttons').children.find((b) => b.id === 'open-lyrics').dispatch('click');
     assert.equal(document.body.dataset.side, 'none');
@@ -288,6 +306,7 @@ test('page against the fake server', async (t) => {
   });
 
   await t.test('Light asks for fewer pictures, and none when the strip is switched off', () => {
+    choose('performance', 1); // on a slow PC, Auto may already be in Light
     sent.length = 0;
     choose('performance', 2);
     assert.deepEqual(sent.filter((m) => m.type === 'preview').at(-1), { type: 'preview', views: [2], fps: 10 });

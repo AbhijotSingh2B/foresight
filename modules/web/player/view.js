@@ -1,9 +1,12 @@
+import { icon } from '../core/icons.js';
+
 const skip = '<path d="M3 4.5v15L16 12zM16 4.5v15L29 12z"/>';
 
 export default `
-  <div class="art" id="art" aria-hidden="true">
-    <svg class="art-note on" id="art-note" viewBox="0 0 100 100" focusable="false"><ellipse cx="37" cy="68" rx="9" ry="7.5"/><ellipse cx="65" cy="62" rx="9" ry="7.5"/><path d="M41 32 74 25v37h-5V38l-23 5v25h-5z"/></svg>
+  <div class="art" id="art">
+    <svg class="art-note on" aria-hidden="true" id="art-note" viewBox="0 0 100 100" focusable="false"><ellipse cx="37" cy="68" rx="9" ry="7.5"/><ellipse cx="65" cy="62" rx="9" ry="7.5"/><path d="M41 32 74 25v37h-5V38l-23 5v25h-5z"/></svg>
     <img class="art-img" id="art-a" alt="" decoding="async"><img class="art-img" id="art-b" alt="" decoding="async">
+    <button type="button" class="art-again" id="art-again" aria-label="Get the cover again" title="Get the cover again">${icon('refresh')}</button>
   </div>
   <div class="meta" id="meta">
     <h1 id="song-title">Waiting for the show</h1>

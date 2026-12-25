@@ -7,12 +7,10 @@ export const MIN_CONTRAST = 4.5;
 
 const HUES = 24;
 const COLOURFUL = 0.012; // average colour strength below which a cover counts as grey
-const LIGHT_ENOUGH = 0.72;
-const DARK_ENOUGH = 0.25;
-const CARD = { light: '#ffffff', dark: '#1c1b1d' };
-const GREY = {
-  light: { base: '#ececee', accent: '#1f1b1d', card: CARD.light },
-  dark: { base: '#060405', accent: '#f2f0f1', card: CARD.dark, tint: '#55525a' },
+/** The page's plain colours, as in css/tokens.css. `grey` is the accent for a cover without a hue. */
+export const PAGE = {
+  light: { base: '#f4f4f5', card: '#ffffff', grey: '#111112' },
+  dark: { base: '#000000', card: '#1c1c1e', grey: '#f2f2f3' },
 };
 
 /** The artwork's address, or null. Only this server's own /art/ paths are ever loaded. */
@@ -42,20 +40,14 @@ export function hslHex(h, s, l) {
 }
 
 /** The accent in this hue that reads on the card and the page: darkened (or lightened, in dark) until it does. */
-export function readableAccent(h, s, { base, card, dark }) {
+export function readableAccent(h, s, dark) {
+  const { base, card, grey } = PAGE[dark ? 'dark' : 'light'];
   const step = dark ? 0.01 : -0.01;
   for (let l = dark ? 0.66 : 0.5; l > 0.05 && l < 0.97; l += step) {
     const hex = hslHex(h, s, l);
-    if (contrastOf(hex, card) >= MIN_CONTRAST && contrastOf(hex, base) >= MIN_CONTRAST) return hex;
+    if ([card, base].every((ground) => contrastOf(hex, ground) >= MIN_CONTRAST)) return hex;
   }
-  return GREY[dark ? 'dark' : 'light'].accent;
-}
-
-/** The light page in this hue. Blue and red look darker than yellow, so each is lightened until text reads on it. */
-function lightBase(h) {
-  let l = 0.88;
-  while (lum(hslHex(h, 0.64, l)) < LIGHT_ENOUGH) l += 0.005;
-  return hslHex(h, 0.64, l);
+  return grey;
 }
 
 /** The hue most of the cover's colour is in, or null when the cover is grey. */
@@ -82,20 +74,8 @@ export function mainHue(pixels) {
   return { h: (Math.atan2(top.y, top.x) * 180 / Math.PI + 360) % 360, s: top.s / top.weight };
 }
 
-/** The dark page's second colour, beside black: as strong as the text above it and the button bars on it allow. */
-function darkTint(h, s) {
-  let l = 0.65;
-  while (lum(hslHex(h, s, l)) > DARK_ENOUGH) l -= 0.005;
-  return hslHex(h, s, l);
-}
-
-/** { base, accent, card, tint (dark only) } for RGBA pixels of a cover. */
-export function coverColours(pixels, dark = false) {
+/** The accent that matches the cover with these RGBA pixels. */
+export function coverAccent(pixels, dark = false) {
   const main = mainHue(pixels);
-  if (!main) return { ...GREY[dark ? 'dark' : 'light'] };
-  const card = dark ? CARD.dark : CARD.light;
-  const s = Math.min(0.78, Math.max(0.55, main.s));
-  const base = dark ? GREY.dark.base : lightBase(main.h);
-  const accent = readableAccent(main.h, s, { base, card, dark });
-  return dark ? { base, card, accent, tint: darkTint(main.h, s) } : { base, card, accent };
+  return main ? readableAccent(main.h, Math.min(0.78, Math.max(0.55, main.s)), dark) : PAGE[dark ? 'dark' : 'light'].grey;
 }

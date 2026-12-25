@@ -20,6 +20,22 @@ export function mount(ctx) {
   // Other pieces (the lyrics) follow the song and seek in it through this.
   ctx.playback = transport;
 
+  const cover = $('art');
+  const again = $('art-again');
+  let hide = null;
+  // Without a mouse, a tap on the artwork shows the button for a moment.
+  cover.addEventListener('click', () => {
+    cover.toggleAttribute('data-show', true);
+    clearTimeout(hide);
+    hide = setTimeout(() => cover.toggleAttribute('data-show', false), 3000);
+  });
+  again.addEventListener('click', () => {
+    again.toggleAttribute('data-turned');
+    ctx.send({ type: 'media', action: 'cover' }); // not through the player: nothing changes in the music
+    art.again();
+    ctx.toast('Getting the cover again.');
+  });
+
   return {
     state(state) {
       const song = songText(state);

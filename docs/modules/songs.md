@@ -3,10 +3,10 @@
 ```js
 const n = new NowPlaying();     // EventEmitter 'change'; n.current = { key, title, artist, album, source, art, duration, position, playing, ... } | null
 n.positionAt(Date.now())        // seconds, or null if unknown
-n.control('toggle' | 'next' | 'back' | 'seek', seconds)  // line sent to the player, or null
+n.control('toggle' | 'next' | 'back' | 'cover' | 'seek', seconds)  // line sent to the player, or null
 ```
 
-`current` also has `seekable`, `canNext`, `canPrev` (from the session's playback controls). `control` writes one line to the watcher's stdin (`toggle`, `next`, `prev`, `seek <100 ns ticks>`), which calls `TryTogglePlayPauseAsync`, `TrySkipNextAsync`, `TrySkipPreviousAsync` or `TryChangePlaybackPositionAsync` on the current session and answers with a fresh snapshot at once (no new PowerShell per press). `back` sends `seek 0` when the song is more than 3 s in (and seekable), otherwise `prev`. A seek sets the position at once and ignores stale reports for 1.5 s. `seek` events (`{ position, key, manual }`) fire for our own seeks and for any jump over 2 s in the player's position. The show loop answers a seek by letting a remembered drop play again, and the refiner drops its partial recording (`seeked()`); the event log gets `Seeked to m:ss`.
+`current` also has `seekable`, `canNext`, `canPrev` (from the session's playback controls). `control` writes one line to the watcher's stdin (`toggle`, `next`, `prev`, `cover` (reads the cover again, as for a new song), `seek <100 ns ticks>`), which calls `TryTogglePlayPauseAsync`, `TrySkipNextAsync`, `TrySkipPreviousAsync` or `TryChangePlaybackPositionAsync` on the current session and answers with a fresh snapshot at once (no new PowerShell per press). `back` sends `seek 0` when the song is more than 3 s in (and seekable), otherwise `prev`. A seek sets the position at once and ignores stale reports for 1.5 s. `seek` events (`{ position, key, manual }`) fire for our own seeks and for any jump over 2 s in the player's position. The show loop answers a seek by letting a remembered drop play again, and the refiner drops its partial recording (`seeked()`); the event log gets `Seeked to m:ss`.
 
 ```js
 const m = new SongMemory(file);

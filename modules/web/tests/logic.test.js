@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { diffusedRows, paintDiffused, spotMap } from '../strip/diffuser.js';
+import { fillWidth, packageSide } from '../strip/strip-art.js';
 import { joinFrames, layoutStacked, toDisplay, decodeFrame, layoutLeds } from '../core/frames.js';
 import { BatchSender, SettingSync } from '../core/sync.js';
 import { keyAction } from '../core/keys.js';
@@ -307,4 +308,20 @@ test('airplayText states', () => {
   assert.match(airplayText({ ...base, status: 'ready' }), /Light show/);
   assert.equal(airplayText({ ...base, status: 'playing', device: 'Abhi iPhone' }), 'Playing from Abhi iPhone.');
   assert.match(airplayText({ ...base, status: 'missing' }), /Not installed.*uxplay\.exe/);
+});
+
+test('Realistic strip: every strip fills the width, its rows lie evenly, and LEDs never touch', () => {
+  for (const [counts, metres, width, height] of [[[30], null, 1100, 64], [[120], 2, 1100, 64], [[60, 60], 1, 300, 80], [[1], null, 300, 64], [[500], null, 300, 64]]) {
+    const layout = layoutStacked(counts, width, height, metres);
+    const { radius, room } = fillWidth(layout, counts, width, height);
+    const { xs, ys } = layout;
+    const side = packageSide(radius);
+    for (let i = 0; i < xs.length; i++) assert.ok(xs[i] >= 0 && xs[i] <= width && ys[i] - side / 2 >= 0 && ys[i] + side / 2 <= height, `LED ${i} of ${counts}`);
+    if (xs.length > 1) {
+      assert.ok(Math.max(...xs) - Math.min(...xs) > width * 0.9, `${counts} fill the bar`);
+      assert.ok(Math.abs(xs[1] - xs[0]) >= side, `${counts} do not touch`);
+    }
+    const rows = [...new Set(ys.subarray(0, counts[0]))].sort((a, b) => a - b);
+    rows.slice(1).forEach((y, i) => assert.ok(Math.abs(y - rows[i] - room) < 0.01, `${counts} rows are ${room} apart`));
+  }
 });

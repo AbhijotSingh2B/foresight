@@ -25,12 +25,13 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 - Notices at the top can be closed (`core/dismissed.js`): one stays closed on that device until its problem is over or says something new.
 
 ## Rules built in
-- Cover colours (`core/cover-colours.js`): hue from a 32 by 32 copy of the artwork; accent and grey text keep 4.5:1 contrast on every cover (tested). No artwork: white and pink.
-- Background (Setup, Page): **Cover and strip** or **Pink**. Cover and strip is a softened, slowly drifting copy of the cover (`player/backdrop.js`, drawn once per song at 48 by 48) under the strip's colours rising from below (`strip/light.js`, 24 cells, about 16 times a second, smoothed so a strobe never flashes the page, clear where the strip is dark). `core/blur.js` makes both dark or pale enough for text (`LIMIT`, tested). Pink is the plain pink page, or black with pink from below. Both only move on the compositor; still in Light and with reduced motion.
+- Colours: black and white. `--main` (black or white) fills what is chosen or pressed; `--accent` (pink) is only for live or switched-on things: switches, ticks, the beat, the countdown, pressed pads, focus, and the logo. Setup can change the accent, also to match the cover (`core/cover-colours.js`: hue from a 32 by 32 copy, 4.5:1 contrast on every cover, tested).
+- A button on the artwork (hover, keyboard, or a tap) gets the cover again.
+- Background (Setup, Page): **Cover and strip** or **Black and white** (also what shows without a cover). Cover and strip is a softened, slowly drifting copy of the cover (`player/backdrop.js`, drawn once per song at 48 by 48) under the strip's colours rising from below (`strip/light.js`, 24 cells, about 16 times a second, smoothed so a strobe never flashes the page, clear where the strip is dark). `core/blur.js` makes both dark or pale enough for text (`LIMIT`, tested). The cover only moves on the compositor; still in Light and with reduced motion.
 - The main page never scrolls: the artwork's row takes what the rest leaves over (`css/layout.css`).
 - Motion goes through `core/motion.js`: transform and opacity only.
 - Performance (`core/performance.js`), per device: Full (strip 40 times a second), Light (10, no animations), Auto (drops to Light after two bad 5 s checks in a row). A hidden page asks for no pictures.
-- Strip looks: Dots draws on the card (in the dark dim LEDs are lifted a little; Realistic is exact); the older looks add light and keep a dark background.
+- Strip looks: Dots draws on a dark bar in both modes (dim LEDs are lifted a little; Realistic is exact: dark boards across the whole bar (`strip/strip-art.js`), each LED lit as a whole); the older looks add light and keep a dark background.
 - Lyrics position is the player's position minus `state.delay.active`.
 
 ## Try and test
