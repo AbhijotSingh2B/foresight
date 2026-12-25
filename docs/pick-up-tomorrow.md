@@ -1,7 +1,7 @@
 # Pick up next (updated 20 Dec 2026)
 
 ## Live on main
-Everything from before, plus (20 Dec, 6ae591c, joined through `join/all`):
+Everything from before, plus (20 Dec, 5d8105a, joined through `join/all`):
 - Speaker picker in Setup, Music sources (up to 4 speakers, 0-500 ms each); UxPlay always plays into CABLE Input, so switching Live/Delayed keeps the phone connected.
 - Seven build-up looks and the hold limit in Concert (`holdCap`, `buildVariety`).
 - Use page with artwork and a soft backdrop, strip size for the preview (30/60/96/144 per m, 1-5 m), preview buttons always showing, a description on every light style on the PC (the phone keeps its short names: its layout was to stay as it was; ask if it should show them too), Setup on one page from 900 px.

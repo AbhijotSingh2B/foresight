@@ -12,6 +12,7 @@
   <a href="#the-light-styles">Light styles</a> ·
   <a href="#it-listens-it-doesnt-just-react">How it listens</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="https://abhijotsingh2b.github.io/foresight/">Website</a> ·
   <a href="docs/README.md">Docs</a> ·
   <a href="docs/roadmap.md">What's next</a>
 </p>
@@ -21,7 +22,10 @@ Play a song on your Windows PC and Foresight plays the LED strip along with it. 
 Most music lights are a little late, because they have to hear a beat before they can show it. Foresight can hold the sound back for a second or so on its way to your speakers. With music you won't notice the wait, but the lights get a head start, so they land on the beat.
 
 <p align="center">
-  <img src="docs/img/use-desktop.png" alt="The control page: the song that's playing, a live picture of the LED strip, light styles, colours and strobe" width="880">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/page-dark.jpg">
+    <img src="docs/img/page-light.png" alt="The control page: album cover, song and controls on the left, lyrics on the right, and a live picture of the LED strip below" width="880">
+  </picture>
 </p>
 
 ## The light styles
@@ -67,7 +71,11 @@ It isn't perfect: fast runs and strummed chords are only partly caught, and a dr
 
 The control page has a built-in visualiser: a live picture of your strip, LED by LED. It works with no strip connected, so you can try any length from 1 to 5 metres and see how it would look, bare or behind a diffuser. With a strip connected, it can also show what the ESP32 says it's displaying, next to what the show planned.
 
-You can also split the strip into [segments](docs/segments.md) to fit the room, keep separate timing for each speaker, and run it all from your phone's browser.
+You can also split the strip into [segments](docs/segments.md) to fit the room, keep separate timing for each speaker, and run it all from your phone's browser. The page takes its colours from the album cover, and shows the lyrics as they're sung when it can find them.
+
+<p align="center">
+  <img src="docs/img/phone.png" alt="The same controls on a phone" width="280">
+</p>
 
 > [!WARNING]
 > **This project flashes lights.** Strobe is on Full by default, which is up to 10 flashes a second. Setting it to Off still allows soft white swells, at most 3 a second. One limiter enforces those numbers, but no limit makes flashing light safe for everyone: if someone in the room is photosensitive, don't run the show.
@@ -101,7 +109,7 @@ npm start
 **3. Open <http://127.0.0.1:4100>** and follow the **Start here** cards. They find the ESP32 on your network, read the number of LEDs, and tell you what to press if something isn't right.
 
 <p align="center">
-  <img src="docs/img/setup-desktop.png" alt="Setup: a card for each check, with what's wrong and the button that fixes it" width="880">
+  <img src="docs/img/setup.png" alt="Setup: a card for each check, with what it found and what to press" width="880">
 </p>
 
 Two extras are worth having:
@@ -135,13 +143,17 @@ The code is plain JavaScript with no build step and one npm package, [`ws`](http
 | `songs`, `refine` | Know what's playing, and study it afterwards |
 | `leds`, `wled`, `layout` | Know the strip, the ESP32 and where it all sits |
 | `airplay` | Lets an iPhone play through the PC |
+| `lyrics` | Finds the words |
 | `server`, `web` | Run the show, and the page that controls it |
 
 ## Your music stays yours
 
 Sound is never recorded or saved. Settings and song memory stay in the `data/` folder on your PC.
 
-One thing does go online: the title and artist of a song, sent to [MusicBrainz](https://musicbrainz.org/) to look up its genre. You can switch that off in Setup, and Auto will go by sound alone.
+Two things do go online, and each has its own switch in Setup:
+
+- **Genre:** the song's title and artist go to [MusicBrainz](https://musicbrainz.org/). Without it, Auto goes by sound alone.
+- **Lyrics:** the title, artist, album and length go to [LRCLIB](https://lrclib.net/), and only while the page is open.
 
 Phone control is off until you turn it on. After that, anyone on your Wi-Fi can open the page unless you set a PIN.
 
@@ -157,4 +169,4 @@ Making a new light style is a good first project: copy [`modules/show/systems/_t
 
 ## Thanks
 
-Foresight leans on [WLED](https://kno.wled.ge/), [PyAudioWPatch](https://github.com/s0d3s/pyaudiowpatch), [VB-CABLE](https://vb-audio.com/Cable/), [UxPlay](https://github.com/FDH2/UxPlay), [MusicBrainz](https://musicbrainz.org/) and [ws](https://github.com/websockets/ws). None of them is bundled here.
+Foresight leans on [WLED](https://kno.wled.ge/), [PyAudioWPatch](https://github.com/s0d3s/pyaudiowpatch), [VB-CABLE](https://vb-audio.com/Cable/), [UxPlay](https://github.com/FDH2/UxPlay), [MusicBrainz](https://musicbrainz.org/), [LRCLIB](https://lrclib.net/) and [ws](https://github.com/websockets/ws). None of them is bundled here.

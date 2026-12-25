@@ -6,6 +6,12 @@
 <meta name="color-scheme" content="light dark">
 <title>Foresight: a light show that sees the drop coming</title>
 <meta name="description" content="Play a song on your Windows PC and Foresight plays your LED strip along with it, on the beat.">
+<link rel="icon" href="foresight-logo.png">
+<meta property="og:title" content="Foresight: a light show that sees the drop coming">
+<meta property="og:description" content="Play a song on your Windows PC and Foresight plays your LED strip along with it, on the beat.">
+<meta property="og:image" content="https://abhijotsingh2b.github.io/foresight/img/page-light.png">
+<meta property="og:url" content="https://abhijotsingh2b.github.io/foresight/">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --bg: #fff; --text: #1a1418; --muted: #6a5b63; --line: #f0dde5; --soft: #fff4f8; --link: #b8245f; }
   @media (prefers-color-scheme: dark) { :root { --bg: #0a0a0b; --text: #f7f2f4; --muted: #b3a6ad; --line: #2f252a; --soft: #171215; --link: #ff9cc2; } }
@@ -19,7 +25,8 @@
   h2 { margin: 5rem 0 0.75rem; font-size: clamp(1.5rem, 3.5vw, 2.125rem); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
   p, ul, ol { max-width: 38rem; }
   .lead { font-size: 1.25rem; line-height: 1.5; color: var(--muted); }
-  .start { display: inline-block; margin: 0.75rem 0 3rem; padding: 0.75rem 1.5rem; border-radius: 999px; background: var(--text); color: var(--bg); font-weight: 600; text-decoration: none; }
+  .start { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 999px; background: var(--text); color: var(--bg); font-weight: 600; text-decoration: none; }
+  .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin: 0.75rem 0 3rem; }
   .shot { border-radius: 0.875rem; }
   .strips { overflow-x: auto; margin-top: 1.5rem; }
   .strips img { min-width: 44rem; }
@@ -46,8 +53,11 @@
 
   <h1>A light show that sees the drop coming.</h1>
   <p class="lead">Play a song on your Windows PC and Foresight plays your LED strip along with it. It can hold the sound back for a second or so, which gives the lights a head start, so they land on the beat.</p>
-  <a class="start" href="#start">Get it running</a>
-  <img class="shot" src="img/use-desktop.png" alt="The control page: the song that's playing, a live picture of the LED strip, light styles, colours and strobe" width="1280" height="900">
+  <p class="links"><a class="start" href="#start">Get it running</a> <a href="https://github.com/AbhijotSingh2B/foresight">See the code on GitHub</a></p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="img/page-dark.jpg">
+    <img class="shot" src="img/page-light.png" alt="The control page: album cover, song and controls on the left, lyrics on the right, and a live picture of the LED strip below" width="1920" height="1140">
+  </picture>
 
   <h2>One song, five ways</h2>
   <p>Each picture is the whole strip, with time running left to right. They come from the real light engine. Pick a style yourself, or let Auto choose from the genre and the sound.</p>
@@ -83,17 +93,17 @@
   <p>You'll need:</p>
   <ul>
     <li>Windows 10 or 11, with <a href="https://nodejs.org/">Node.js</a> 22 or newer</li>
-    <li>Python 3.12 with <a href="https://github.com/s0d3s/pyaudiowpatch">PyAudioWPatch</a>, to hear what the PC is playing (the README has the two commands)</li>
+    <li>Python 3.12 with <a href="https://github.com/s0d3s/pyaudiowpatch">PyAudioWPatch</a>, to hear what the PC is playing (<a href="https://github.com/AbhijotSingh2B/foresight#get-it-running">the README</a> has the two commands)</li>
     <li>An ESP32 running <a href="https://kno.wled.ge/">WLED</a> 16, with an addressable strip such as WS2812B</li>
   </ul>
-  <p>Then, from the project folder:</p>
+  <p>Then <a href="https://github.com/AbhijotSingh2B/foresight/archive/refs/heads/main.zip">download the project</a> and run this in its folder:</p>
   <pre><code>npm install
 npm start</code></pre>
   <p>Open <code>http://127.0.0.1:4100</code> and follow the Start here cards. No strip yet? The visualiser is enough to start.</p>
-  <p>Sound is never saved. Only a song's title and artist go online, to look up its genre, and you can switch that off.</p>
-  <img class="shot" src="img/setup-desktop.png" alt="Setup: a card for each check, with what's wrong and the button that fixes it" width="1280" height="1000" loading="lazy">
+  <p>Sound is never saved. Song details go online for two things: the genre (title and artist, to MusicBrainz) and the lyrics (title, artist, album and length, to LRCLIB). You can switch each one off.</p>
+  <img class="shot" src="img/setup.png" alt="Setup: a card for each check, with what it found and what to press" width="1920" height="1230" loading="lazy">
 
-  <footer>Built with help from WLED, PyAudioWPatch, VB-CABLE, UxPlay, MusicBrainz and ws. None of them is bundled with it.</footer>
+  <footer>Built with help from WLED, PyAudioWPatch, VB-CABLE, UxPlay, MusicBrainz, LRCLIB and ws. None of them is bundled with it.</footer>
 </main>
 </body>
 </html>

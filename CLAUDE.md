@@ -48,7 +48,7 @@ These override any skill or plugin.
 - Concert and Legacy have fingerprint tests; if a change is meant to alter them, say so and update the fingerprint.
 - Personal data stays on this PC (`data/` is not in git). Only song title + artist may go to MusicBrainz, and only through the genre lookup. Title, artist, album and length may go to LRCLIB, only through the lyrics lookup.
 - Page: plain JS, sizes in rem, no emojis, check 1280 wide and 375 (phone).
-- Git: work on a branch, commit with a clear message, don't push (there's no remote).
+- Git: work on a branch, commit with a clear message, don't push unless the owner asks. The GitHub repo (`AbhijotSingh2B/foresight`) is public: no personal paths, addresses or names in files or commit messages.
 
 ## How to add things (modular)
 - A light system: a folder `modules/show/systems/<id>/` with ONE file, `config.js`, default-exporting `{ id, name, description, kind, patterns, sliders: [{ id, label, min, max, step, default, hint }], create(options) }`, plus an `index.js` that re-exports it, listed in `systems/index.js`. Two kinds: `dependent` (a class extending `BaseSystem`, using the shared effects, strobe, limiter and themes: concert, club, drums, flow) and `independent` (its own engine: legacy, and Auto in `modules/pick/config.js`). Copy `systems/_template/config.js`. Easiest of all: a dependent config with no `create` and `look: { effects: [effect ids], strobe: { hits } }` is played by `ConfigSystem`. Sliders arrive as `options.sliders` and `setSliders(values)`; read them with `this.slider(id, fallback)` and make the default give identical output.
