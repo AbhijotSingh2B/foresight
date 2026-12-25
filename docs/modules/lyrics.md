@@ -6,6 +6,7 @@ Finds a song's words at LRCLIB (free, no account). Sends title, artist, album an
 - `new LyricsLookup({ file, fetch, now, enabled, script, version, timeoutMs, waitMs })`; `script` (`any`, `native`, `roman`) picks the letters when both exist. `useUnconfirmed(on)` follows timing from another length, per song.
 - It has `song(song)`, `current()` gives `{ key, status, lines: [{ at, text }], plain }`, events `change` and `problem`, `close()`.
 - `status`: `timed`, `plain`, `instrumental`, `none`, `loading`, `off`, `error`.
+- `shiftSong(ms)` saves this song's delay; `current().shift` gives it.
 - `unconfirmed` is that other timing, sent beside plain words.
 - `lrc.js` reads timed text, `match.js` decides whether a result is the same song, `answer.js` picks what to show, `script.js` tells the letters.
 - Tests: `node --test modules/lyrics/tests/lyrics.test.js`.

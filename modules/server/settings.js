@@ -22,6 +22,7 @@ export const SHOW_DEFAULTS = {
 };
 
 export const MAX_LEDS = 1500;
+export const SHIFT_MAX_MS = 10_000; // lyrics delay, either way
 const DEFAULT_PORT = 4100;
 
 // { systemId: { sliderId: number } } with nothing else; ranges are checked by the show loop, which knows the configs.
@@ -85,6 +86,7 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
     output: saved.output === true,
     genreLookup: saved.genreLookup !== false,
     lyricsLookup: saved.lyricsLookup !== false,
+    lyricsShift: isInt(saved.lyricsShift, -SHIFT_MAX_MS, SHIFT_MAX_MS) ? saved.lyricsShift : 0,
     lyricsScript: ['native', 'roman'].includes(saved.lyricsScript) ? saved.lyricsScript : 'any',
     delay: {
       on: saved.delay?.on === true,
