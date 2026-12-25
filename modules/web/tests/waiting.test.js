@@ -24,9 +24,22 @@ test('the wait counts down once per change, and not at all in Live mode', () => 
   assert.equal(waiting.view(0), null, 'Live mode');
   waiting.press(0, 3);
   assert.deepEqual(waiting.view(0), { text: 'Reaches you in 3 s', share: 0 });
-  waiting.see(400, 3); // the player confirming the press
-  assert.deepEqual(waiting.view(1500), { text: 'Reaches you in 2 s', share: 0.5 });
-  waiting.see(1600, 3); // another change, made in the player
-  assert.equal(waiting.view(1600).text, 'Reaches you in 3 s');
-  assert.equal(waiting.view(4600), null);
+  waiting.see(200, 3); // the player confirming the press
+  assert.deepEqual(waiting.view(1600), { text: 'Reaches you in 2 s', share: 0.5 });
+  waiting.see(1700, 3); // another change, made in the player
+  assert.equal(waiting.view(1700).text, 'Reaches you in 3 s');
+  assert.equal(waiting.view(4700), null);
+});
+
+test('a player that is slow to act on a press makes the wait longer, as the sound is late too', () => {
+  const waiting = new Waiting();
+  waiting.press(0, 3);
+  waiting.see(2000, 3);
+  assert.deepEqual(waiting.view(2000), { text: 'Reaches you in 3 s', share: 0.4 }, 'the line goes on, only slower');
+  assert.equal(waiting.view(4500).text, 'Reaches you in 1 s');
+  assert.equal(waiting.view(5000), null);
+  waiting.press(6000, 3);
+  assert.equal(waiting.view(9500), null, 'no answer yet');
+  waiting.see(9500, 3);
+  assert.deepEqual(waiting.view(9500), { text: 'Reaches you in 3 s', share: 0 }, 'an answer after the count has run out starts it again');
 });
