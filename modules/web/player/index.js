@@ -13,7 +13,7 @@ export function mount(ctx) {
   const art = createArt({
     onPixels(pixels, image) {
       backdrop.set(pixels && image);
-      ctx.theme.setCover(pixels);
+      backdrop.draw();
     },
   });
   const transport = createTransport({ send: (message) => { ctx.onMedia?.(); ctx.send(message); } });

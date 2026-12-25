@@ -7,7 +7,7 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 | `css/` | `tokens.css` (every colour, size, duration), `base.css` (buttons, switches, sliders), `layout.css` (where pieces sit), `backdrop.css` (what lies behind the page) |
 | `core/` | Shared logic: socket, settings, theme, stage (what is open), motion, performance, icons, store |
 | `ui/` | Shared controls: segmented choice, sheet, slider, switch, toast |
-| `top/` `player/` `lyrics/` `strip/` `pads/` | One piece each |
+| `top/` `player/` `lyrics/` `strip/` `pads/` | One piece each. `lyrics/`: `follow.js` (which line, gaps), `dots.js`, `delay.js` (the delay menu) |
 | `waiting/` | In Delayed mode, counts down to when a pause, skip or jump is heard and lit |
 | `panels/` | The pop-ups, one folder each, and the button row |
 | `setup/` | Setup, one folder per group |
@@ -22,12 +22,13 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 - Add a Setup group: a folder in `setup/`, listed in `GROUPS` in `setup/index.js`.
 - A setting: `ctx.settings.bind(key, paint)`, `.edit(key, value)`, `.resettable(key, name, host)`.
 - Server text goes in with `setText`, never as HTML.
-- Notices at the top can be closed (`core/dismissed.js`): one stays closed on that device until its problem is over or says something new.
+- Notices: a small button in the top line says what is wrong and opens a card (`top/index.js`); nothing on the page moves for it. A lost connection opens the card by itself.
+- Notices can be closed (`core/dismissed.js`): one stays closed on that device until its problem is over or says something new.
 
 ## Rules built in
-- Colours: black and white. `--main` (black or white) fills what is chosen or pressed; `--accent` (pink) is only for live or switched-on things: switches, ticks, the beat, the countdown, pressed pads, focus, and the logo. Setup can change the accent, also to match the cover (`core/cover-colours.js`: hue from a 32 by 32 copy, 4.5:1 contrast on every cover, tested).
+- Colours: black and white. `--main` (black or white) fills what is chosen or pressed; `--accent` (pink) is only for live or switched-on things: switches, ticks, the beat, the countdown, pressed pads, focus, and the logo. Setup can change the accent (`core/cover-colours.js` keeps it at 4.5:1, tested); the cover never colours a control.
 - A button on the artwork (hover, keyboard, or a tap) gets the cover again.
-- Background (Setup, Page): **Cover and strip** or **Black and white** (also what shows without a cover). Cover and strip is a softened, slowly drifting copy of the cover (`player/backdrop.js`, drawn once per song at 48 by 48) under the strip's colours rising from below (`strip/light.js`, 24 cells, about 16 times a second, smoothed so a strobe never flashes the page, clear where the strip is dark). `core/blur.js` makes both dark or pale enough for text (`LIMIT`, tested). The cover only moves on the compositor; still in Light and with reduced motion.
+- Background (Setup, Page): **Cover and strip** or **Black and white** (also what shows without a cover). Cover and strip is a softened, still copy of the cover (`player/backdrop.js`, drawn once per song at 48 by 48) under the strip's colours rising from below (`strip/light.js`, 24 cells, 10 times a second, faint, smoothed so a strobe never flashes the page, clear where the strip is dark). `core/blur.js` makes both dark or pale enough for text (`LIMIT`, tested). Nothing in the background moves by itself.
 - The main page never scrolls: the artwork's row takes what the rest leaves over (`css/layout.css`).
 - Motion goes through `core/motion.js`: transform and opacity only.
 - Performance (`core/performance.js`), per device: Full (strip 40 times a second), Light (10, no animations), Auto (drops to Light after two bad 5 s checks in a row). A hidden page asks for no pictures.

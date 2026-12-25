@@ -1,14 +1,13 @@
 import { onAccent } from './color.js';
-import { coverAccent, PAGE, readableAccent } from './cover-colours.js';
+import { PAGE, readableAccent } from './cover-colours.js';
 import { load, save } from './store.js';
 
 export const APPEARANCES = [{ value: 'auto', label: 'Follow device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }];
 /** Behind the page: the cover, softened, with the strip's light; or plain black or white. */
 export const BACKGROUNDS = [{ value: 'cover', label: 'Cover and strip' }, { value: 'plain', label: 'Black and white' }];
-/** 'cover' matches the artwork; pink is the default; the others are fixed hues ({ h, s }). */
+/** Pink is the default; the others are hues ({ h, s }). The cover never colours a control. */
 export const ACCENTS = [
   { value: 'pink', label: 'Pink' },
-  { value: 'cover', label: 'Match the cover' },
   { value: 'blue', label: 'Blue', h: 212, s: 0.8 },
   { value: 'green', label: 'Green', h: 150, s: 0.7 },
   { value: 'graphite', label: 'Graphite', h: 340, s: 0.04 },
@@ -23,7 +22,6 @@ export function createTheme({ media = matchMedia('(prefers-color-scheme: dark)')
   let appearance = pick(APPEARANCES, load('appearance'));
   let accent = pick(ACCENTS, load('accentChoice'));
   let background = pick(BACKGROUNDS, load('background') === 'pink' ? 'plain' : load('background'));
-  let pixels = null; // the cover, or null
 
   const isDark = () => (appearance === 'auto' ? media.matches : appearance === 'dark');
 
@@ -31,8 +29,7 @@ export function createTheme({ media = matchMedia('(prefers-color-scheme: dark)')
     const dark = isDark();
     const mode = dark ? 'dark' : 'light';
     const { h, s } = ACCENTS.find((item) => item.value === accent);
-    const matched = accent === 'cover' && pixels && coverAccent(pixels, dark);
-    const colour = h !== undefined ? readableAccent(h, s, dark) : matched || DEFAULT_ACCENT[mode];
+    const colour = h !== undefined ? readableAccent(h, s, dark) : DEFAULT_ACCENT[mode];
     root.dataset.theme = mode;
     root.dataset.background = background;
     root.style.setProperty('--accent', colour);
@@ -44,10 +41,6 @@ export function createTheme({ media = matchMedia('(prefers-color-scheme: dark)')
   media.addEventListener?.('change', apply);
   apply();
   return {
-    setCover(next) {
-      pixels = next;
-      apply();
-    },
     get appearance() {
       return appearance;
     },

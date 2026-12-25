@@ -18,6 +18,7 @@ const SAVE_DELAY_MS = 2000;
 const FOUND = ['timed', 'plain', 'instrumental'];
 const VERSION = 2; // 1 had a stricter search, so its "nothing found" answers are asked again
 export const SCRIPTS = ['any', 'native', 'roman'];
+export const SHIFT_MAX_MS = 10_000; // how far the words can be moved, earlier or later
 
 /**
  * Finds lyrics on LRCLIB for the song that is playing. Sends only its title, artist, album and length, and the
@@ -81,11 +82,22 @@ export class LyricsLookup extends EventEmitter {
     if (this.#enabled) this.#show(this.#known());
   }
 
+  /** Moves this song's words: positive is later. */
+  shiftSong(ms) {
+    this.#remember(() => ({ shift: clampShift(ms) }));
+  }
+
   /** Follows, or stops following, timing from a version of this song with another length. */
   useUnconfirmed(on) {
+    this.#remember((entry) => this.#variant(entry).unconfirmed && { useUnconfirmed: Boolean(on) });
+  }
+
+  /** Saves what the listener chose for the playing song, once its words are known. */
+  #remember(change) {
     const entry = this.#enabled && this.#wanted && this.#cached(this.#wanted);
-    if (!entry || !this.#variant(entry).unconfirmed) return;
-    entry.useUnconfirmed = Boolean(on);
+    const chosen = entry && ['timed', 'plain'].includes(entry.status) && change(entry);
+    if (!chosen) return;
+    Object.assign(entry, chosen);
     this.#saveSoon();
     this.#show(entry);
   }
@@ -151,7 +163,8 @@ export class LyricsLookup extends EventEmitter {
   #show(answer) {
     const { status, lines = [], plain = [], unconfirmed } = this.#variant(answer);
     const offer = unconfirmed ? { unconfirmed, useUnconfirmed: Boolean(answer.useUnconfirmed) } : {};
-    this.#current = { key: this.#songKey, status, lines, plain, ...offer };
+    const shift = ['timed', 'plain'].includes(status) ? { shift: answer.shift ?? 0 } : {};
+    this.#current = { key: this.#songKey, status, lines, plain, ...shift, ...offer };
     const shown = JSON.stringify(this.#current);
     if (shown === this.#shown) return;
     this.#shown = shown;
@@ -166,7 +179,7 @@ export class LyricsLookup extends EventEmitter {
     try {
       answer = await this.#find(wanted, controller.signal);
       this.#fails = 0;
-      this.#keep(wanted, answer);
+      answer = this.#keep(wanted, answer);
     } catch (error) {
       // Called off because the song changed or lookups were switched off: nothing went wrong.
       const calledOff = controller.signal.aborted && controller.signal.reason?.message !== 'timeout';
@@ -225,10 +238,13 @@ export class LyricsLookup extends EventEmitter {
 
   #keep(wanted, answer) {
     const id = this.#id(wanted);
+    const { shift, useUnconfirmed } = this.#cache.get(id) ?? {}; // the listener's choices outlast a new search
+    const entry = { at: this.#now(), ...answer, ...(shift && { shift }), ...(useUnconfirmed && { useUnconfirmed }) };
     this.#cache.delete(id); // so the newest is last
-    this.#cache.set(id, { at: this.#now(), ...answer });
+    this.#cache.set(id, entry);
     while (this.#cache.size > MAX_SONGS) this.#cache.delete(this.#cache.keys().next().value);
     this.#saveSoon();
+    return entry;
   }
 
   #saveSoon() {
@@ -263,10 +279,13 @@ export class LyricsLookup extends EventEmitter {
   }
 }
 
+const clampShift = (ms) => Math.max(-SHIFT_MAX_MS, Math.min(SHIFT_MAX_MS, Math.round(Number(ms) || 0)));
+
 const timedOk = (lines) => Array.isArray(lines) && lines.every((l) => Number.isFinite(l?.at) && typeof l.text === 'string');
 
 function validEntry(entry) {
   if (!entry || !Number.isFinite(entry.at) || ![...FOUND, 'none'].includes(entry.status)) return false;
+  if (entry.shift !== undefined && entry.shift !== clampShift(entry.shift)) return false;
   if (entry.unconfirmed !== undefined && !timedOk(entry.unconfirmed)) return false;
   if (entry.other !== undefined && !validEntry({ ...entry.other, at: entry.at, other: undefined })) return false;
   if (entry.status === 'timed') return timedOk(entry.lines);

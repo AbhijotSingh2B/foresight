@@ -3,7 +3,7 @@ import { POWER_LIMIT_RANGE } from './power.js';
 import { cleanSpeakers, validSpeakerList } from './speakers.js';
 import { validPreviewStrip } from './preview-strip.js';
 import { cleanSegments, validSegments } from '../layout/index.js';
-import { MAX_LEDS } from './settings.js';
+import { MAX_LEDS, SHIFT_MAX_MS } from './settings.js';
 import { ANSWER_IDS, SPEAKER_KINDS } from './setup-checks.js';
 import { SERVICE_ACTIONS, SERVICE_IDS } from './services.js';
 
@@ -141,6 +141,10 @@ export function parseMessage(data, ledTypes) {
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
     case 'lyricsScript':
       return LYRIC_SCRIPTS.includes(msg.script) ? { type: 'lyricsScript', script: msg.script } : null;
+    case 'lyricsShift': {
+      const ok = ['all', 'song'].includes(msg.scope) && Number.isInteger(msg.ms) && Math.abs(msg.ms) <= SHIFT_MAX_MS;
+      return ok ? { type: 'lyricsShift', scope: msg.scope, ms: msg.ms } : null;
+    }
     case 'remember':
     case 'genreLookup':
     case 'lyricsLookup':

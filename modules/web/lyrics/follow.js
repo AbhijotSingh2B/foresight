@@ -10,8 +10,27 @@ export function lineAt(lines, seconds) {
   return low - 1;
 }
 
-/** Where the listener is in the song: in Delayed mode they hear it later than the player says. */
-export const heardAt = (position, delay) => Math.max(0, position - (Number(delay?.active) || 0));
+/**
+ * Where in the words the listener is: in Delayed mode they hear the song later than the player says, and a lyrics
+ * delay (`shiftMs`, positive is later) moves the words on top of that.
+ */
+export const heardAt = (position, delay, shiftMs = 0) => Math.max(0, position - (Number(delay?.active) || 0) - shiftMs / 1000);
+
+const LONG_GAP_S = 5;
+
+/** The lines with `until` set where nothing is sung for a long time (the intro too), for the filling dots. */
+export function withGaps(lines) {
+  const out = lines.map((line) => ({ ...line }));
+  if (!out.length) return out;
+  if (out[0].text) out.unshift({ at: 0, text: '' });
+  else out[0].at = 0;
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].text || (i > 0 && !out[i - 1].text)) continue;
+    const next = out.slice(i + 1).find((line) => line.text);
+    if (next && next.at - out[i].at >= LONG_GAP_S) out[i].until = next.at;
+  }
+  return out;
+}
 
 /** What to draw: the words from the server, or another version's timing when the listener chose it. */
 export function shown({ status, lines, plain, unconfirmed, useUnconfirmed }) {

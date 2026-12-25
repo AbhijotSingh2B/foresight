@@ -63,13 +63,13 @@ export function currentText(sim) {
 
 export function problems(connection, state) {
   if (connection === 'connecting') return [{ id: 'server', level: 'info', text: 'Connecting to the server.' }];
-  if (connection === 'lost') return [{ id: 'server', level: 'error', text: 'Lost connection to the server. Reconnecting.' }];
+  if (connection === 'lost') return [{ id: 'server', level: 'error', short: 'Connection lost', text: 'Lost connection to the server. Reconnecting.' }];
   const list = [];
   if (state?.audio && !state.audio.ok) {
-    list.push({ id: 'audio', level: 'warn', text: `No PC sound. ${state.audio.message || 'Check the output device.'}` });
+    list.push({ id: 'audio', level: 'warn', short: 'No PC sound', text: `No PC sound. ${state.audio.message || 'Check the output device.'}` });
   }
   if (state?.wled && !state.wled.connected) {
-    list.push({ id: 'esp', level: 'warn', text: 'ESP32 not found, still looking. The simulated strip keeps working.' });
+    list.push({ id: 'esp', level: 'warn', short: 'LED strip not found', text: 'ESP32 not found, still looking. The simulated strip keeps working.' });
   }
   return list;
 }

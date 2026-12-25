@@ -67,7 +67,6 @@
   --quick: 160ms;
   --fade: 320ms;
   --recolour: 900ms;
-  --drift: 26s;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --swap: cubic-bezier(0.2, 0, 0, 1);
   --press: 0.96;

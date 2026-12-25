@@ -8,7 +8,7 @@ const IDLE_COUNT = 30;
 const UNLIT = '#17181c';
 const WALL = '#0a0b0d';
 // How strong the near, middle and far glow are. Realistic LEDs are large: more glow would outshine them.
-const GLOW = { simple: [0.8, 0.7, 0.85], realistic: [0.5, 0.4, 0.35] };
+const GLOW = { simple: [0.8, 0.7, 0.85], realistic: [0.3, 0.3, 0.15] };
 
 function makeCanvas() {
   return document.createElement('canvas');
@@ -136,7 +136,7 @@ export class StripView {
     nearCtx.fillStyle = '#000';
     nearCtx.fillRect(0, 0, near.width, near.height);
     nearCtx.globalCompositeOperation = 'lighter';
-    const haze = Math.max(1, (radius * 3 * scale) / 4);
+    const haze = Math.max(1, (radius * (this.look === 'realistic' ? 1.5 : 3) * scale) / 4);
     for (let i = 0; i < count; i++) {
       const o = i * 3;
       const r = rgb ? rgb[o] : 0;
@@ -306,10 +306,11 @@ StripView.prototype.drawDiodes = function drawDiodes(rgb, count, scale) {
       continue;
     }
     ctx.globalCompositeOperation = 'lighter'; // on top of the glow, so the LED is always the brightest part
+    ctx.globalAlpha = 0.8;
     packagePath(ctx, x, y, side);
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = (Math.max(r, g, b) / 255) * 0.6;
+    ctx.globalAlpha = (Math.max(r, g, b) / 255) * 0.25;
     ctx.drawImage(this.sprite, x - side / 2, y - side / 2, side, side);
     ctx.globalAlpha = 1;
   }

@@ -1,7 +1,7 @@
 // The page's colours from the artwork, the artwork loader (with a small DOM stub) and the strip size words.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MIN_CONTRAST, PAGE, SIZE, artUrl, contrastOf, coverAccent, mainHue } from '../core/cover-colours.js';
+import { MIN_CONTRAST, PAGE, SIZE, artUrl, contrastOf, readableAccent } from '../core/cover-colours.js';
 import { ACCENTS, DEFAULT_ACCENT } from '../core/theme.js';
 import { stripText } from '../panels/strip/strip-size.js';
 
@@ -14,7 +14,7 @@ test('artUrl takes only this server\'s artwork paths', () => {
 
 /** `top` laid over `under`, as strong as `share`. */
 const over = (top, under, share) => `#${[1, 3, 5].map((i) => Math.round(parseInt(top.slice(i, i + 2), 16) * share + parseInt(under.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
-test('accent and text are readable whatever the cover is', () => {
+test('every accent and the text are readable', () => {
   const readable = (dark, accent, name) => {
     const { base, card } = PAGE[dark ? 'dark' : 'light'];
     const [ink, dim] = dark ? ['#ffffff', '#c9c9ce'] : ['#111112', '#5c5c60'];
@@ -26,19 +26,10 @@ test('accent and text are readable whatever the cover is', () => {
   };
   for (const dark of [false, true]) {
     readable(dark, DEFAULT_ACCENT[dark ? 'dark' : 'light'], 'pink');
-    for (let i = 0; i < 216; i++) readable(dark, coverAccent(plain((i % 6) * 51, (Math.floor(i / 6) % 6) * 51, Math.floor(i / 36) * 51), dark), i);
+    for (const { h, s, value } of ACCENTS) if (h !== undefined) readable(dark, readableAccent(h, s, dark), value);
   }
   assert.ok(contrastOf(over('#111112', PAGE.light.base, 0.54), PAGE.light.base) >= 3, 'waiting lyrics on the light page');
   assert.equal(ACCENTS[0].value, 'pink', 'the default comes first');
-});
-
-test('the accent can take the hue of the cover, and stays neutral for a grey one', () => {
-  assert.equal(Math.round(mainHue(plain(255, 0, 0)).h) % 360, 0);
-  assert.equal(Math.round(mainHue(plain(0, 0, 255)).h), 240);
-  for (const grey of [plain(0, 0, 0), plain(255, 255, 255), plain(128, 128, 130), plain(200, 10, 10, 0)]) assert.equal(mainHue(grey), null);
-  const mostlyBlack = plain(8, 8, 8);
-  for (let i = 0; i < 200; i++) mostlyBlack.set([20, 200, 60, 255], i * 4);
-  assert.ok(Math.abs(mainHue(mostlyBlack).h - 133) < 4, 'a bright shape on black decides');
 });
 
 test('artwork is asked for once per song, also when it is slow or broken', async () => {

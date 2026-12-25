@@ -206,3 +206,27 @@ test('answers are kept on this PC across restarts', async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a delay per song is saved, limited, and survives looking the song up again', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lyr-'));
+  const file = join(dir, 'lyrics.json');
+  try {
+    const first = setup({ file });
+    await first.play(SONG);
+    assert.equal(first.lookup.current().shift, 0);
+    let changes = 0;
+    first.lookup.on('change', () => changes++);
+    first.lookup.shiftSong(750);
+    first.lookup.shiftSong(99_000);
+    assert.deepEqual([first.lookup.current().shift, changes], [10_000, 2]);
+    first.lookup.shiftSong(-500);
+    first.lookup.script = 'native'; // looks again for the other letters
+    await first.play(SONG);
+    assert.deepEqual([first.calls.length > 1, first.lookup.current().shift], [true, -500]);
+    first.lookup.close();
+    const again = setup({ file, script: 'native' });
+    again.lookup.song(SONG);
+    assert.equal(again.lookup.current().shift, -500);
+    again.lookup.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

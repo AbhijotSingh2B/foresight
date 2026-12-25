@@ -8,6 +8,7 @@ const DRAWINGS = {
   flashes: ['<circle cx="12" cy="12" r="9.500"/><path d="M13 6.500 8.500 12.800h3.200L11 17.500l4.500-6.300h-3.200z" fill="currentColor" stroke-width="1"/>'],
   refresh: ['<path d="M20 12a8 8 0 1 1-2.400-5.700M20 3.500v4.300h-4.300"/>'],
   tempo: ['<path d="M8 3h8l4 18H4zM12 15l5-8"/>'],
+  shift: ['<path d="M4 8h13m-3-3 3 3-3 3M20 16H7m3-3-3 3 3 3"/>'],
   timing: ['<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],
   lyrics: ['<path d="M4 6h16M4 12h11M4 18h14"/>'],
   strip: ['<path d="M3 12h.01M8 12h.01M13 12h.01M18 12h.01"/>'],

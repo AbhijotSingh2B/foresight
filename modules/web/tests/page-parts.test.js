@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStage } from '../core/stage.js';
 import { FrameJudge, createPerformance } from '../core/performance.js';
-import { heardAt, lineAt, scriptLang, shown, whyNoLyrics } from '../lyrics/follow.js';
+import { heardAt, lineAt, scriptLang, shown, whyNoLyrics, withGaps } from '../lyrics/follow.js';
 import { moved, orderOf } from '../panels/buttons.js';
 import { slices } from '../panels/colours/index.js';
 import { createDismissed } from '../core/dismissed.js';
@@ -119,4 +119,18 @@ test('unconfirmed timing is followed only once it is switched on', () => {
 
 test('a line says which language it is in, for its letters and spacing', () => {
   assert.deepEqual(['ਸਤਰ ਇੱਕ।', 'पंक्ति', 'a line'].map(scriptLang), ['pa', 'hi', '']);
+});
+
+test('a lyrics delay moves the words later, on top of Delayed mode', () => {
+  assert.equal(heardAt(20, { active: 2 }, 500), 17.5);
+  assert.equal(heardAt(20, { active: 0 }, -750), 20.75);
+  assert.equal(heardAt(1, null, 5000), 0);
+});
+
+test('long gaps get dots: the intro and a break, never a short pause or the end', () => {
+  const lines = [{ at: 8, text: 'a' }, { at: 10, text: '' }, { at: 12, text: 'b' }, { at: 14, text: '' }, { at: 16, text: '' }, { at: 30, text: 'c' }, { at: 33, text: '' }];
+  const got = withGaps(lines);
+  assert.deepEqual(got.map((l) => [l.at, l.text, l.until]), [[0, '', 8], [8, 'a', undefined], [10, '', undefined], [12, 'b', undefined], [14, '', 30], [16, '', undefined], [30, 'c', undefined], [33, '', undefined]]);
+  assert.equal(lines[0].at, 8, 'the lines given are left alone');
+  assert.deepEqual(withGaps([{ at: 0, text: '' }, { at: 6, text: 'a' }])[0], { at: 0, text: '', until: 6 });
 });

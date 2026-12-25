@@ -1,18 +1,13 @@
 /* What lies behind the page (Setup, Page, Background): plain black or white, or the cover and the strip. */
 
 /*
- * Cover and strip: a softened copy of the cover that slowly drifts (player/backdrop.js), and the strip's colours rising
+ * Cover and strip: a softened copy of the cover (player/backdrop.js), and the strip's colours rising
  * from below (strip/light.js). Both are tiny pictures, made readable behind text by core/blur.js.
+ * Nothing here moves by itself, so a slow PC has no full-screen layer to redraw all the time.
  */
 .cover-back, .strip-light { display: none; position: fixed; pointer-events: none; }
 [data-background="cover"] :is(.cover-back, .strip-light) { display: block; }
-.cover-back { z-index: -3; inset: -12%; overflow: hidden; animation: cover-drift calc(var(--drift) * 1.5) ease-in-out infinite alternate; }
+.cover-back { z-index: -3; inset: 0; overflow: hidden; }
 .cover-back canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--recolour) linear; }
 .cover-back canvas.on { opacity: 1; }
-.strip-light { z-index: -1; left: -5%; bottom: 0; width: 110%; height: 62%; mask-image: linear-gradient(to top, black, color-mix(in srgb, black 60%, transparent) 14%, color-mix(in srgb, black 22%, transparent) 40%, color-mix(in srgb, black 5%, transparent) 72%, transparent); }
-@keyframes cover-drift { from { transform: translate(-3%, 2%) scale(1.02); } to { transform: translate(3%, -3%) scale(1.14); } }
-
-/* Still, but just as colourful: Light mode, reduced motion, and while Setup covers the page. */
-[data-light] .cover-back { animation: none; will-change: auto; }
-body:has(> .setup:not([hidden])) > .cover-back { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .cover-back { animation: none !important; } }
+.strip-light { z-index: -1; left: -5%; bottom: 0; width: 110%; height: 62%; }

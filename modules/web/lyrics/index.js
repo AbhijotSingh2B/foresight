@@ -2,7 +2,9 @@
 import { $, make, setText } from '../core/dom.js';
 import { loadView } from '../core/markup.js';
 import { enter, leave } from '../core/motion.js';
-import { heardAt, lineAt, scriptLang, shown, whyNoLyrics } from './follow.js';
+import { createLyricsDelay } from './delay.js';
+import { dotsRow, fillDots } from './dots.js';
+import { heardAt, lineAt, scriptLang, shown, whyNoLyrics, withGaps } from './follow.js';
 import view from './view.js';
 
 const NEAR = 2; // lines shown before and after the current one
@@ -24,6 +26,7 @@ export function mount(ctx) {
   const track = $('lyric-track');
   const timing = $('lyric-timing');
   const tip = $('lyric-tip');
+  const shift = createLyricsDelay(ctx, box);
   let tipTimer = null;
   let lyrics = { key: null, status: 'none', lines: [], plain: [] };
   let songKey = null;
@@ -56,7 +59,7 @@ export function mount(ctx) {
     const button = make('button', 'lyric', text);
     button.type = 'button';
     button.addEventListener('click', () => {
-      if (ctx.playback.canSeek) ctx.playback.seekTo(at + (Number(delay?.active) || 0));
+      if (ctx.playback.canSeek) ctx.playback.seekTo(at + (Number(delay?.active) || 0) + shift.total / 1000);
     });
     row.append(button);
     return inItsLanguage(row, text);
@@ -64,8 +67,12 @@ export function mount(ctx) {
 
   function build() {
     words = shown(lyrics);
+    const timed = ready() && words.status === 'timed';
+    if (timed) words = { ...words, lines: withGaps(words.lines) };
+    shift.follow('song', lyrics.shift ?? 0);
+    shift.offer(timed);
     const plainRow = (text) => inItsLanguage(make('li', text ? 'lyric' : 'gap', text), text);
-    rows = !ready() ? [] : words.status === 'timed' ? words.lines.map(timedRow) : words.plain.map(plainRow);
+    rows = !ready() ? [] : timed ? words.lines.map((line) => (line.until ? dotsRow() : timedRow(line))) : words.plain.map(plainRow);
     offerTiming();
     track.replaceChildren(...rows.filter(Boolean));
     track.style.transform = '';
@@ -79,7 +86,9 @@ export function mount(ctx) {
   function follow() {
     if (box.hidden || words.status !== 'timed' || !rows.length) return;
     const position = ctx.playback.position;
-    const at = position === null ? -1 : lineAt(words.lines, heardAt(position, delay));
+    const heard = position === null ? null : heardAt(position, delay, shift.total);
+    const at = heard === null ? -1 : lineAt(words.lines, heard);
+    if (words.lines[at]?.until) fillDots(rows[at], words.lines[at], heard);
     if (at === current) return;
     current = at;
     // In a gap nothing is lit, and the line before it stays in the middle.
@@ -113,9 +122,11 @@ export function mount(ctx) {
     },
     state(state) {
       delay = state.delay;
+      shift.follow('all', state.lyrics?.shift);
       const key = state.song?.key ?? null;
       if (key === songKey) return;
       songKey = key;
+      shift.close();
       build();
     },
     stage(now, before) {

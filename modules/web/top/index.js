@@ -1,4 +1,5 @@
-// The top line: the name, how the strip is doing, Setup, and one line below it when something is wrong.
+// The top line: the logo, how the strip is doing, and Setup. When something is wrong a small button says so; it opens a
+// card with what it means. Nothing on the page moves for it.
 import { $, make, setText } from '../core/dom.js';
 import { createDismissed } from '../core/dismissed.js';
 import { loadView } from '../core/markup.js';
@@ -6,11 +7,13 @@ import { connectionText, delayIndicator, problems } from '../core/status.js';
 import * as view from './view.js';
 
 // What is wrong in bold, then what it means, quieter.
-function bannerLine({ level, text }, onDismiss) {
+function noticeLine({ level, text }, onDismiss) {
   const [, what, rest] = /^(.+?\.)(?: (.+))?$/.exec(text) ?? [null, text, ''];
-  const line = make('p', `banner-line ${level}`);
-  const words = make('span', 'banner-text');
-  words.append(make('strong', '', what), rest ? ` ${rest}` : '');
+  const line = make('p', 'notice');
+  line.dataset.level = level;
+  const words = make('span', 'notice-text');
+  words.append(make('strong', '', what));
+  if (rest) words.append(make('span', 'dim', rest));
   line.append(words);
   if (onDismiss) {
     const close = make('button', 'dismiss');
@@ -31,6 +34,35 @@ export function mount(ctx) {
   let connection = 'connecting';
   let state = null;
   let shownBanner = '';
+  let open = false;
+  let urgent = false;
+  let found = [];
+
+  /** Shows the button for what is wrong, here or in Setup, and the card when it is open. */
+  function paintNotices() {
+    const inSetup = !$('setup-nudge').hidden;
+    const count = found.length + (inSetup ? 1 : 0);
+    if (!count) open = false;
+    const button = $('notes-open');
+    button.hidden = !count;
+    button.dataset.level = urgent ? 'error' : 'warn';
+    button.setAttribute('aria-expanded', String(open || urgent));
+    setText($('notes-label'), found[0]?.short ?? (inSetup ? 'Check setup' : ''));
+    $('notes-count').hidden = count < 2;
+    setText($('notes-count'), String(count));
+    $('conn-text').hidden = found.some((item) => item.short === $('conn-text').textContent);
+    $('notes').hidden = !count || !(open || urgent);
+  }
+
+  function toggle(on) {
+    if (open === on) return;
+    open = on;
+    paintNotices();
+  }
+  $('notes-open').addEventListener('click', () => toggle(!open));
+  document.addEventListener('pointerdown', (event) => { if (!event.target?.closest?.('#notes, #notes-open')) toggle(false); });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') toggle(false); });
+  ctx.onSetupNotice = paintNotices;
 
   function dismiss(problem) {
     dismissed.add(problem);
@@ -53,9 +85,12 @@ export function mount(ctx) {
     const known = connection !== 'connecting' && connection !== 'lost' && state;
     const list = known ? dismissed.open(problems(connection, state)) : problems(connection, state);
     const key = list.map((item) => item.id + item.text).join('|');
+    found = list.filter((item) => item.short);
+    urgent = connection === 'lost';
+    paintNotices();
     if (key === shownBanner) return;
     shownBanner = key;
-    banner.replaceChildren(...list.map((problem) => bannerLine(problem, known ? () => dismiss(problem) : null)));
+    banner.replaceChildren(...list.map((problem) => noticeLine(problem, known ? () => dismiss(problem) : null)));
     banner.hidden = list.length === 0;
     banner.setAttribute('role', connection === 'lost' ? 'alert' : 'status');
   }

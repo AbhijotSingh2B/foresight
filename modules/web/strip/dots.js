@@ -3,7 +3,7 @@ const FULLEST = 0.82; // of the space one LED has
 const EDGE = 12;
 const LIFT = 0.6; // small dots on black look duller than the strip does, so dim ones are lifted; Realistic stays exact
 const HALO = [2.8, 2.3, 1.85, 1.45]; // circles on top of each other, in dot sizes: soft, and far cheaper than a blur
-const HALO_STRENGTH = 0.075;
+const HALO_STRENGTH = 0.04;
 
 /** How many LEDs one dot stands for, so that a long strip still shows separate dots. */
 export const ledsPerDot = (count, width) => Math.max(1, Math.ceil((count * 4) / Math.max(1, width - EDGE * 2)));

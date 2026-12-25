@@ -1,7 +1,7 @@
 // The still parts of the "Realistic strip" look: dark boards that run on past both ends of the bar, with one unlit LED
 // after another. Drawn once per size or LED count onto an offscreen canvas; preview.js adds the live colours.
 const SIDE = 1.45; // an LED's side, for its radius
-const LARGEST = 20;
+const LARGEST = 13;
 export const packageSide = (radius) => Math.max(2, radius * SIDE);
 // Above this density an LED is under about 4 px: draw flat squares, nothing per LED that is costly.
 export const SIMPLE_BELOW = 4;

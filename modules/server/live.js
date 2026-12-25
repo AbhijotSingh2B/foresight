@@ -104,7 +104,7 @@ export class LiveHub {
     const state = { ...this.loop.state(), ledfx: this.guest?.info() ?? { active: false, fps: 0, milliamps: 0 } };
     this.eventLog?.state(state);
     if (this.lyrics) {
-      state.lyrics = { on: this.lyrics.enabled, script: this.lyrics.script };
+      state.lyrics = { on: this.lyrics.enabled, script: this.lyrics.script, shift: this.store?.data.lyricsShift ?? 0 };
       if (this.clients.size > 0) this.lyrics.song(state.song); // looked up only while a page is open to show them
     }
     const forLocal = JSON.stringify({ ...state, phone: this.phone.info(true), airplay: this.airplay?.info() ?? null, speakers: this.speakers?.info() ?? null });
@@ -170,6 +170,7 @@ export class LiveHub {
       case 'genreLookup': if (client.local) this.loop.setGenreLookup(msg.on); break;
       case 'lyricsLookup': if (client.local) this.#setLyrics(msg.on); break;
       case 'lyricsScript': this.#setLyricsScript(msg.script); break;
+      case 'lyricsShift': this.#shiftLyrics(msg.scope, msg.ms); break;
       case 'lyricsTiming': this.lyrics?.useUnconfirmed(msg.on); break;
       case 'preview': client.preview = { views: new Set(msg.views), fps: msg.fps, sentAt: new Map() }; break;
       case 'delay': if (client.local) this.loop.setDelay(msg.on, msg.seconds); break;
@@ -215,6 +216,15 @@ export class LiveHub {
     if (!this.store) return;
     this.store.data.lyricsScript = script;
     this.store.save();
+  }
+
+  #shiftLyrics(scope, ms) {
+    if (!this.lyrics) return;
+    if (scope === 'song') this.lyrics.shiftSong(ms);
+    else if (this.store) {
+      this.store.data.lyricsShift = ms;
+      this.store.save();
+    }
   }
 
   #send(client, value) {

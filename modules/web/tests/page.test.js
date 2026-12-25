@@ -249,7 +249,7 @@ test('page against the fake server', async (t) => {
   });
 
   await t.test('the accent is chosen in Setup, kept, and readable on the card', () => {
-    choose('accent-picker', 2);
+    choose('accent-picker', 1);
     const accent = document.documentElement.style.props['--accent'];
     assert.ok(contrastOf(accent, '#ffffff') >= 4.5, accent);
     assert.equal(localStorage.getItem('lightshow.accentChoice'), '"blue"');
@@ -316,7 +316,7 @@ test('page against the fake server', async (t) => {
     el('paused-switch').checked = true;
     el('paused-switch').dispatch('change');
     choose('performance', 1);
-    assert.equal(sent.filter((m) => m.type === 'preview').at(-1).fps, 40);
+    assert.equal(sent.filter((m) => m.type === 'preview').at(-1).fps, 30);
   });
 
   await t.test('volume shows while the app carries the sound, and sends whole percents', () => {
@@ -361,7 +361,7 @@ test('page against the fake server', async (t) => {
     const view = el('view-switch').children[2].children[0];
     view.checked = true;
     view.dispatch('change');
-    assert.deepEqual(sent, [{ type: 'preview', views: [3], fps: 40 }, { type: 'watch', on: true }]);
+    assert.deepEqual(sent, [{ type: 'preview', views: [3], fps: 30 }, { type: 'watch', on: true }]);
     document.hidden = true;
     docListeners.visibilitychange.forEach((fn) => fn());
     assert.deepEqual(sent.at(-1), { type: 'watch', on: false });

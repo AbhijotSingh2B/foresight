@@ -54,7 +54,7 @@ test('lyrics: sent on joining and on change, looked up only with a page open, sw
     assert.equal(pc.json.at(-1).type, 'lyrics');
     hub.broadcastState();
     assert.equal(lyrics.asked, 1);
-    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, script: 'any' });
+    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, script: 'any', shift: 0 });
     lyrics.emit('change', { key: 'a', status: 'none', lines: [], plain: [] });
     assert.deepEqual(phone.json.at(-1), { type: 'lyrics', key: 'a', status: 'none', lines: [], plain: [] });
     phone.say({ type: 'lyricsLookup', on: false });
@@ -83,7 +83,28 @@ test('lyrics letters and unconfirmed timing: any page may set them, the letters 
     phone.say({ type: 'lyricsScript', script: 'roman' });
     assert.deepEqual([timing, lyrics.script, store.data.lyricsScript, store.saved], [[true], 'roman', 'roman', 1]);
     hub.broadcastState();
-    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, script: 'roman' });
+    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, script: 'roman', shift: 0 });
+  } finally {
+    hub.close();
+    loop.stop();
+  }
+});
+
+test('lyrics delay: overall is saved in settings, the song delay goes to the lyrics', () => {
+  const parse = (message) => parseMessage(JSON.stringify(message), {});
+  assert.deepEqual(parse({ type: 'lyricsShift', scope: 'all', ms: -250 }), { type: 'lyricsShift', scope: 'all', ms: -250 });
+  for (const bad of [{ scope: 'x', ms: 0 }, { scope: 'song', ms: 10_001 }, { scope: 'all', ms: 1.5 }, { scope: 'all' }]) assert.equal(parse({ type: 'lyricsShift', ...bad }), null);
+  const { loop } = makeLoop();
+  const songs = [];
+  const lyrics = Object.assign(new EventEmitter(), { enabled: true, script: 'any', song() {}, shiftSong: (ms) => songs.push(ms), current: () => ({ key: 'a', status: 'none', lines: [], plain: [] }) });
+  const store = { data: { lyricsShift: 0 }, saved: 0, save() { this.saved++; } };
+  const hub = new LiveHub({ loop, phone: { info: () => ({}) }, ledTypes: {}, lyrics, store });
+  try {
+    const phone = join(hub, 'lan');
+    phone.say({ type: 'lyricsShift', scope: 'song', ms: 500 });
+    phone.say({ type: 'lyricsShift', scope: 'all', ms: -250 });
+    hub.broadcastState();
+    assert.deepEqual([songs, store.data.lyricsShift, store.saved, phone.json.at(-1).lyrics.shift], [[500], -250, 1, -250]);
   } finally {
     hub.close();
     loop.stop();
