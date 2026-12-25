@@ -7,7 +7,7 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 | `css/` | `tokens.css` (every colour, size, duration), `base.css` (buttons, switches, sliders), `layout.css` (where pieces sit), `backdrop.css` (what lies behind the page) |
 | `core/` | Shared logic: socket, settings, theme, stage (what is open), motion, performance, icons, store |
 | `ui/` | Shared controls: segmented choice, sheet, slider, switch, toast |
-| `top/` `player/` `lyrics/` `strip/` `pads/` | One piece each |
+| `top/` `player/` `lyrics/` `strip/` `pads/` | One piece each. `lyrics/`: `follow.js` (which line, gaps), `dots.js`, `delay.js` (the delay menu) |
 | `waiting/` | In Delayed mode, counts down to when a pause, skip or jump is heard and lit |
 | `panels/` | The pop-ups, one folder each, and the button row |
 | `setup/` | Setup, one folder per group |

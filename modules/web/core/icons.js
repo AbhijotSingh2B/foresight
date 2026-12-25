@@ -6,6 +6,7 @@ const DRAWINGS = {
   energy: ['<path d="M3 10v4M7.500 6v12M12 3v18M16.500 7v10M21 10v4"/>'],
   bolt: ['<path d="M13.500 2 4.500 13.500H11L9.500 22l10-12H13z"/>', 'solid'],
   tempo: ['<path d="M8 3h8l4 18H4zM12 15l5-8"/>'],
+  shift: ['<path d="M4 8h13m-3-3 3 3-3 3M20 16H7m3-3-3 3 3 3"/>'],
   timing: ['<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],
   lyrics: ['<path d="M4 6h16M4 12h11M4 18h14"/>'],
   strip: ['<path d="M3 12h.01M8 12h.01M13 12h.01M18 12h.01"/>'],
