@@ -2,7 +2,6 @@
 // This sees such a change and works out how long is left; index.js shows it.
 
 const JUMP_SECONDS = 3; // players report their position loosely; a smaller step is not a jump
-const SAME_CHANGE_MS = 2500; // the player confirms a press within this time
 
 /** Whether the music was changed between two looks at the player, `seconds` apart: another song, a pause, or a jump. */
 export function changed(before, after, seconds) {
@@ -22,10 +21,13 @@ export class Waiting {
     this.#start(now, delaySeconds, true);
   }
 
-  /** The player changed. Its own report of a press a moment ago does not start the wait again. */
+  /**
+   * The player changed. The sound is late by the delay from here on, not from the press: a player that was slow to act
+   * on the press makes that wait longer. Any other change starts a new wait.
+   */
   see(now, delaySeconds) {
     const last = this.#change;
-    if (last?.unconfirmed && now - last.at < SAME_CHANGE_MS) last.unconfirmed = false;
+    if (last?.unconfirmed && this.view(now)) Object.assign(last, { lasts: now - last.at + delaySeconds * 1000, unconfirmed: false });
     else this.#start(now, delaySeconds, false);
   }
 

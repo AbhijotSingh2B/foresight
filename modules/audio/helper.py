@@ -987,12 +987,14 @@ class Session:
         elif not self.settings.via_cable():
             want, fallback = 'loop', False
         else:
-            limit = max(CABLE_SILENT_AFTER, self.settings.seconds + 0.5)
+            # After a pause the speakers go on for the delay (and a speaker's own, up to MAX_SPEAKER_MS): that is
+            # the cable's sound too. Only sound later than that comes from an app that plays past the cable.
+            limit = max(CABLE_SILENT_AFTER, self.settings.seconds + 1.0)
             cable_heard = now - self.audible['cable'] < 0.1
             if fallback:
                 if cable_heard:
                     want, fallback = 'cable', False
-            elif now - self.audible['cable'] >= limit and now - self.audible['loop'] < LOOP_AUDIBLE_WITHIN:
+            elif self.audible['loop'] - self.audible['cable'] >= limit and now - self.audible['loop'] < LOOP_AUDIBLE_WITHIN:
                 want, fallback = 'loop', True
             else:
                 want = 'cable'

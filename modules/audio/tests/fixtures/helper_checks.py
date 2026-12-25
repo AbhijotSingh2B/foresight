@@ -204,6 +204,15 @@ def logic():
     loop2.sound()
     sess2.drain(now)
     check('2 s of cable silence is not enough', sess2.active == 'cable')
+    # after a pause the speakers still play what the delay holds: that is not an app playing past the cable
+    paused, _, _, *_ = make(on=True, seconds=3.0)
+    for name, last in (('cable', 100.0), ('loop', 103.3)):   # a measured pause, with a speaker a little late
+        paused.audible[name] = last
+    paused.choose(103.6)
+    check('the end of the delayed sound after a pause is not a fallback', paused.active == 'cable' and not paused.fallback)
+    paused.audible['loop'] = 104.1
+    paused.choose(104.1)
+    check('sound that goes on past the delay is', paused.active == 'loop' and paused.fallback)
     # silence everywhere is not a reason to switch
     sess2.audible['cable'] = now - 10
     sess2.audible['loop'] = now - 10
