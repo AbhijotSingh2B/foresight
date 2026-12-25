@@ -31,7 +31,7 @@ export function createArt({ onPixels = () => {} } = {}) {
     shown = null;
     note.classList.add('on');
     for (const image of images) image.classList.remove('on');
-    onPixels(null);
+    onPixels(null, null);
   }
 
   function show(path) {
@@ -45,7 +45,7 @@ export function createArt({ onPixels = () => {} } = {}) {
       images[front].classList.remove('on');
       note.classList.remove('on');
       front = next;
-      onPixels(sample(image));
+      onPixels(sample(image), image);
     };
     image.onerror = () => {
       if (mine === token) showNote();

@@ -20,6 +20,7 @@ export class El {
     for (const node of nodes) if (node instanceof El) node.parent = this;
     this.children.push(...nodes);
   }
+  prepend(...nodes) { this.append(...nodes); }
   replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
   remove() {}
   setAttribute(k, v) { this.attributes[k] = String(v); }
@@ -42,6 +43,8 @@ const drawing = new Proxy({}, {
   get(target, name) {
     if (name in target) return target[name];
     if (name === 'createLinearGradient' || name === 'createRadialGradient') return () => ({ addColorStop() {} });
+    if (name === 'createImageData') return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+    if (name === 'getImageData') return (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
     return (...args) => { if (name in drawCalls) drawCalls[name]++; return args; };
   },
   set: (target, name, value) => { target[name] = value; return true; },

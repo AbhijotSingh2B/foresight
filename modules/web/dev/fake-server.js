@@ -1,5 +1,6 @@
 // Development stand-in for the real server: serves this folder and speaks the /live contract with moving data.
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -102,6 +103,10 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
   async function serveFile(req, res) {
     const path = new URL(req.url, 'http://x').pathname;
     const art = /^\/art\/(dusk|dark|white|bright)$/.exec(path);
+    if (art && process.env.COVER) {
+      res.writeHead(200, { 'content-type': 'image/png' }); // a real picture to try, given by its path
+      return res.end(readFileSync(process.env.COVER));
+    }
     if (art) {
       res.writeHead(200, { 'content-type': 'image/svg+xml' });
       return res.end(artSvg(art[1]));

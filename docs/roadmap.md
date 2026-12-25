@@ -31,6 +31,7 @@ Ideas for the show, big and small. Nothing here is promised, and the order doesn
 - Test the iPhone remote fully in Safari.
 - Make it obvious when a pad is overriding the automatic show.
 - Move the page to Preact, but only if plain JavaScript gets hard to grow.
+- A show-around guide: a short tour on the first visit that points at the main controls (the strip preview, the menus, the pads, Setup). Can be skipped, and started again from Setup.
 
 ## Hardware
 

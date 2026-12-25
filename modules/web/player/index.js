@@ -3,12 +3,19 @@ import { $, setText } from '../core/dom.js';
 import { loadView } from '../core/markup.js';
 import { songText } from '../core/status.js';
 import { createArt } from './art.js';
+import { createCoverBackdrop } from './backdrop.js';
 import { createTransport } from './transport.js';
 import view from './view.js';
 
 export function mount(ctx) {
   loadView(view, $('player'));
-  const art = createArt({ onPixels: (pixels) => ctx.theme.setCover(pixels) });
+  const backdrop = createCoverBackdrop();
+  const art = createArt({
+    onPixels(pixels, image) {
+      backdrop.set(pixels && image);
+      ctx.theme.setCover(pixels);
+    },
+  });
   const transport = createTransport({ send: ctx.send });
   // Other pieces (the lyrics) follow the song and seek in it through this.
   ctx.playback = transport;
@@ -24,6 +31,7 @@ export function mount(ctx) {
       art.apply(state.song);
       transport.apply(state);
     },
+    theme: () => backdrop.draw(),
     tick: (now) => transport.tick(now),
   };
 }

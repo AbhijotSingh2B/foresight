@@ -1,11 +1,23 @@
 /* DRAFT: three layouts to choose from, by data-look on <html>. The two that lose go away again. */
 .strip-light { display: none; }
-[data-look="3"][data-theme="dark"] body::before, [data-look="3"][data-theme="dark"] body::after { display: none; }
-[data-look="3"] .strip-light { display: block; position: fixed; z-index: -1; left: -5%; bottom: 0; width: 110%; height: 62%; opacity: 0.95; pointer-events: none; mask-image: linear-gradient(to top, black, rgb(0 0 0 / 0.6) 14%, rgb(0 0 0 / 0.22) 40%, rgb(0 0 0 / 0.05) 72%, transparent); }
+[data-mix][data-theme="dark"] body::before, [data-mix][data-theme="dark"] body::after { opacity: 0; }
+[data-mix]:not([data-cover-back])[data-theme="dark"] body::before { opacity: 0.45; }
+[data-mix][data-theme="dark"] { --dim: color-mix(in srgb, white 88%, transparent); --quiet-share: 58%; }
+.cover-back { position: fixed; z-index: -2; inset: -12%; overflow: hidden; display: none; pointer-events: none; }
+[data-mix] .cover-back { display: block; animation: cover-drift calc(var(--drift) * 1.5) ease-in-out infinite alternate; }
+.cover-back canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1200ms linear; }
+.cover-back canvas.on { opacity: 1; }
+@keyframes cover-drift { from { transform: translate(-3%, 2%) scale(1.02); } to { transform: translate(3%, -3%) scale(1.14); } }
+[data-light] .cover-back { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cover-back { animation: none !important; } }
+[data-mix] .strip-light { display: block; position: fixed; z-index: -1; left: -5%; bottom: 0; width: 110%; height: 62%; opacity: 0.95; pointer-events: none; mask-image: linear-gradient(to top, black, color-mix(in srgb, black 60%, transparent) 14%, color-mix(in srgb, black 22%, transparent) 40%, color-mix(in srgb, black 5%, transparent) 72%, transparent); }
 
 @media (min-width: 64rem) {
-  :is([data-look="1"], [data-look="3"]) { --art-size: clamp(14rem, 100dvh - 24.5rem, 42rem); }
-  :is([data-look="1"], [data-look="3"]) .app { display: grid; grid-template: "brand nav end" 4.75rem "notes notes notes" auto "mid mid mid" minmax(0, 1fr) "strip strip strip" auto "scrub scrub scrub" auto "meta play pads" auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 1.5rem; width: 100%; height: 100dvh; min-height: 38rem; padding: 0 2.5rem 1.25rem; position: relative; }
+  [data-look] .notes { display: flex; gap: 0.75rem; align-items: stretch; }
+  [data-look] .notes > * { flex: 1; }
+  [data-look] .banner { display: grid; align-content: center; }
+  [data-look] .banner[hidden], [data-look] .nudge[hidden] { display: none; }
+  :is([data-look="1"], [data-look="3"]) .app { display: grid; grid-template: "brand nav end" 4.75rem "notes notes notes" auto "mid mid mid" minmax(0, 1fr) "strip strip strip" auto "scrub scrub scrub" auto "meta play pads" auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 1.5rem; width: 100%; height: 100dvh; min-height: 26rem; padding: 0 2.5rem 1.25rem; position: relative; }
   :is([data-look="1"], [data-look="3"]) :is(.top, .stage, .player, .dock) { display: contents; }
   :is([data-look="1"], [data-look="3"]) :is(.app, .stage, .player, .dock, .pads) > * { grid-column: auto; }
   :is([data-look="1"], [data-look="3"]) .app {
@@ -13,9 +25,9 @@
     & .top-end { grid-area: end; justify-self: end; }
     & .buttons { grid-area: nav; }
     & .notes { grid-area: notes; }
-    & .art { grid-area: mid; justify-self: center; margin: 0; border-radius: 1.25rem; }
+    & .art { grid-area: mid; justify-self: center; width: auto; height: min(100%, 42rem, 44vw); aspect-ratio: 1; margin: 0; border-radius: 1.25rem; }
     & .lyrics { grid-area: mid; align-self: stretch; margin: 0 0 0 calc(50% + 2.5rem); }
-    & .lyric { font-size: clamp(2rem, 3.1vw, 3.25rem); }
+    & .lyric { font-size: clamp(1.5rem, min(3.1vw, 5.4dvh), 3.25rem); }
     & .strip { grid-area: strip; margin: 1.5rem 0 1rem; }
     & .scrub { grid-area: scrub; display: flex; align-items: center; gap: 0.875rem; margin-bottom: 0.75rem; }
     & .times { display: contents; }
@@ -31,11 +43,11 @@
     & .pop { pointer-events: auto; left: calc(50% - 13.4375rem); bottom: auto; top: 4.5rem; max-height: calc(100% - 14rem); transform-origin: 50% 0; }
     & .pad-notes { bottom: calc(100% + var(--strip-height) + 4.25rem); }
   }
-  :is([data-look="1"], [data-look="3"]) body:not([data-side="none"]) .art { justify-self: start; margin-inline-start: max(0rem, calc((50% - var(--art-size)) * 0.7)); }
+  :is([data-look="1"], [data-look="3"]) body:not([data-side="none"]) .art { justify-self: end; margin-inline-end: calc(50% + 2.5rem); }
   :is([data-look="1"], [data-look="3"]) body[data-side="panel"] .art { justify-self: center; margin: 0; }
   [data-look="3"] .app { --strip-height: 3rem; }
 
-  [data-look="2"] .app { display: grid; grid-template: "end" 4.75rem "notes" auto "lyrics" minmax(0, 1fr) "meta" auto "scrub" auto "play" auto "strip" auto "dock" auto / minmax(0, 1fr); width: 100%; height: 100dvh; min-height: 40rem; padding: 0 2.5rem 1.5rem calc(46vw + 2.5rem); position: relative; }
+  [data-look="2"] .app { display: grid; grid-template: "end" 4.75rem "notes" auto "lyrics" minmax(0, 1fr) "meta" auto "scrub" auto "play" auto "strip" auto "dock" auto / minmax(0, 1fr); width: 100%; height: 100dvh; min-height: 32rem; padding: 0 2.5rem 1.5rem calc(46vw + 2.5rem); position: relative; }
   [data-look="2"] :is(.stage, .player) { display: contents; }
   [data-look="2"] .app {
     & > *, & .stage > *, & .player > * { grid-column: auto; }
@@ -57,12 +69,15 @@
     & .pad-notes { bottom: calc(100% + var(--strip-height) + 5.25rem); }
   }
 }
+[data-look] .lyrics:not([data-kind="plain"]) { mask-image: linear-gradient(to bottom, transparent, black 14%, black 86%, transparent); }
+/* Phone: the page is exactly as tall as the window, and the artwork (or the words) takes what is left over. */
 @media (max-width: 63.99rem) {
-  :is([data-look="1"], [data-look="3"]) body[data-side="none"] { --art-size: min(100vw - 2.5rem, 100dvh - 27.5rem, 27.5rem); }
-  :is([data-look="1"], [data-look="3"]) body[data-side="none"] .app { align-content: space-between; height: 100dvh; min-height: 36rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); }
-  :is([data-look="1"], [data-look="3"]) body[data-side="none"] .meta h1 { font-size: 1.75rem; }
-  [data-look="2"] body[data-side="none"] .app { align-content: space-between; height: 100dvh; min-height: 36rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); }
-  [data-look="2"] body[data-side="none"] .art { width: 100vw; height: min(100vw + 2rem, 100dvh - 25rem); margin: -2.75rem -1.25rem 0; justify-self: start; border-radius: 0; box-shadow: none; mask-image: linear-gradient(to bottom, black 62%, transparent); }
+  [data-look] body:not([data-side="panel"]) .app { height: 100dvh; min-height: 30rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); grid-template-rows: auto auto minmax(0, 1fr); }
+  [data-look] .panels { position: absolute; }
+  [data-look] body[data-side="none"] .art { width: auto; height: min(100% - 1rem, 100vw - 2.5rem, 27.5rem); aspect-ratio: 1; align-self: center; margin: 0; }
+  [data-look] body[data-side="none"] .meta h1 { font-size: 1.75rem; }
+  [data-look] body[data-side="lyrics"] .lyrics { height: auto; min-height: 0; contain: size; }
+  [data-look="2"] body[data-side="none"] .art { width: 100vw; height: calc(100% + 3.75rem); max-height: 110vw; margin: -3.75rem -1.25rem 0; justify-self: start; align-self: start; aspect-ratio: auto; border-radius: 0; box-shadow: none; mask-image: linear-gradient(to bottom, black 62%, transparent); }
   [data-look="2"] body[data-side="none"] .top { position: relative; z-index: 1; }
   [data-look="2"] body[data-side="none"] .meta { margin-top: -2.25rem; position: relative; }
   [data-look="2"] body[data-side="none"] .meta h1 { font-size: 2.125rem; }
