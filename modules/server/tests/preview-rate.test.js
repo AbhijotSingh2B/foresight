@@ -43,7 +43,7 @@ test('10 a second is close to 10 a second', () => {
 
 test('lyrics: sent on joining and on change, looked up only with a page open, switched from the PC only and saved', () => {
   const { loop } = makeLoop();
-  const lyrics = Object.assign(new EventEmitter(), { enabled: true, asked: 0, song() { this.asked++; }, current: () => ({ key: 'a', status: 'loading', lines: [], plain: [] }) });
+  const lyrics = Object.assign(new EventEmitter(), { enabled: true, script: 'any', asked: 0, song() { this.asked++; }, current: () => ({ key: 'a', status: 'loading', lines: [], plain: [] }) });
   const store = { data: {}, saved: 0, save() { this.saved++; } };
   const hub = new LiveHub({ loop, phone: { info: () => ({}) }, ledTypes: {}, lyrics, store });
   try {
@@ -54,13 +54,36 @@ test('lyrics: sent on joining and on change, looked up only with a page open, sw
     assert.equal(pc.json.at(-1).type, 'lyrics');
     hub.broadcastState();
     assert.equal(lyrics.asked, 1);
-    assert.deepEqual(phone.json.at(-1).lyrics, { on: true });
+    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, script: 'any' });
     lyrics.emit('change', { key: 'a', status: 'none', lines: [], plain: [] });
     assert.deepEqual(phone.json.at(-1), { type: 'lyrics', key: 'a', status: 'none', lines: [], plain: [] });
     phone.say({ type: 'lyricsLookup', on: false });
     assert.equal(lyrics.enabled, true, 'a phone cannot switch it');
     pc.say({ type: 'lyricsLookup', on: false });
     assert.deepEqual([lyrics.enabled, store.data.lyricsLookup, store.saved], [false, false, 1]);
+  } finally {
+    hub.close();
+    loop.stop();
+  }
+});
+
+test('lyrics letters and unconfirmed timing: any page may set them, the letters are saved', () => {
+  const parse = (message) => parseMessage(JSON.stringify(message), {});
+  assert.deepEqual(parse({ type: 'lyricsScript', script: 'native' }), { type: 'lyricsScript', script: 'native' });
+  assert.equal(parse({ type: 'lyricsScript', script: 'greek' }), null);
+  assert.equal(parse({ type: 'lyricsTiming', on: 'yes' }), null);
+  const { loop } = makeLoop();
+  const timing = [];
+  const lyrics = Object.assign(new EventEmitter(), { enabled: true, script: 'any', song() {}, useUnconfirmed: (on) => timing.push(on), current: () => ({ key: 'a', status: 'plain', lines: [], plain: [] }) });
+  const store = { data: {}, saved: 0, save() { this.saved++; } };
+  const hub = new LiveHub({ loop, phone: { info: () => ({}) }, ledTypes: {}, lyrics, store });
+  try {
+    const phone = join(hub, 'lan');
+    phone.say({ type: 'lyricsTiming', on: true });
+    phone.say({ type: 'lyricsScript', script: 'roman' });
+    assert.deepEqual([timing, lyrics.script, store.data.lyricsScript, store.saved], [[true], 'roman', 'roman', 1]);
+    hub.broadcastState();
+    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, script: 'roman' });
   } finally {
     hub.close();
     loop.stop();

@@ -29,6 +29,9 @@ export default `
     <p class="hint" id="genre-hint">Sends only the title and artist to MusicBrainz, so Auto can pick a better style.</p>
     <div class="with-reset"><label class="switch"><span class="switch-text">Find lyrics online</span><input type="checkbox" role="switch" id="lyrics-switch" aria-describedby="lyrics-hint"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-lyricsLookup"></span></div>
     <p class="hint" id="lyrics-hint">Sends the title, artist, album and length to LRCLIB while this page is open.</p>
+    <p class="switch-text" id="lyric-script-label">Lyrics letters</p>
+    <div class="seg-group groove" id="lyric-script"></div>
+    <p class="hint">Used when a song has both.</p>
   </section>
 <section class="rows" id="pc-only" aria-labelledby="h-pc" hidden>
     <h3 class="h" id="h-pc">Phone remote</h3>

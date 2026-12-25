@@ -15,6 +15,7 @@ const PADS = [...HOLD_PADS, 'burst', 'drop'];
 export const PREVIEW_VIEWS = [1, 2, 3, 4];
 export const PREVIEW_RATES = [0, 10, 40];
 const STROBE_MODES = ['off', 'soft', 'full'];
+const LYRIC_SCRIPTS = ['any', 'native', 'roman'];
 const NAME = /^[\w .-]{1,40}$/;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const isHost = (v) => typeof v === 'string' && IPV4.test(v) && v.split('.').every((n) => Number(n) <= 255);
@@ -138,9 +139,12 @@ export function parseMessage(data, ledTypes) {
       return typeof msg.kind === 'string' && Object.hasOwn(SPEAKER_KINDS, msg.kind) ? { type: 'setupSpeaker', kind: msg.kind } : null;
     case 'system':
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
+    case 'lyricsScript':
+      return LYRIC_SCRIPTS.includes(msg.script) ? { type: 'lyricsScript', script: msg.script } : null;
     case 'remember':
     case 'genreLookup':
     case 'lyricsLookup':
+    case 'lyricsTiming':
     case 'teachSongs':
     case 'output':
     case 'syncCheck':
