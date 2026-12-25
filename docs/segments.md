@@ -2,7 +2,7 @@
 
 One straight strip? You can skip this page. Segments are for everything else: a second strip, a strip folded round a TV, runs on different walls, or LEDs you want left dark.
 
-On the PC, open the page, go to Setup, Lights, and open "Segments and placement". The phone page doesn't have it.
+On the PC, open the page, go to Setup, Light details, and open "Segments and placement". The phone page doesn't have it.
 
 ## What a segment is
 

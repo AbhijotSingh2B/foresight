@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>How it works · Foresight docs</title>
+<meta name="description" content="The basic architecture of Foresight: from the sound on a PC to the LEDs, and where each part lives in the code.">
+<link rel="icon" href="../foresight-logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<main class="guide">
+  <nav aria-label="Docs">
+    <a class="home" href="../"><picture><source media="(prefers-color-scheme: dark)" srcset="../img/banner-dark.svg"><img src="../img/banner-light.svg" alt="Foresight home" width="1200" height="360"></picture></a>
+    <ul>
+      <li><a href="./">Start</a></li>
+      <li><a href="setup.html">Set it up</a></li>
+      <li><a href="how-to.html">How to</a></li>
+      <li><a href="how-it-works.html" aria-current="page">How it works</a></li>
+      <li><a href="fixes.html">Fix a problem</a></li>
+      <li><a href="https://github.com/AbhijotSingh2B/foresight">Code on GitHub</a></li>
+    </ul>
+  </nav>
+  <article>
+<h1>How it works</h1>
+  <p class="lead">One program on your PC does the thinking. The ESP32 only shows the colours it's sent.</p>
+
+  <h2>From song to strip</h2>
+  <ol class="flow">
+    <li><b>Hear</b>A small Python helper picks up what the PC is playing.</li>
+    <li><b>Listen</b>The analyser finds beats, drums, notes, build-ups and drops, about 94 times a second.</li>
+    <li><b>Choose</b>Auto picks a light style from the genre and the sound.</li>
+    <li><b>Draw</b>The style works out a colour for every LED, 40 times a second.</li>
+    <li><b>Limit</b>The flash limiter holds back any flash over the limit.</li>
+    <li><b>Send</b>The colours go over Wi-Fi to the ESP32, and to the page as a preview.</li>
+  </ol>
+  <img class="shot" src="../img/hearing.svg" alt="What the engine hears in a test track: bands of sound, marks for hats, snares, kicks and notes, the mood, and a line where it heard the drop" width="1200" height="540" loading="lazy">
+  <p class="note">The Listen step, drawn from the engine's own output for a computer-made track.</p>
+
+  <h2>Why the lights can be early</h2>
+  <p>Sound-reactive lights are late by nature: they can't show a beat until they've heard it. In Delayed mode the music goes into a virtual cable first. The show hears it straight away, but your speakers get it about a second and a half later. That gap is enough to see a drop coming and have the lights ready.</p>
+  <p>It also remembers. After a song has played through, the show maps its beats, parts and drops, and uses that map the next time.</p>
+
+  <h2>Flashes have one gate</h2>
+  <p>Every style, pad and strobe pattern goes through the same limiter just before the colours are sent. It counts flashes for the whole strip and for each part of it, so a new style can't go past the limit by accident.</p>
+
+  <h2>Where things live</h2>
+  <p>It's plain JavaScript on Node.js, with one npm package and no build step. <code>main.js</code> starts everything, and each job is a folder in <code>modules/</code>. Most can be missing without stopping the rest.</p>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Folder</th><th scope="col">Job</th></tr></thead>
+    <tbody>
+      <tr><td><code>audio</code></td><td>Hears the PC, and delays the sound</td></tr>
+      <tr><td><code>listen</code></td><td>Beats, tempo, build-ups, drops and notes</td></tr>
+      <tr><td><code>pick</code>, <code>genre</code></td><td>Choose a style for Auto</td></tr>
+      <tr><td><code>show</code></td><td>Light styles, themes, strobe and the flash limiter</td></tr>
+      <tr><td><code>leds</code>, <code>wled</code>, <code>layout</code></td><td>The strip, the ESP32, and how the strip is laid out</td></tr>
+      <tr><td><code>songs</code>, <code>refine</code>, <code>lyrics</code></td><td>What's playing, what's remembered, and the words</td></tr>
+      <tr><td><code>airplay</code></td><td>Sound from an iPhone</td></tr>
+      <tr><td><code>server</code>, <code>web</code></td><td>Run the 40-a-second loop, and the page that controls it</td></tr>
+    </tbody>
+  </table></div>
+  <p>The page talks to the server over a websocket. The ESP32 gets its colours by DDP, a simple network format WLED understands. Settings and song memory are files in <code>data/</code> on your PC.</p>
+
+  <h2>Make your own light style</h2>
+  <p>You can make one without writing any drawing code:</p>
+  <ol>
+    <li>Copy <code>modules/show/systems/_template</code> to a new folder named after your style.</li>
+    <li>In its <code>config.js</code>, change the id, name and description, and list the effects you want.</li>
+    <li>Add it to <code>modules/show/systems/index.js</code> and restart the show.</li>
+  </ol>
+  <pre><code>look: { effects: ['pulse', 'wave'], strobe: { hits: true } }</code></pre>
+  <p><a href="https://github.com/AbhijotSingh2B/foresight/blob/main/modules/show/systems/_template/config.js">The template</a> explains each line. For the details of any module, see <a href="https://github.com/AbhijotSingh2B/foresight/blob/main/docs/README.md">the developer notes</a>.</p>
+  <footer>Free for hobby and other non-commercial use, with credit. Companies need a paid license: <a href="https://github.com/AbhijotSingh2B/foresight#license">see the license</a>.</footer>
+  </article>
+</main>
+</body>
+</html>

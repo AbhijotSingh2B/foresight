@@ -1,0 +1,56 @@
+:root { --bg: #fff; --text: #1a1418; --muted: #6a5b63; --line: #f0dde5; --soft: #fff4f8; --link: #b8245f; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0a0a0b; --text: #f7f2f4; --muted: #b3a6ad; --line: #2f252a; --soft: #171215; --link: #ff9cc2; } }
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--text); font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+main { width: min(66rem, 100% - 2.5rem); margin: 0 auto; padding: 1.5rem 0 4rem; }
+a { color: var(--link); text-underline-offset: 0.2em; }
+img { display: block; width: 100%; height: auto; }
+h1 { max-width: 17ch; margin: 1rem 0 1.25rem; font-size: clamp(2.25rem, 6.5vw, 4.25rem); line-height: 1.05; letter-spacing: -0.03em; text-wrap: balance; }
+h2 { margin: 5rem 0 0.75rem; font-size: clamp(1.5rem, 3.5vw, 2.125rem); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+p, ul, ol { max-width: 38rem; }
+.lead { font-size: 1.25rem; line-height: 1.5; color: var(--muted); }
+.start { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 999px; background: var(--text); color: var(--bg); font-weight: 600; text-decoration: none; }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin: 0.75rem 0 3rem; }
+.shot { border-radius: 0.875rem; }
+.strips { overflow-x: auto; margin-top: 1.5rem; }
+.strips img { min-width: 44rem; }
+.note { margin-top: 0.75rem; color: var(--muted); font-size: 0.9375rem; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.75rem 2.5rem; margin: 2rem 0 0; }
+dt { font-weight: 650; }
+dd { margin: 0.25rem 0 0; color: var(--muted); }
+.warning { margin-top: 5rem; padding: 1.5rem 1.75rem; border-radius: 0.875rem; background: var(--soft); }
+.warning h2 { margin: 0; font-size: 1.25rem; letter-spacing: 0; }
+.warning p { margin: 0.5rem 0 0; }
+pre { max-width: 38rem; overflow-x: auto; padding: 1rem 1.25rem; border-radius: 0.875rem; background: var(--soft); }
+code { font: 0.9375rem/1.6 ui-monospace, "Cascadia Code", Consolas, monospace; }
+li { margin: 0.375rem 0; }
+footer { margin-top: 5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9375rem; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+
+/* Docs pages */
+.early { max-width: 38rem; margin: 0 0 1.5rem; padding: 0.75rem 1.25rem; border-radius: 0.875rem; background: var(--soft); font-size: 0.9375rem; }
+.guide { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 3rem; }
+.guide h1 { margin-top: 0; font-size: clamp(2rem, 5vw, 3rem); }
+.guide h2 { margin-top: 3rem; font-size: 1.5rem; }
+.guide .warning { margin-top: 3rem; }
+.guide .warning h2 { margin: 0; font-size: 1.25rem; }
+.guide h3 { margin: 2rem 0 0.25rem; font-size: 1.125rem; }
+.guide .home { display: block; max-width: 12rem; margin-bottom: 1.5rem; }
+.guide nav ul { margin: 0; padding: 0; list-style: none; }
+.guide nav li { margin: 0; }
+.guide nav li a { display: block; padding: 0.5rem 0; color: var(--muted); text-decoration: none; }
+.guide nav li a:hover { color: var(--link); }
+.guide nav [aria-current] { color: var(--text); font-weight: 650; }
+.flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 0.75rem; max-width: none; margin: 1.5rem 0; padding: 0; list-style: none; counter-reset: step; }
+.flow li { margin: 0; padding: 1rem 1.125rem; border-radius: 0.875rem; background: var(--soft); font-size: 0.9375rem; line-height: 1.45; counter-increment: step; }
+.flow b { display: block; font-size: 1.0625rem; }
+.flow b::before { content: counter(step) ". "; color: var(--link); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; max-width: 46rem; }
+th, td { padding: 0.625rem 1.25rem 0.625rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+kbd { padding: 0.125rem 0.5rem; border: 1px solid var(--line); border-radius: 0.375rem; background: var(--soft); font: inherit; font-size: 0.9375rem; }
+@media (max-width: 48rem) {
+  .guide { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .guide nav ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+}

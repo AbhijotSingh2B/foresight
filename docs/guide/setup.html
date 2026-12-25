@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Set it up · Foresight docs</title>
+<meta name="description" content="What you need and how to install Foresight on a Windows PC.">
+<link rel="icon" href="../foresight-logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<main class="guide">
+  <nav aria-label="Docs">
+    <a class="home" href="../"><picture><source media="(prefers-color-scheme: dark)" srcset="../img/banner-dark.svg"><img src="../img/banner-light.svg" alt="Foresight home" width="1200" height="360"></picture></a>
+    <ul>
+      <li><a href="./">Start</a></li>
+      <li><a href="setup.html" aria-current="page">Set it up</a></li>
+      <li><a href="how-to.html">How to</a></li>
+      <li><a href="how-it-works.html">How it works</a></li>
+      <li><a href="fixes.html">Fix a problem</a></li>
+      <li><a href="https://github.com/AbhijotSingh2B/foresight">Code on GitHub</a></li>
+    </ul>
+  </nav>
+  <article>
+<h1>Set it up</h1>
+  <p class="lead">You can try the show with nothing but a Windows PC. The strip can come later.</p>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>Windows 10 or 11</li>
+    <li>An ESP32 with <a href="https://kno.wled.ge/">WLED</a> 16 on it, on the same Wi-Fi as the PC</li>
+    <li>An LED strip WLED can drive one light at a time, such as WS2812B, with a power supply to match</li>
+  </ul>
+  <p>Set the strip up in WLED first: the LED type, how many there are, and the current limit. Foresight reads these and never changes WLED's settings.</p>
+
+  <h2>Install and start</h2>
+  <ol>
+    <li><a href="https://github.com/AbhijotSingh2B/foresight/archive/refs/heads/main.zip">Download the project</a> and unzip it.</li>
+    <li>Open <code>Foresight.bat</code>. It checks for Node.js, Python and the rest, and asks before it installs anything.</li>
+    <li>When the show starts, open <code>http://127.0.0.1:4100</code> on the same PC.</li>
+    <li>Work through the <b>Start here</b> cards. They look for your ESP32, ask how dense the strip is, and tell you what to press.</li>
+  </ol>
+  <img class="shot" src="../img/setup.png" alt="Setup: a card for each check, with what it found and what to press" width="1920" height="1230" loading="lazy">
+  <p class="note">Rather use a terminal? <a href="https://github.com/AbhijotSingh2B/foresight#get-it-running">The README has the commands</a>.</p>
+
+  <h2>Give the lights a head start</h2>
+  <p>This step is optional, and it makes the biggest difference. In Delayed mode the show holds the music back for about a second and a half, so it knows what's coming.</p>
+  <ol>
+    <li>Install <a href="https://vb-audio.com/Cable/">VB-CABLE</a>, a free virtual sound cable, and restart the show.</li>
+    <li>In Windows Settings, go to System, Sound, Volume mixer. Set Spotify or your browser to <b>CABLE Input</b>.</li>
+    <li>On the page, open Setup, Common, and turn on <b>Delay the sound so it lines up with the lights</b>.</li>
+  </ol>
+  <p>Video sent this way will be out of step with its sound. For films, set the app back to your normal speakers.</p>
+
+  <h2>No strip yet?</h2>
+  <p>Press the strip picture on the page to choose a length and how many LEDs per metre. To see it move without music, go to Setup, Music sources and press <b>Play demo track</b>.</p>
+  <footer>Free for hobby and other non-commercial use, with credit. Companies need a paid license: <a href="https://github.com/AbhijotSingh2B/foresight#license">see the license</a>.</footer>
+  </article>
+</main>
+</body>
+</html>

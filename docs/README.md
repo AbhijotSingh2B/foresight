@@ -1,6 +1,6 @@
-# Docs
+# Developer notes
 
-New here? The [main README](../README.md) gets you from nothing to a running show. This page is for what comes after.
+These are working notes for people changing the code. To set up or use the show, read [the docs](https://abhijotsingh2b.github.io/foresight/guide/).
 
 ## Using the show
 

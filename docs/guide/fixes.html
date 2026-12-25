@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fix a problem · Foresight docs</title>
+<meta name="description" content="What to check when the Foresight lights are dark, late or not connecting.">
+<link rel="icon" href="../foresight-logo.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<main class="guide">
+  <nav aria-label="Docs">
+    <a class="home" href="../"><picture><source media="(prefers-color-scheme: dark)" srcset="../img/banner-dark.svg"><img src="../img/banner-light.svg" alt="Foresight home" width="1200" height="360"></picture></a>
+    <ul>
+      <li><a href="./">Start</a></li>
+      <li><a href="setup.html">Set it up</a></li>
+      <li><a href="how-to.html">How to</a></li>
+      <li><a href="how-it-works.html">How it works</a></li>
+      <li><a href="fixes.html" aria-current="page">Fix a problem</a></li>
+      <li><a href="https://github.com/AbhijotSingh2B/foresight">Code on GitHub</a></li>
+    </ul>
+  </nav>
+  <article>
+<h1>Fix a problem</h1>
+  <p class="lead">Look at Setup, <b>Start here</b> first. It checks most of this for you and puts problems at the top.</p>
+
+  <h2>The strip</h2>
+  <h3>It can't find the ESP32</h3>
+  <p>Check that it has power and is on the same Wi-Fi as the PC, then press <b>Find my ESP32</b>.</p>
+  <h3>The preview moves but the strip doesn't</h3>
+  <p>Press the strip picture and check that <b>Stream the show to the strip</b> is on. If it is, something else may be controlling WLED, such as its own app. Press <b>Reconnect DDP</b> in Start here. The Foresight window also has a Troubleshoot button for the ESP32.</p>
+
+  <h2>The sound</h2>
+  <h3>The lights stay dark while music plays</h3>
+  <p>Windows may be blocking the show from hearing the cable. In Windows Settings, go to Privacy &amp; security, Microphone, and turn on <b>Microphone access</b> and <b>Let desktop apps access your microphone</b>. Then press <b>Check again</b>.</p>
+  <h3>Delayed mode says nothing is playing</h3>
+  <p>In the Windows Volume mixer, set your music app to <b>CABLE Input</b>.</p>
+  <h3>It says CABLE Output is muted</h3>
+  <p>Press Win+R and run <code>mmsys.cpl</code>. Under Recording, double-click CABLE Output, open Levels, and unmute it.</p>
+
+  <h2>The timing</h2>
+  <h3>Lights and music don't line up</h3>
+  <p>In Delayed mode, use <a href="how-to.html">Sync check</a>. In Live mode the lights can't run ahead of the sound, so a little lateness is normal.</p>
+  <h3>The BPM is wrong, or a drop comes early</h3>
+  <p>Tap <kbd>T</kbd> along with the beat to correct the tempo for a minute. Drops can still be missed or called early the first time a song plays, most often after a quiet intro.</p>
+
+  <h2>Phones</h2>
+  <h3>The page won't open on the phone</h3>
+  <p>The phone must be on the same Wi-Fi. If it is, check that Windows Firewall isn't blocking Node.js and that the Wi-Fi is set to Private.</p>
+  <h3>AirPlay doesn't show up</h3>
+  <p>Allow it in Windows Firewall and set the Wi-Fi to Private.</p>
+
+  <h2>Still stuck?</h2>
+  <p><a href="https://github.com/AbhijotSingh2B/foresight/issues">Open an issue on GitHub</a>. Say what you expected, what happened, and what Start here shows. Leave out PINs and anything else private.</p>
+  <footer>Free for hobby and other non-commercial use, with credit. Companies need a paid license: <a href="https://github.com/AbhijotSingh2B/foresight#license">see the license</a>.</footer>
+  </article>
+</main>
+</body>
+</html>
