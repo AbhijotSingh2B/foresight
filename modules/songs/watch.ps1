@@ -55,8 +55,26 @@ function Get-Snapshot($session) {
     }
 }
 
-# Cover image: asked for once when the song changes, never waited for. Each tick only checks whether the
-# open has finished (about 8 ticks at most), then reads at most $maxArt bytes and sends one { art, title, artist } line.
+# Cover image: asked for when the song changes, never waited for. Each tick only checks whether the open has finished
+# (about 8 ticks at most), then reads at most $maxArt bytes and sends one { art, title, artist } line.
+# Chrome changes the title first and the picture seconds later, so the first picture can be the last song's. It is asked
+# for again this many seconds after the change, and sent again only when it is another picture.
+$artChecks = 1, 2, 3, 5, 8, 13, 20, 30
+
+function Update-Art($snapshot, $now) {
+    $key = "$($snapshot.title)|$($snapshot.artist)|$([math]::Round($snapshot.duration))"
+    if ($key -ne $script:lastArtKey) {
+        $script:lastArtKey = $key
+        $script:artSince = $now
+        $script:artNext = 0
+        $script:sentArt = $null
+        Start-Art $snapshot
+    } elseif ($script:artNext -lt $artChecks.Count -and $null -eq $script:artTask -and ($now - $script:artSince).TotalSeconds -ge $artChecks[$script:artNext]) {
+        $script:artNext++
+        Start-Art $snapshot
+    }
+}
+
 function Start-Art($snapshot) {
     $script:artTask = $null
     if ($null -eq $script:thumbnail) { return }
@@ -92,7 +110,10 @@ function Step-Art {
         }
         $net.Dispose()
         if ($got -gt 0) {
-            Write-Line ([pscustomobject]@{ art = [Convert]::ToBase64String($buffer, 0, $got); title = $script:artTitle; artist = $script:artArtist } | ConvertTo-Json -Compress)
+            $art = [Convert]::ToBase64String($buffer, 0, $got)
+            if ($art -ceq $script:sentArt) { return }
+            $script:sentArt = $art
+            Write-Line ([pscustomobject]@{ art = $art; title = $script:artTitle; artist = $script:artArtist } | ConvertTo-Json -Compress)
         }
     } catch { }
 }
@@ -120,8 +141,7 @@ while (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) {
         if ($session) {
             $snapshot = Get-Snapshot $session
             $line = $snapshot | ConvertTo-Json -Compress
-            $artKey = "$($snapshot.title)|$($snapshot.artist)|$([math]::Round($snapshot.duration))"
-            if ($artKey -ne $script:lastArtKey) { $script:lastArtKey = $artKey; Start-Art $snapshot }
+            Update-Art $snapshot (Get-Date)
         }
     } catch {
         $manager = $null

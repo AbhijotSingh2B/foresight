@@ -26,3 +26,26 @@ test('a cover Windows hands over arrives whole', { skip: process.platform !== 'w
   assert.deepEqual([cover.title, cover.artist], ['A', 'B']);
   assert.ok(Buffer.from(cover.art, 'base64').equals(readFileSync(picture)));
 });
+
+test('a picture the player swaps after the song changed is sent too, and the same one only once', { skip: process.platform !== 'win32' }, () => {
+  const second = join(import.meta.dirname, '..', '..', '..', 'docs', 'img', 'page-light.png');
+  const run = spawnSync('powershell.exe', ['-NoProfile', '-Command', '-'], {
+    encoding: 'utf8', timeout: 60_000, env: { ...process.env, TEST_PICTURE: picture, TEST_SECOND: second },
+    input: `& {\n${functions}
+      $fileType = [Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
+      $referenceType = [Windows.Storage.Streams.RandomAccessStreamReference,Windows.Storage.Streams,ContentType=WindowsRuntime]
+      $old, $new = $env:TEST_PICTURE, $env:TEST_SECOND | ForEach-Object { $referenceType::CreateFromFile((Wait-WinRT ($fileType::GetFileFromPathAsync($_)) $fileType)) }
+      $song = [pscustomobject]@{ title = 'A'; artist = 'B'; duration = 100 }
+      $start = Get-Date
+      function Look($picture, $seconds) {
+        $script:thumbnail = $picture
+        Update-Art $song $start.AddSeconds($seconds)
+        if ($script:artTask) { [void]$script:artTask.Wait(20000) }
+        Step-Art
+      }
+      Look $old 0; Look $old 1; Look $new 3; Look $new 5; Look $new 8\n}\n\n`,
+  });
+  const covers = run.stdout.split('\n').filter((l) => l.includes('"art"')).map((l) => Buffer.from(JSON.parse(l).art, 'base64'));
+  assert.equal(covers.length, 2, `${covers.length} covers. ${run.stderr}`);
+  assert.ok(covers[0].equals(readFileSync(picture)) && covers[1].equals(readFileSync(second)));
+});

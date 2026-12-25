@@ -159,7 +159,7 @@ export class NowPlaying extends EventEmitter {
     this.#apply(parsed);
   }
 
-  /** The watcher sends a cover image once per song as { art: base64, title, artist }; only the song it was read for may take it. */
+  /** The watcher sends a cover image (again when the player swaps it a moment after the song changed) as { art: base64, title, artist }; only the song it was read for may take it. */
   #onArtLine(parsed) {
     const song = this.current;
     if (!song || typeof parsed.art !== 'string' || parsed.art.length > MAX_ART_BYTES * 1.4) return;
