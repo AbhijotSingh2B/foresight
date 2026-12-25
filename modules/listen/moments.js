@@ -120,6 +120,7 @@ export class MomentTracker {
     this.soundSeconds = 0;
     this.bassAbsent = 0;
     this.bassHold = 0;
+    this.solidHold = 0;
     this.holdDecay = Math.exp(-frameSeconds / BASS_HOLD_SECONDS);
     this.armedUntil = -Infinity;
     this.armedTime = 0;
@@ -209,6 +210,7 @@ export class MomentTracker {
         this.silentTime >= GAP_FORGIVEN ? 0 : Math.max(0, this.soundSeconds - GAP_COST * this.dt);
     }
     this.bassHold = Math.max(f.bass, this.bassHold * this.holdDecay);
+    this.solidHold = Math.max(f.solidBass, this.solidHold * this.holdDecay); // the drop rules use this one, moods and builds the other
     this.bassGoneTime = this.bassHold < BASS_PRESENT ? this.bassGoneTime + this.dt : 0;
     this.fastLoud += (f.loudness - this.fastLoud) * this.fastAlpha;
     if (f.repeating) this.repeatSeenAt = f.time;
@@ -231,7 +233,7 @@ export class MomentTracker {
     const near = (t) => t - f.repeatAt >= -REPEAT_BEFORE && t - f.repeatAt <= REPEAT_AFTER;
     const louder = this.priorMean > 0 && this.fastLoud >= (this.buildHeld ? HELD_LOUDER : CONTRAST_LOUDER) * this.priorMean;
     const inTail = f.time < this.tailUntil;
-    if (f.bass >= BASS_PRESENT) {
+    if (f.solidBass >= BASS_PRESENT) {
       if (this.bassAbsent >= absentNeeded && !this.pending && (!inTail || f.kickStrength > 0)) {
         this.armedUntil = f.time + ARM_WINDOW;
         this.armedTime = f.onsetTime;
@@ -246,8 +248,8 @@ export class MomentTracker {
       this.bassAbsent += this.dt;
     }
     if (this.pending) drop = this.confirm(f);
-    else if (ready && f.time <= this.armedUntil && f.bass >= strongBass) {
-      this.pending = { time: this.armedTime, strength: clamp01(0.5 + f.bass * 0.5), started: f.time, absent: this.armAbsent, body: 0, contrast: this.armContrast, loud: 0, frames: 0 };
+    else if (ready && f.time <= this.armedUntil && f.solidBass >= strongBass) {
+      this.pending = { time: this.armedTime, strength: clamp01(0.5 + f.solidBass * 0.5), started: f.time, absent: this.armAbsent, body: 0, contrast: this.armContrast, loud: 0, frames: 0 };
       this.armedUntil = -Infinity;
     }
     const stepped = this.stepHeld(f, surgeRatio) && ready && louder && history && settled && !near(this.stepStart);
@@ -258,7 +260,7 @@ export class MomentTracker {
       !drop &&
       !this.pending &&
       ready &&
-      f.bass >= 0.4 &&
+      f.solidBass >= 0.4 &&
       louder &&
       history &&
       settled &&
@@ -381,27 +383,27 @@ export class MomentTracker {
       if (f.time - cut.started >= RISER_CONFIRM) {
         this.riserCut = null;
         const level = mean(this.loudTicks, this.loudTicks.length - 3, this.loudTicks.length);
-        if (ready && cut.kicks >= 1 && this.bassHold >= 0.4 && level >= RISER_KEEPS * this.buildPeakLoud) {
+        if (ready && cut.kicks >= 1 && this.solidHold >= 0.4 && level >= RISER_KEEPS * this.buildPeakLoud) {
           this.path = 'riser';
           return { time: cut.time, strength: cut.strength };
         }
       }
     }
     // A cut to silence and straight back in.
-    if (f.time < this.cutUntil && readyKnown && f.bass >= BIG_BASS && f.kickStrength > 0) {
+    if (f.time < this.cutUntil && readyKnown && f.solidBass >= BIG_BASS && f.kickStrength > 0) {
       this.path = 'cut';
       return { time: f.onsetTime, strength: 0.85 };
     }
     // The first big bass note after a quiet part (not part of a pattern that keeps repeating, not the hit before a build's drop).
     const quietNow = this.quietNow;
     const wasQuiet = this.quietWas;
-    if (!quietNow && wasQuiet >= Math.max(QUIET_PART, 4 * f.barSeconds) && ready && f.bass >= BIG_BASS && f.kickStrength > 0 && this.build < 0.15 && this.buildTarget < 0.15 && !this.pending && f.time - this.lastBuildAt > 12 && !near(f.onsetTime)) {
+    if (!quietNow && wasQuiet >= Math.max(QUIET_PART, 4 * f.barSeconds) && ready && f.solidBass >= BIG_BASS && f.kickStrength > 0 && this.build < 0.15 && this.buildTarget < 0.15 && !this.pending && f.time - this.lastBuildAt > 12 && !near(f.onsetTime)) {
       this.bigPending = { time: f.onsetTime, started: f.time, base: Math.max(this.quietBase, 1e-6) };
     }
     const p = this.bigPending;
     if (p) {
       const ratio = this.fastLoud / p.base;
-      if (f.time - p.started >= BIG_CONFIRM && ratio >= BIG_LOUDER && f.bass >= 0.3) {
+      if (f.time - p.started >= BIG_CONFIRM && ratio >= BIG_LOUDER && f.solidBass >= 0.3) {
         this.bigPending = null;
         if (repeatRun(this.bigTimes, f.time, ratio, 3, f.barSeconds) < 2) {
           this.bigTimes.push({ t: f.time, size: ratio });
@@ -449,7 +451,7 @@ export class MomentTracker {
 
   // The sound has been far louder than the last few seconds for a short while.
   stepHeld(f, ratio) {
-    const surging = this.soundSeconds >= STEP_SOUND && this.surgeReference > 0 && this.bassHold >= 0.4 && this.fastLoud >= ratio * this.surgeReference;
+    const surging = this.soundSeconds >= STEP_SOUND && this.surgeReference > 0 && this.solidHold >= 0.4 && this.fastLoud >= ratio * this.surgeReference;
     if (!surging) {
       this.stepSince = null;
       this.stepStart = null;

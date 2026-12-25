@@ -94,3 +94,17 @@ slow('a drop starts a bar', () => {
   assert.ok(Math.abs(beat - Math.round(beat)) < 0.15, `beat ${beat}`);
   assert.equal(Math.round(beat) % 4, 0);
 });
+
+// Before a song's first real bass there is nothing loud to measure the bass against, so a snare roll used to pass for the drop.
+for (const [name, bpm, sections] of [
+  ['8 quiet bars, a short build', 128, [['breakdown', 8], ['build', 4], ['drop', 3]]],
+  ['4 quiet bars, a long build', 100, [['breakdown', 4], ['build', 8], ['drop', 3]]],
+  ['a very long build', 150, [['breakdown', 4], ['build', 12], ['drop', 3]]],
+]) {
+  slow(`a song that starts with no bass drops once, on time: ${name}`, () => {
+    const track = music({ bpm, rate: RATE, sections });
+    const found = drops(run(track.samples, RATE).events).map((d) => d.time - track.dropTimes[0]);
+    assert.equal(found.length, 1, `drops at ${found.map((t) => t.toFixed(1))} s from the real one`);
+    assert.ok(Math.abs(found[0]) <= 0.12, `${found[0].toFixed(2)} s from the real drop`);
+  });
+}

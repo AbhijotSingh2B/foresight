@@ -9,6 +9,9 @@ const WINDOW_SIZE = 2048;
 const FRAME_RATE = 93.75;
 const PEAK_HALF_LIFE = 25;
 const BAND_FLOOR = 0.1;
+// The drop rules only count bass that is at least this share of the loudest sound. Before a song's first real bass, a faint
+// rumble or the bottom of a snare (up to 0.13 in a snare roll) would otherwise read as full bass and set the drop off early.
+const SOLID_BASS_SHARE = 0.2;
 const ABSOLUTE_SILENCE = 2e-4;
 const RELATIVE_SILENCE = 0.01;
 const LOG_GAIN = 30;
@@ -215,6 +218,7 @@ export class Analyser {
         loudness,
         loudnessPeak: this.loudnessPeak,
         bass: this.norm[BASS],
+        solidBass: this.amplitude[BASS] >= SOLID_BASS_SHARE * this.loudnessPeak ? this.norm[BASS] : 0,
         brightness: bright,
         onsets: texture,
         kickStrength: fired[BASS],
