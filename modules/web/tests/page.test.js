@@ -16,6 +16,7 @@ globalThis.setInterval = unrefTimer(setInterval);
 
 test('page against the fake server', async (t) => {
   const server = await startFakeServer({ port: 0, count: 40 });
+  t.after(() => server.close()); // or a failed step would leave this test waiting forever
   const sent = [];
   class RecordingSocket extends WebSocket {
     send(data, ...rest) { if (typeof data === 'string') sent.push(JSON.parse(data)); return super.send(data, ...rest); }
