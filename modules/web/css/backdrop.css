@@ -1,15 +1,32 @@
+/* What lies behind the page (Setup, Page, Background). */
+
 /*
- * The dark page: black, with pink light that rises from below and slowly travels along the floor. Two still pictures are only moved, which the
+ * Cover and strip: a softened copy of the cover that slowly drifts (player/backdrop.js), and the strip's colours rising
+ * from below (strip/light.js). Both are tiny pictures, made readable behind text by core/blur.js.
+ */
+.cover-back, .strip-light { display: none; position: fixed; pointer-events: none; }
+[data-background="cover"] :is(.cover-back, .strip-light) { display: block; }
+.cover-back { z-index: -3; inset: -12%; overflow: hidden; animation: cover-drift calc(var(--drift) * 1.5) ease-in-out infinite alternate; }
+.cover-back canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--recolour) linear; }
+.cover-back canvas.on { opacity: 1; }
+.strip-light { z-index: -1; left: -5%; bottom: 0; width: 110%; height: 62%; mask-image: linear-gradient(to top, black, color-mix(in srgb, black 60%, transparent) 14%, color-mix(in srgb, black 22%, transparent) 40%, color-mix(in srgb, black 5%, transparent) 72%, transparent); }
+@keyframes cover-drift { from { transform: translate(-3%, 2%) scale(1.02); } to { transform: translate(3%, -3%) scale(1.14); } }
+
+/*
+ * Pink, on the dark page: black, with pink light that rises from below and slowly travels along the floor. Two still pictures are only moved, which the
  * graphics chip does alone. They are drawn again only when the colour changes.
  */
-:root[data-theme="dark"] body { background: transparent; }
 [data-theme="dark"] body::before, [data-theme="dark"] body::after { content: ""; position: fixed; z-index: -1; pointer-events: none; will-change: transform; animation: light-along var(--drift) ease-in-out infinite alternate; }
 [data-theme="dark"] body::before { left: -50%; width: 200%; bottom: -5%; height: 68%; background: linear-gradient(in oklab to top, var(--tint) 7%, color-mix(in oklab, var(--tint) 62%, transparent) 20%, color-mix(in oklab, var(--tint) 24%, transparent) 46%, color-mix(in oklab, var(--tint) 6%, transparent) 74%, transparent); animation-name: light-up; animation-duration: calc(var(--drift) * 0.6); }
 [data-theme="dark"] body::after { left: -50%; width: 200%; bottom: -12%; height: 90%; background: linear-gradient(in oklab to right, var(--base), transparent 40%, transparent 56%, var(--base)); opacity: 0.6; }
 @keyframes light-along { from { transform: translateX(-14%); } to { transform: translateX(16%); } }
 @keyframes light-up { from { transform: translateY(6%); } to { transform: translateY(0); } }
 
-/* Still, but just as pink: Light mode, reduced motion, and while Setup covers the page. */
-[data-light] body::before, [data-light] body::after { animation: none; will-change: auto; }
-body:has(> .setup:not([hidden]))::before, body:has(> .setup:not([hidden]))::after { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none !important; } }
+/* With a cover the pink steps aside; without one it stays, fainter, under the strip's light. */
+[data-background="cover"][data-theme="dark"] body::before { opacity: 0.45; }
+[data-background="cover"][data-cover-back] body::before, [data-background="cover"][data-cover-back] body::after { display: none; }
+
+/* Still, but just as colourful: Light mode, reduced motion, and while Setup covers the page. */
+[data-light] .cover-back, [data-light] body::before, [data-light] body::after { animation: none; will-change: auto; }
+body:has(> .setup:not([hidden])) > .cover-back, body:has(> .setup:not([hidden]))::before, body:has(> .setup:not([hidden]))::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .cover-back, body::before, body::after { animation: none !important; } }

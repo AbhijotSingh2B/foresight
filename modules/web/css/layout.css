@@ -1,17 +1,24 @@
-/* Where the pieces sit. Phone first; from 64rem the player and its side (lyrics or a pop-up) stand next to each other. */
+/*
+ * Where the pieces sit. Phone first; from 64rem the menus are at the top, playback is at the bottom, and the artwork
+ * (with the lyrics beside it) takes what is left between. The page is exactly as tall as the window: it never scrolls.
+ */
 .app { display: grid; grid-template-columns: 3.875rem minmax(0, 1fr); column-gap: 0.8125rem; align-content: start; width: min(100%, 30rem); min-height: 100dvh; margin: 0 auto; padding: env(safe-area-inset-top, 0) 1.25rem calc(env(safe-area-inset-bottom, 0px) + 6rem); }
 .app > *, .stage > *, .player > *, .dock > *, .pads > * { grid-column: 1 / -1; min-width: 0; }
 .stage, .player, .dock, .pads { display: contents; }
 .top { order: 1; }
 .notes { order: 2; }
-.art { order: 3; }
+.art, .pad-notes { order: 3; }
 .meta { order: 4; }
 .lyrics { order: 5; }
 .scrub { order: 6; }
 .transport { order: 7; }
 .strip { order: 8; margin: 1.5rem 0 1rem; }
-.pad-notes { order: 9; }
 .pad-row { order: 10; }
+
+@media (max-width: 63.99rem) {
+  .panels { position: absolute; }
+  body:not([data-side="panel"]) .app { height: 100dvh; min-height: 30rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); grid-template-rows: auto auto minmax(0, 1fr); }
+}
 
 /* Phone, with lyrics or a pop-up open: the artwork shrinks to the top line and the pads make room. */
 @media (max-width: 63.99rem) {
@@ -22,13 +29,19 @@
 }
 
 @media (min-width: 64rem) {
-  .app *:where(.top, .notes, .strip, .art, .meta, .lyrics, .scrub, .transport, .pad-notes, .pad-row) { order: 0; }
-  .app { display: flex; flex-direction: column; width: min(100% - clamp(3rem, 100vw - 69rem, 11rem), 84rem); padding: 0 0 1.5rem; }
-  .stage { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; gap: 5.75rem; }
-  .lyrics { align-self: stretch; }
-  .player { display: flex; flex-direction: column; flex: none; width: var(--art-size); }
-  body[data-side="panel"] .stage { justify-content: flex-start; }
-  .strip { margin: 1.25rem 0 0.75rem; }
-  .dock { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-  .pads { display: block; position: relative; }
+  .app { grid-template: "brand nav end" 4.75rem "notes notes notes" auto "middle middle middle" minmax(0, 1fr) "strip strip strip" auto "scrub scrub scrub" auto "meta play pads" auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 1.5rem; position: relative; width: 100%; height: 100dvh; min-height: 26rem; padding: 0 2.5rem 1.25rem; }
+  .app .top { display: contents; }
+  .app .brand { grid-area: brand; }
+  .app .top-end { grid-area: end; justify-self: end; }
+  .app .buttons { grid-area: nav; }
+  .app .notes { grid-area: notes; }
+  .app .art { grid-area: middle; }
+  .app .lyrics { grid-area: middle; align-self: stretch; margin: 0 0 0 calc(50% + 2.5rem); }
+  .app .strip { grid-area: strip; margin: 1.5rem 0 1rem; }
+  .app .scrub { grid-area: scrub; }
+  .app .meta { grid-area: meta; }
+  .app .transport { grid-area: play; }
+  .app .pads { grid-area: pads; display: block; position: relative; justify-self: end; }
+  .app .panels { position: absolute; inset: 0; pointer-events: none; }
+  body[data-side="lyrics"] .app .art { justify-self: end; margin-inline-end: calc(50% + 2.5rem); }
 }

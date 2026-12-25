@@ -4,7 +4,7 @@
 [hidden] { display: none !important; }
 html { background: var(--base); color: var(--ink); font: 400 0.9375rem/1.35 var(--font); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
 * { scrollbar-width: thin; scrollbar-color: var(--quiet) transparent; }
-body { min-height: 100dvh; background: var(--base); overflow-x: hidden; }
+body { min-height: 100dvh; overflow-x: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: default; }

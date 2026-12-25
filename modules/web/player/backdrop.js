@@ -16,7 +16,10 @@ export function createCoverBackdrop() {
 
   function draw() {
     document.documentElement.toggleAttribute('data-cover-back', Boolean(image));
-    if (!image) return layers.forEach((layer) => layer.classList.remove('on'));
+    if (!image) {
+      layers.forEach((layer) => layer.classList.remove('on'));
+      return;
+    }
     const next = layers[1 - front];
     const ctx = next.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;

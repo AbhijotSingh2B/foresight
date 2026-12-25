@@ -22,4 +22,9 @@
   .top .round { width: 2.125rem; height: 2.125rem; position: relative; }
   .top .round::after { content: ""; position: absolute; inset: -0.375rem; }
 }
-@media (min-width: 64rem) { .top { min-height: 4.125rem; } }
+@media (min-width: 64rem) {
+  .brand { font-size: 1.0625rem; }
+  .notes { display: flex; gap: 0.75rem; }
+  .notes > * { flex: 1; }
+  .banner { display: grid; align-content: center; }
+}

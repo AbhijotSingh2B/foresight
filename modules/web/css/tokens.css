@@ -71,5 +71,7 @@
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; --quiet-share: 48%; }
+/* On a cover, loose text needs to be a little stronger. */
+:root[data-background="cover"][data-cover-back] { --dim: light-dark(#4a4346, #e3dbde); --quiet-share: 58%; }
 :root[data-light] { --quick: 0ms; --fade: 0ms; --recolour: 0ms; }
 @media (prefers-reduced-motion: reduce) { :root { --fade: 160ms; --recolour: 160ms; } }

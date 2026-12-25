@@ -4,7 +4,7 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 
 | Folder | What is in it |
 |---|---|
-| `css/` | `tokens.css` (every colour, size, duration), `base.css` (buttons, switches, sliders), `layout.css` (where pieces sit), `backdrop.css` (moving dark background) |
+| `css/` | `tokens.css` (every colour, size, duration), `base.css` (buttons, switches, sliders), `layout.css` (where pieces sit), `backdrop.css` (what lies behind the page) |
 | `core/` | Shared logic: socket, settings, theme, stage (what is open), motion, performance, icons, store |
 | `ui/` | Shared controls: segmented choice, sheet, slider, switch, toast |
 | `top/` `player/` `lyrics/` `strip/` `pads/` | One piece each |
@@ -25,7 +25,8 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 
 ## Rules built in
 - Cover colours (`core/cover-colours.js`): hue from a 32 by 32 copy of the artwork; accent and grey text keep 4.5:1 contrast on every cover (tested). No artwork: white and pink.
-- Dark background: black, with `--tint` light rising from below (`css/backdrop.css`), moved by the compositor only. Loose text never lies on more than half of it, and buttons sit on `--raise` bars (tested). Pink and black, or the cover's colour (Setup, Appearance). Still in Light and with reduced motion.
+- Background (Setup, Page): **Cover and strip** or **Pink**. Cover and strip is a softened, slowly drifting copy of the cover (`player/backdrop.js`, drawn once per song at 48 by 48) under the strip's colours rising from below (`strip/light.js`, 24 cells, about 16 times a second, smoothed so a strobe never flashes the page, clear where the strip is dark). `core/blur.js` makes both dark or pale enough for text (`LIMIT`, tested). Pink is the plain pink page, or black with pink from below. Both only move on the compositor; still in Light and with reduced motion.
+- The main page never scrolls: the artwork's row takes what the rest leaves over (`css/layout.css`).
 - Motion goes through `core/motion.js`: transform and opacity only.
 - Performance (`core/performance.js`), per device: Full (strip 40 times a second), Light (10, no animations), Auto (drops to Light after two bad 5 s checks in a row). A hidden page asks for no pictures.
 - Strip looks: Dots draws on the card (in the dark dim LEDs are lifted a little; Realistic is exact); the older looks add light and keep a dark background.

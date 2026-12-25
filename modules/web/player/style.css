@@ -1,11 +1,10 @@
-/* The artwork is as large as the stills show, and smaller on a short window so the controls stay on screen. */
-:root { --art-size: clamp(9rem, 100dvh - 30.5rem, min(20rem, 100vw - 3.4375rem)); }
-.art { position: relative; justify-self: center; width: var(--art-size); height: var(--art-size); margin: 0.125rem 0 0.875rem; border-radius: var(--radius-art); overflow: hidden; background: var(--cover); box-shadow: var(--shadow-art); }
+/* A square as large as its row (css/layout.css) and the window's width allow. */
+.art { position: relative; justify-self: center; align-self: center; height: min(100% - 1rem, 100vw - 2.5rem, 27.5rem); aspect-ratio: 1; border-radius: var(--radius-art); overflow: hidden; background: var(--cover); box-shadow: var(--shadow-art); }
 .art > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04); transition: opacity var(--fade), transform calc(var(--fade) * 2) var(--ease); }
 .art > .on { opacity: 1; transform: none; }
 .art-note { fill: var(--cover-note); }
 .art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--image-edge); }
-.meta h1 { font: 700 1.5625rem/1.15 var(--font-large); letter-spacing: -0.01em; padding-bottom: 0.1em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
+.meta h1 { font: 700 1.75rem/1.15 var(--font-large); letter-spacing: -0.01em; padding-bottom: 0.1em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
 .meta p { font-size: 1.125rem; margin-bottom: 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .scrub[data-idle] { visibility: hidden; }
@@ -32,13 +31,16 @@
   body:not([data-side="none"]) .meta h1 { font-size: 1.1875rem; }
   body:not([data-side="none"]) .meta p { font-size: 0.9375rem; margin-bottom: 0; }
 }
-@media (min-width: 90rem) and (min-height: 64rem) { :root { --art-size: min(34rem, 100dvh - 32rem); } }
-@media (min-width: 64rem) and (max-height: 63.99rem), (min-width: 64rem) and (max-width: 89.99rem) { :root { --art-size: clamp(14rem, 100dvh - 28.75rem, 27.5rem); } }
 @media (min-width: 64rem) {
-  .art { margin: 0 0 1.125rem; border-radius: 1rem; }
-  .meta h1 { font-size: 1.9375rem; -webkit-line-clamp: 2; }
-  .meta p { font-size: 1.1875rem; }
-  .transport { gap: 2.25rem; }
+  .art { height: min(100%, 42rem, 44vw); border-radius: 1.25rem; }
+  .meta h1 { font-size: 1.5rem; }
+  .meta p { margin: 0; font-size: 1.0625rem; }
+  .scrub { display: flex; align-items: center; gap: 0.875rem; margin-bottom: 0.75rem; }
+  .times { display: contents; }
+  #time-now { order: -1; }
+  .times span { min-width: 2.25rem; }
+  #time-left { text-align: end; }
+  .transport { gap: 1.5rem; }
   .transport button { width: 4rem; }
   .transport .skip { width: 2.5rem; }
 }

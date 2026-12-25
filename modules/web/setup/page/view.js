@@ -2,13 +2,15 @@ export default `
   <section class="rows" aria-labelledby="h-appearance">
     <h3 class="h" id="h-appearance">Appearance</h3>
     <div class="seg-group groove" id="appearance"></div>
-    <p class="hint">When the page is dark, its moving background is</p>
-    <div class="seg-group groove" id="dark-look"></div>
+  </section>
+  <section class="rows" aria-labelledby="h-background">
+    <h3 class="h" id="h-background">Background</h3>
+    <div class="seg-group groove" id="background"></div>
+    <p class="hint">Cover and strip shows the song's artwork, softened, with the light of your strip rising from below.</p>
   </section>
   <section class="rows" aria-labelledby="h-accent">
     <div class="hrow"><h3 class="h" id="h-accent">Accent colour</h3><span class="rhost" id="rh-accent"></span></div>
     <div class="seg-group accents" id="accent-picker"></div>
-    <p class="hint">The light background always follows the cover.</p>
   </section>
   <section class="rows" aria-labelledby="h-performance">
     <h3 class="h" id="h-performance">Performance</h3>

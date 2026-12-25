@@ -1,5 +1,4 @@
-const linear = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-export const luminance = (r, g, b) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+import { luminance } from './color.js';
 
 /** Softens square RGBA pixels in place: three box blurs, which together look like a real blur. */
 export function soften(data, size, radius) {
@@ -18,11 +17,23 @@ export function soften(data, size, radius) {
   }
 }
 
-// How bright a background may be so that the page's text can be read on it (tests/backdrop.test.js).
-export const LIMIT = { dark: 0.1, light: 0.6 };
+// How bright a dark background may be, and how dark a light one, so that the page's text can be read on it
+// (tests/backdrop.test.js).
+export const LIMIT = { dark: 0.09, light: 0.7 };
+const STEP = 0.02;
+const mixed = (rgb, k, dark) => rgb.map((v) => (dark ? v * k : 255 - (255 - v) * k));
+const readable = (rgb, dark) => (dark ? luminance(rgb) <= LIMIT.dark : luminance(rgb) >= LIMIT.light);
+
+/** One colour made darker (dark page) or paler (light page), just far enough for text on it. */
+export function behindText(rgb, dark) {
+  let k = 1;
+  while (k > STEP && !readable(mixed(rgb, k, dark), dark)) k -= STEP;
+  return mixed(rgb, k, dark);
+}
+
 const COLOURFUL = 1.35;
 
-/** Makes a softened cover fit behind text: richer, then darker (dark page) or paler (light page) as far as it must. */
+/** The same for a softened cover: richer first, then every pixel moved equally far, so its shapes stay. */
 export function fitBehindText(data, dark) {
   for (let i = 0; i < data.length; i += 4) {
     const grey = (data[i] + data[i + 1] + data[i + 2]) / 3;
@@ -30,9 +41,7 @@ export function fitBehindText(data, dark) {
   }
   const all = [];
   for (let i = 0; i < data.length; i += 4) all.push([data[i], data[i + 1], data[i + 2]]);
-  const mixed = (rgb, k) => rgb.map((v) => (dark ? v * k : 255 - (255 - v) * k));
-  const fits = (k) => all.every((rgb) => (dark ? luminance(...mixed(rgb, k)) <= LIMIT.dark : luminance(...mixed(rgb, k)) >= LIMIT.light));
   let k = 1;
-  while (k > 0.02 && !fits(k)) k -= 0.02;
-  all.forEach((rgb, i) => data.set(mixed(rgb, k).map(Math.round), i * 4));
+  while (k > STEP && !all.every((rgb) => readable(mixed(rgb, k, dark), dark))) k -= STEP;
+  all.forEach((rgb, i) => data.set(mixed(rgb, k, dark).map(Math.round), i * 4));
 }

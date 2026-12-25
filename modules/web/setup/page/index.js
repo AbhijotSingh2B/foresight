@@ -1,7 +1,7 @@
 // How the page itself looks and works on this device. Nothing here changes the lights.
 import { $, make } from '../../core/dom.js';
 import { MODES } from '../../core/performance.js';
-import { ACCENTS, APPEARANCES, DARK_LOOKS } from '../../core/theme.js';
+import { ACCENTS, APPEARANCES, BACKGROUNDS } from '../../core/theme.js';
 import { segmented } from '../../ui/segmented.js';
 import { createOrder } from './order.js';
 import view from './view.js';
@@ -15,7 +15,7 @@ export default {
   mount({ theme, performance, strip, buttons, settings: { resets } }) {
     segmented($('appearance'), { name: 'appearance', label: 'Appearance', options: APPEARANCES, onChange: (value) => theme.setAppearance(value) }).set(theme.appearance);
 
-    segmented($('dark-look'), { name: 'darkLook', label: 'Dark background', options: DARK_LOOKS, onChange: (value) => theme.setDarkLook(value) }).set(theme.darkLook);
+    segmented($('background'), { name: 'background', label: 'Background', options: BACKGROUNDS, onChange: (value) => theme.setBackground(value) }).set(theme.background);
 
     const accent = segmented($('accent-picker'), {
       name: 'accent',

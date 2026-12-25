@@ -1,4 +1,4 @@
-/* The buttons, and the pop-ups they open: a sheet on a phone, a card beside the player on a PC. */
+/* The buttons, and the pop-ups they open: a sheet on a phone, a card under the buttons on a PC. */
 .buttons { position: fixed; z-index: 12; left: 50%; translate: -50% 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 1.125rem); display: flex; width: min(100vw - 2.5rem, 27.5rem); height: 3.875rem; padding: 0.25rem; border-radius: var(--round); background: var(--card); box-shadow: var(--shadow-bar); }
 .buttons button { flex: 1; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 0.125rem; border-radius: var(--round); font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
 .buttons button[aria-pressed="true"] { background: var(--soft); color: var(--accent); }
@@ -22,7 +22,7 @@ body[data-side="panel"] .buttons { background: var(--track); box-shadow: none; }
   @media (hover: hover) { .buttons button:hover:not([aria-pressed="true"]) { background: var(--hover); } }
   .buttons button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
   .buttons button[aria-pressed="true"] .icon { color: inherit; }
-  .pop { position: absolute; left: calc(var(--art-size) + 7rem); right: auto; bottom: 0.25rem; width: 26.875rem; margin: 0; max-height: 100%; padding: 0 1.125rem 1rem; border-radius: var(--radius-pop); transform-origin: 50% 100%; }
+  .pop { pointer-events: auto; position: absolute; left: calc(50% - 13.4375rem); right: auto; bottom: auto; top: 4.5rem; width: 26.875rem; margin: 0; max-height: calc(100% - 14rem); padding: 0 1.125rem 1rem; border-radius: var(--radius-pop); transform-origin: 50% 0; }
   .pop-head { margin: 0 -1.125rem; padding: 1rem 1.125rem 0.75rem; touch-action: auto; }
   .pop-head::before { display: none; }
   .pop-head h2 { font-size: 1.0625rem; font-weight: 650; }

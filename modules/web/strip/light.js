@@ -1,48 +1,50 @@
-import { luminance } from '../core/blur.js';
+import { behindText } from '../core/blur.js';
 import { make } from '../core/dom.js';
 
 const CELLS = 24;
+const EVERY_MS = 60;
 // Slow on purpose: the page glows along with the show, but a strobe never flashes the screen.
 const RISE_MS = 450;
 const FALL_MS = 900;
-const BRIGHTEST = 0.12; // so that text on it can be read
 
-/** The strip's own colours as soft light behind the page: a tiny picture, stretched by the browser. */
-export function createStripLight() {
-  const canvas = make('canvas', 'strip-light');
-  canvas.width = CELLS;
-  canvas.height = 1;
+/** The average colour of each stretch of the strip as { rgb, level }: its hue at full strength, and how lit it is (0 to 1). */
+export function stripCells(rgb, count, cells = CELLS) {
+  return Array.from({ length: cells }, (_, cell) => {
+    const from = Math.floor((cell * count) / cells);
+    const to = Math.max(from + 1, Math.floor(((cell + 1) * count) / cells));
+    const sum = [0, 0, 0];
+    for (let i = from; i < to; i++) for (let c = 0; c < 3; c++) sum[c] += rgb[i * 3 + c];
+    const top = Math.max(...sum);
+    if (!top) return { rgb: null, level: 0 };
+    // A dim strip gives a softer light, never a muddy one.
+    return { rgb: sum.map((v) => 255 * (v / top) ** 0.7), level: 0.4 + 0.6 * (top / (to - from) / 255) ** 0.45 };
+  });
+}
+
+/** The strip's own colours as soft light behind the page: a tiny picture, stretched by the browser. Clear where the strip is dark. */
+export function createStripLight({ root = document.documentElement } = {}) {
+  const canvas = Object.assign(make('canvas', 'strip-light'), { width: CELLS, height: 1 });
   canvas.setAttribute('aria-hidden', 'true');
   document.body.prepend(canvas);
   const ctx = canvas.getContext('2d');
-  const light = new Float32Array(CELLS * 3);
+  const shown = new Float32Array(CELLS * 4); // red, green, blue, level
   let last = 0;
   return {
     frame({ rgb, count }, now = performance.now()) {
-      if (!ctx || !count) return;
+      if (!ctx || !count || now - last < EVERY_MS || root.dataset.background !== 'cover') return;
       const passed = Math.min(200, now - last);
+      last = now;
       const rise = 1 - Math.exp(-passed / RISE_MS);
       const fall = 1 - Math.exp(-passed / FALL_MS);
-      last = now;
+      const dark = root.dataset.theme === 'dark';
       const image = ctx.createImageData(CELLS, 1);
-      for (let cell = 0; cell < CELLS; cell++) {
-        const from = Math.floor((cell * count) / CELLS);
-        const to = Math.max(from + 1, Math.floor(((cell + 1) * count) / CELLS));
-        const sum = [0, 0, 0];
-        for (let i = from; i < to; i++) for (let c = 0; c < 3; c++) sum[c] += rgb[i * 3 + c];
-        const top = Math.max(...sum);
-        // The LEDs' hue, clear rather than muddy: a dim strip gives a softer light, never a brown one.
-        const strength = top ? 0.45 + 0.55 * (top / (to - from) / 255) ** 0.45 : 0;
-        const colour = sum.map((v) => (top ? 255 * (v / top) ** 0.7 : 0));
-        let dim = 1;
-        while (dim > 0 && luminance(...colour.map((v) => v * dim)) > BRIGHTEST) dim -= 0.02;
-        for (let c = 0; c < 3; c++) {
-          const target = colour[c] * dim * strength;
-          light[cell * 3 + c] += (target - light[cell * 3 + c]) * (target > light[cell * 3 + c] ? rise : fall);
-          image.data[cell * 4 + c] = light[cell * 3 + c];
-        }
-        image.data[cell * 4 + 3] = 255;
-      }
+      stripCells(rgb, count).forEach((cell, i) => {
+        const at = i * 4;
+        const colour = cell.rgb && behindText(cell.rgb, dark);
+        if (colour) for (let c = 0; c < 3; c++) shown[at + c] += (colour[c] - shown[at + c]) * (shown[at + 3] ? rise : 1);
+        shown[at + 3] += (cell.level - shown[at + 3]) * (cell.level > shown[at + 3] ? rise : fall);
+        image.data.set([shown[at], shown[at + 1], shown[at + 2], shown[at + 3] * 255], at);
+      });
       ctx.putImageData(image, 0, 0);
     },
   };
