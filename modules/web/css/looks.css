@@ -1,0 +1,69 @@
+/* DRAFT: three layouts to choose from, by data-look on <html>. The two that lose go away again. */
+.strip-light { display: none; }
+[data-look="3"][data-theme="dark"] body::before, [data-look="3"][data-theme="dark"] body::after { display: none; }
+[data-look="3"] .strip-light { display: block; position: fixed; z-index: -1; left: -5%; bottom: 0; width: 110%; height: 62%; opacity: 0.95; pointer-events: none; mask-image: linear-gradient(to top, black, rgb(0 0 0 / 0.6) 14%, rgb(0 0 0 / 0.22) 40%, rgb(0 0 0 / 0.05) 72%, transparent); }
+
+@media (min-width: 64rem) {
+  :is([data-look="1"], [data-look="3"]) { --art-size: clamp(14rem, 100dvh - 24.5rem, 42rem); }
+  :is([data-look="1"], [data-look="3"]) .app { display: grid; grid-template: "brand nav end" 4.75rem "notes notes notes" auto "mid mid mid" minmax(0, 1fr) "strip strip strip" auto "scrub scrub scrub" auto "meta play pads" auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 1.5rem; width: 100%; height: 100dvh; min-height: 38rem; padding: 0 2.5rem 1.25rem; position: relative; }
+  :is([data-look="1"], [data-look="3"]) :is(.top, .stage, .player, .dock) { display: contents; }
+  :is([data-look="1"], [data-look="3"]) :is(.app, .stage, .player, .dock, .pads) > * { grid-column: auto; }
+  :is([data-look="1"], [data-look="3"]) .app {
+    & .brand { grid-area: brand; font-size: 1.0625rem; }
+    & .top-end { grid-area: end; justify-self: end; }
+    & .buttons { grid-area: nav; }
+    & .notes { grid-area: notes; }
+    & .art { grid-area: mid; justify-self: center; margin: 0; border-radius: 1.25rem; }
+    & .lyrics { grid-area: mid; align-self: stretch; margin: 0 0 0 calc(50% + 2.5rem); }
+    & .lyric { font-size: clamp(2rem, 3.1vw, 3.25rem); }
+    & .strip { grid-area: strip; margin: 1.5rem 0 1rem; }
+    & .scrub { grid-area: scrub; display: flex; align-items: center; gap: 0.875rem; margin-bottom: 0.75rem; }
+    & .times { display: contents; }
+    & #time-now { order: -1; }
+    & .times span { min-width: 2.25rem; }
+    & #time-left { text-align: end; }
+    & .meta { grid-area: meta; }
+    & .meta h1 { font-size: 1.5rem; -webkit-line-clamp: 1; }
+    & .meta p { margin: 0; font-size: 1.0625rem; }
+    & .transport { grid-area: play; gap: 1.5rem; }
+    & .pads { grid-area: pads; justify-self: end; }
+    & .panels { position: absolute; inset: 0; pointer-events: none; }
+    & .pop { pointer-events: auto; left: calc(50% - 13.4375rem); bottom: auto; top: 4.5rem; max-height: calc(100% - 14rem); transform-origin: 50% 0; }
+    & .pad-notes { bottom: calc(100% + var(--strip-height) + 4.25rem); }
+  }
+  :is([data-look="1"], [data-look="3"]) body:not([data-side="none"]) .art { justify-self: start; margin-inline-start: max(0rem, calc((50% - var(--art-size)) * 0.7)); }
+  :is([data-look="1"], [data-look="3"]) body[data-side="panel"] .art { justify-self: center; margin: 0; }
+  [data-look="3"] .app { --strip-height: 3rem; }
+
+  [data-look="2"] .app { display: grid; grid-template: "end" 4.75rem "notes" auto "lyrics" minmax(0, 1fr) "meta" auto "scrub" auto "play" auto "strip" auto "dock" auto / minmax(0, 1fr); width: 100%; height: 100dvh; min-height: 40rem; padding: 0 2.5rem 1.5rem calc(46vw + 2.5rem); position: relative; }
+  [data-look="2"] :is(.stage, .player) { display: contents; }
+  [data-look="2"] .app {
+    & > *, & .stage > *, & .player > * { grid-column: auto; }
+    & .top { grid-area: end; }
+    & .notes { grid-area: notes; }
+    & .art { position: fixed; left: 0; top: 0; width: 46vw; height: 100dvh; margin: 0; border-radius: 0; box-shadow: none; }
+    & .lyrics { grid-area: lyrics; align-self: stretch; margin-bottom: 1.5rem; }
+    & .meta { grid-area: meta; }
+    & .meta h1 { font-size: 2.75rem; }
+    & .meta p { font-size: 1.375rem; margin-bottom: 1rem; }
+    & .scrub { grid-area: scrub; }
+    & .transport { grid-area: play; gap: 3rem; margin: 0.5rem 0; }
+    & .strip { grid-area: strip; }
+    & .dock { grid-area: dock; flex-wrap: wrap; gap: 0.5rem; }
+    & .buttons, & .pads { flex: 1 1 100%; }
+    & .buttons button, & .pad { flex: 1; justify-content: center; padding: 0 0.5rem; }
+    & .panels { position: absolute; inset: 0; pointer-events: none; }
+    & .pop { pointer-events: auto; left: calc(46vw + 2.5rem); right: 2.5rem; width: auto; bottom: auto; top: 4.75rem; max-height: calc(100% - 25rem); transform-origin: 50% 0; }
+    & .pad-notes { bottom: calc(100% + var(--strip-height) + 5.25rem); }
+  }
+}
+@media (max-width: 63.99rem) {
+  :is([data-look="1"], [data-look="3"]) body[data-side="none"] { --art-size: min(100vw - 2.5rem, 100dvh - 27.5rem, 27.5rem); }
+  :is([data-look="1"], [data-look="3"]) body[data-side="none"] .app { align-content: space-between; height: 100dvh; min-height: 36rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); }
+  :is([data-look="1"], [data-look="3"]) body[data-side="none"] .meta h1 { font-size: 1.75rem; }
+  [data-look="2"] body[data-side="none"] .app { align-content: space-between; height: 100dvh; min-height: 36rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); }
+  [data-look="2"] body[data-side="none"] .art { width: 100vw; height: min(100vw + 2rem, 100dvh - 25rem); margin: -2.75rem -1.25rem 0; justify-self: start; border-radius: 0; box-shadow: none; mask-image: linear-gradient(to bottom, black 62%, transparent); }
+  [data-look="2"] body[data-side="none"] .top { position: relative; z-index: 1; }
+  [data-look="2"] body[data-side="none"] .meta { margin-top: -2.25rem; position: relative; }
+  [data-look="2"] body[data-side="none"] .meta h1 { font-size: 2.125rem; }
+}

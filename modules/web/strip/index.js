@@ -3,6 +3,7 @@ import { $ } from '../core/dom.js';
 import { COMPARE, VIEW, decodeFrame } from '../core/frames.js';
 import { loadView } from '../core/markup.js';
 import { load, save } from '../core/store.js';
+import { createStripLight } from './light.js';
 import { createPreview } from './preview.js';
 import view from './view.js';
 
@@ -16,6 +17,7 @@ export function mount(ctx) {
   loadView(view, $('strip'));
   const frame = $('strip-frame');
   const preview = createPreview({ canvas: $('preview'), note: $('preview-note'), frame });
+  const light = createStripLight();
   let look = known(LOOKS, load('stripLook'));
   let diffuser = known(DIFFUSERS, load('stripDiffuser'));
   let source = VIEW.simulated;
@@ -103,7 +105,9 @@ export function mount(ctx) {
     },
     picture(buffer) {
       const decoded = decodeFrame(buffer);
-      if (decoded) preview.frame(decoded);
+      if (!decoded) return;
+      preview.frame(decoded);
+      if (source === COMPARE || decoded.view === source) light.frame(decoded);
     },
     stage: ({ panel }) => frame.setAttribute('aria-expanded', String(panel === 'strip')),
   };
