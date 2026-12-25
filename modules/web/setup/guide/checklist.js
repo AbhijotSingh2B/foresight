@@ -1,3 +1,4 @@
+import { createDismissed } from '../../core/dismissed.js';
 import { $, make, setText } from '../../core/dom.js';
 import { drawQr } from '../../core/qr.js';
 import { messagesFor, noteFor, nudgeText, progressText, usable } from './actions.js';
@@ -13,8 +14,10 @@ export function createSetup({ send, isPhone = () => false, context = () => ({}),
   const progress = $('setup-progress');
   const scanBox = $('setup-scan');
   const nudge = $('setup-nudge');
+  const dismissed = createDismissed('closedSetupNotice');
   let setup = null;
   let shape = '';
+  let notice = null;
 
   const press = (id) => {
     for (const message of messagesFor(id, context())) send(message);
@@ -93,12 +96,19 @@ export function createSetup({ send, isPhone = () => false, context = () => ({}),
     $('setup-done').hidden = !setup || isPhone();
     setText($('setup-done'), setup?.done ? 'Show the guide as unfinished' : 'Mark setup as finished');
     const text = nudgeText(setup);
-    nudge.hidden = !text;
+    // Remembered with what is wrong, so another problem shows the notice again.
+    notice = { id: 'setup', text: [text, ...(setup?.items ?? []).filter((item) => item.status === 'problem').map((item) => item.id)].join('|') };
+    nudge.hidden = !setup || dismissed.open(text ? [notice] : []).length === 0;
     setText($('setup-nudge-text'), text);
   }
 
   $('setup-done').addEventListener('click', () => send({ type: 'setupDone', on: !setup?.done }));
   $('setup-nudge-open').addEventListener('click', () => openGroup());
+  $('setup-nudge-dismiss').addEventListener('click', () => {
+    dismissed.add(notice);
+    paint();
+    $('setup-open').focus({ preventScroll: true });
+  });
 
   return {
     apply(next) {

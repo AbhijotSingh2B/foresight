@@ -21,6 +21,7 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 - Add a Setup group: a folder in `setup/`, listed in `GROUPS` in `setup/index.js`.
 - A setting: `ctx.settings.bind(key, paint)`, `.edit(key, value)`, `.resettable(key, name, host)`.
 - Server text goes in with `setText`, never as HTML.
+- Notices at the top can be closed (`core/dismissed.js`): one stays closed on that device until its problem is over or says something new.
 
 ## Rules built in
 - Cover colours (`core/cover-colours.js`): hue from a 32 by 32 copy of the artwork; accent and grey text keep 4.5:1 contrast on every cover (tested). No artwork: white and pink.

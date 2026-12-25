@@ -348,7 +348,8 @@ test('page against the fake server', async (t) => {
     server.close();
     await sleep(300);
     assert.equal('data-offline' in document.body.attributes, true);
-    assert.match(el('banner').children[0].children[0].textContent, /Lost connection/);
+    assert.match(el('banner').children[0].children[0].children[0].textContent, /Lost connection/);
+    assert.equal(el('banner').children[0].children.length, 1, 'no way to close this one');
     assert.equal(el('pad-strobe').classes.has('active'), false);
     const again = await startFakeServer({ port: server.port, count: 40 });
     await sleep(3500);

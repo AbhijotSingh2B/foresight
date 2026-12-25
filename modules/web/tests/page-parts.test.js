@@ -6,6 +6,7 @@ import { FrameJudge, createPerformance } from '../core/performance.js';
 import { heardAt, lineAt, whyNoLyrics } from '../lyrics/follow.js';
 import { moved, orderOf } from '../panels/buttons.js';
 import { slices } from '../panels/colours/index.js';
+import { createDismissed } from '../core/dismissed.js';
 import { dotColour, ledsPerDot } from '../strip/dots.js';
 
 test('one thing beside the player: a pop-up hides the lyrics and closing it brings them back', () => {
@@ -90,4 +91,24 @@ test('Auto drops to Light once, and choosing Full ends it', () => {
   assert.deepEqual([performance.light, changes, told], [true, [true], 1]);
   performance.choose('full');
   assert.equal(performance.light, false);
+});
+
+test('a closed notice stays closed until its problem is over or changes', () => {
+  const stored = new Map();
+  const before = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) };
+  try {
+    const esp = { id: 'esp', text: 'ESP32 not found.' };
+    const audio = { id: 'audio', text: 'No PC sound.' };
+    const notices = createDismissed('test');
+    notices.add(esp);
+    assert.deepEqual(notices.open([esp, audio]), [audio]);
+    assert.deepEqual(createDismissed('test').open([esp]), [], 'also after a reload');
+    assert.deepEqual(notices.open([{ ...esp, text: 'Something new.' }]).length, 1);
+    notices.add(esp);
+    notices.open([]);
+    assert.deepEqual(notices.open([esp]), [esp], 'it happened again');
+  } finally {
+    globalThis.localStorage = before;
+  }
 });

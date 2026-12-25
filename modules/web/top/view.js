@@ -9,4 +9,4 @@ export const bar = `
 
 export const notes = `
   <div class="banner" id="banner" role="status" aria-live="polite" hidden></div>
-  <p class="nudge" id="setup-nudge" hidden><span id="setup-nudge-text"></span> <button type="button" class="b" id="setup-nudge-open">Open</button></p>`;
+  <p class="nudge" id="setup-nudge" hidden><span class="banner-text" id="setup-nudge-text"></span> <button type="button" class="b" id="setup-nudge-open">Open</button><button type="button" class="dismiss" id="setup-nudge-dismiss" aria-label="Dismiss the setup notice"></button></p>`;
