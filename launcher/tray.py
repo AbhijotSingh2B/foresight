@@ -86,6 +86,19 @@ def outcome(flag, answers, said):
     return ''
 
 
+def came_back(flag, answers, ended, pause=0.5):
+    """Waits for a restart: True as soon as the show went away and answers again. The command itself goes on watching
+    the new show for a while, and the icon must not stay busy that long. False when the command ends first."""
+    gone = False
+    while not ended():
+        up = answers()
+        if flag == '--restart' and gone and up:
+            return True
+        gone = gone or not up
+        time.sleep(pause)
+    return False
+
+
 # Talking to the show: a short visit each time.
 
 def visit(port, messages=()):
@@ -351,10 +364,13 @@ class Tray:
 
         def work():
             try:
-                done = subprocess.run([sys.executable, os.path.join(HERE, 'controller.py'), flag, '--port', str(self.port)],
-                                      stdout=subprocess.PIPE, encoding='utf-8', errors='replace', env=dict(os.environ, PYTHONIOENCODING='utf-8'),
-                                      creationflags=NO_WINDOW, timeout=120)
-                said = done.stdout.strip() if done.returncode else ''
+                process = subprocess.Popen([sys.executable, os.path.join(HERE, 'controller.py'), flag, '--port', str(self.port)],
+                                           stdout=subprocess.PIPE, encoding='utf-8', errors='replace', env=dict(os.environ, PYTHONIOENCODING='utf-8'),
+                                           creationflags=NO_WINDOW)
+                if came_back(flag, lambda: visit(self.port)[1] is not None, lambda: process.poll() is not None):
+                    self.busy = None
+                    return
+                said = process.communicate(timeout=120)[0].strip() if process.returncode else ''
             except (OSError, subprocess.SubprocessError) as error:
                 said = str(error)
             problem = outcome(flag, self.answers(wanted=flag == '--restart'), said)
