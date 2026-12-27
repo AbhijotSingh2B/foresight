@@ -1,12 +1,12 @@
 // Foresight's detection of shows that are already running, and stopping one by its process id (Windows only).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { writeShowMarker } from '../show-marker.js';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 
 const python = join(homedir(), '.venvs', 'wled-lightshow', 'Scripts', 'python.exe');
 const skip = process.platform !== 'win32' || !existsSync(python);
@@ -20,11 +20,13 @@ test('a detected show is described in plain words', { skip }, () => {
   assert.match(text({ ports: [], started: '2026-12-23T08:05:00', parent: 'cmd.exe /c "Light show.bat"', cmd: 'node main.js' }), /starting \(no port yet\), since 08:05, started by Light show\.bat/);
 });
 
-test('find-shows sees a marked show, and stop-by-pid stops it but never another project', { skip }, async () => {
-  const idle = (script) => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', script], { stdio: 'ignore', windowsHide: true });
-  const show = idle('main.js');
-  const other = idle('main.js'); // another project: same command line, no marker
-  const removeMarker = writeShowMarker({ root: launcher, pid: show.pid, env: {} });
+test('find-shows sees a marked show, and stop-by-pid lets it save and stops it, but never another project', { skip }, async () => {
+  const idle = (code = '') => spawn(process.execPath, ['-e', `${code}; setInterval(() => {}, 1000)`, 'main.js'], { stdio: 'ignore', windowsHide: true });
+  const dir = mkdtempSync(join(tmpdir(), 'launcher-'));
+  const saved = join(dir, 'saved');
+  const marker = pathToFileURL(join(import.meta.dirname, '..', 'show-marker.js')).href;
+  const show = idle(`import(${JSON.stringify(marker)}).then((m) => m.writeShowMarker({ root: 'test', env: {}, save: () => require('fs').writeFileSync(${JSON.stringify(saved)}, '') }))`);
+  const other = idle(); // another project: same command line, no marker
   try {
     await sleep(800);
     const list = () => JSON.parse(py('print(json.dumps(controller.find_shows()))'));
@@ -38,10 +40,12 @@ test('find-shows sees a marked show, and stop-by-pid stops it but never another 
     py(`controller.stop_by_pid(${show.pid})`);
     await sleep(500);
     assert.equal(alive(show.pid), false, 'the show was stopped');
+    assert.ok(existsSync(saved), 'and saved first');
   } finally {
     show.kill();
     other.kill();
-    removeMarker();
+    rmSync(join(tmpdir(), 'lightshow-shows', `${show.pid}.json`), { force: true });
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

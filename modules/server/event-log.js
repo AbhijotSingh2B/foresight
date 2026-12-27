@@ -1,8 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { LateFile } from '../files/late-file.js';
 
 const KEEP = 600;
-const SAVE_AFTER_MS = 2000;
 const SETTINGS_QUIET_MS = 800;
 const TEMPO_STEP = 0.05;
 
@@ -16,11 +15,10 @@ export class EventLog {
   #last = {};
   #settings;
   #settingsTimer = null;
-  #saveTimer = null;
 
   constructor({ file = null, version = 'unknown', settings = {}, position = () => null, now = () => new Date(), onLine = () => {} } = {}) {
     Object.assign(this, { position, now, onLine });
-    this.#file = file;
+    this.#file = file ? new LateFile(file, () => `${this.lines.join('\n')}\n`) : null;
     this.#settings = { ...settings };
     this.lines = [];
     try {
@@ -36,7 +34,7 @@ export class EventLog {
     this.lines.push(line);
     if (this.lines.length > KEEP) this.lines.shift();
     this.onLine(line);
-    if (this.#file) this.#saveTimer ??= setTimeout(() => this.flush(), SAVE_AFTER_MS);
+    this.#file?.changed();
   }
 
   event({ type, strength, remembered }) {
@@ -70,12 +68,8 @@ export class EventLog {
   }
 
   flush() {
-    clearTimeout(this.#saveTimer);
-    this.#saveTimer = null;
-    if (!this.#file) return;
     try {
-      mkdirSync(dirname(this.#file), { recursive: true });
-      writeFileSync(this.#file, `${this.lines.join('\n')}\n`);
+      this.#file?.flush();
     } catch {
       // the log is a convenience; losing it must not disturb the show
     }

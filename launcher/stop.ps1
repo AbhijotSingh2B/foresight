@@ -19,5 +19,13 @@ if (-not (Test-LightShow $proc)) {
 }
 Write-Host "Stopping the light show (process $($proc.ProcessId)) and the programs it started."
 if ($ProcessId -le 0) { Set-Content -Path (Join-Path $env:TEMP "lightshow-stopped-$Port") -Value 'stopped' }
+# It is stopped by force, so let it save first: it takes the request file away when it has. Never waits long.
+$marker = $markers | Where-Object { $_.pid -eq $proc.ProcessId -and $_.saves } | Select-Object -First 1
+if ($marker) {
+  $request = Join-Path $markerDir "$($proc.ProcessId).save"
+  Set-Content -Path $request -Value 'save'
+  for ($i = 0; $i -lt 40 -and (Test-Path $request); $i++) { Start-Sleep -Milliseconds 50 }
+  Remove-Item $request -ErrorAction SilentlyContinue
+}
 & taskkill /PID $proc.ProcessId /T /F | Out-Null
 Write-Host 'Stopped.'
