@@ -81,6 +81,22 @@ print(json.dumps([run('--restart', [True, False, False, True, True, True], 99), 
   assert.equal(stop[0], false);
 });
 
+test('an icon with older code makes way for the new one; the same code stays', { skip }, async () => {
+  const seen = await py(`
+sent = []
+class Windows:
+    answer = 0
+    def FindWindowW(self, *a): return 7
+    def SendMessageTimeoutW(self, w, m, pid, l, f, t, took): took._obj.value = self.answer; return 1
+    def PostMessageW(self, w, message, *a): sent.append(message)
+w = tray.user32 = Windows()
+def ask(answer):
+    w.answer = answer; sent.clear()
+    return [tray.hand_over(1, 2), tray.WM_CLOSE in sent]
+print(json.dumps([ask(tray.CODE), ask(1), ask(tray.CODE + 4), ask(0), tray.CODE > 1]))`);
+  assert.deepEqual(seen, [[true, false], [false, true], [false, true], [false, false], true]);
+});
+
 test('a visit reads the state and passes a choice on', { skip }, async () => {
   const server = await startFakeServer({ port: 0 });
   try {
