@@ -10,15 +10,13 @@ already exposes (messages `setup` for the list, `service` for the buttons). It s
 
   pythonw launcher\\controller.py [--port 4100] [--no-autostart]   the window
   python  launcher\\controller.py --once [--port N]  print the services as JSON and exit (used by the tests)
+  python  launcher\\controller.py --stop | --restart [--port N]   one show command, no window (used by the tray icon)
 """
-import base64
 import json
 import os
 import queue
 import tempfile
 import traceback
-import socket
-import struct
 import subprocess
 import sys
 import threading
@@ -33,74 +31,8 @@ import logo  # noqa: E402
 import scroll_view  # noqa: E402
 import services_view  # noqa: E402
 import widgets  # noqa: E402
+from live_socket import WebSocket  # noqa: E402
 from theme import ACCENT, BAD, BG, EDGE, MUTED, PANEL, TEXT  # noqa: E402
-
-
-class WebSocket:
-    """The least web socket client needed: text frames in and out, binary frames skipped, pings answered."""
-
-    def __init__(self, host, port, path='/live', timeout=5):
-        self.sock = socket.create_connection((host, port), timeout=timeout)
-        key = base64.b64encode(os.urandom(16)).decode()
-        # No Origin header: the server accepts that from this PC only (loopback), and rejects it from anywhere else.
-        request = f'GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n'
-        self.sock.sendall(request.encode())
-        head = b''
-        while b'\r\n\r\n' not in head:
-            chunk = self.sock.recv(1024)
-            if not chunk:
-                raise ConnectionError('closed during handshake')
-            head += chunk
-        header, _, self.buffer = head.partition(b'\r\n\r\n')
-        if b' 101 ' not in header.split(b'\r\n')[0] + b' ':
-            raise ConnectionError(header.split(b'\r\n')[0].decode(errors='replace'))
-        self.sock.settimeout(None)
-
-    def _read(self, n):
-        while len(self.buffer) < n:
-            chunk = self.sock.recv(65536)
-            if not chunk:
-                raise ConnectionError('closed')
-            self.buffer += chunk
-        data, self.buffer = self.buffer[:n], self.buffer[n:]
-        return data
-
-    def send_text(self, text):
-        self._send(0x1, text.encode())
-
-    def _send(self, opcode, payload):
-        mask = os.urandom(4)
-        masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
-        n = len(payload)
-        head = bytes([0x80 | opcode])
-        head += bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack('>H', n)
-        self.sock.sendall(head + mask + masked)
-
-    def receive(self):
-        """The next text message, or None after a close. Binary frames (the strip pictures) are read and dropped."""
-        text = b''
-        while True:
-            b1, b2 = self._read(2)
-            opcode, n = b1 & 0x0F, b2 & 0x7F
-            if n == 126:
-                n = struct.unpack('>H', self._read(2))[0]
-            elif n == 127:
-                n = struct.unpack('>Q', self._read(8))[0]
-            payload = self._read(n)
-            if opcode == 0x8:
-                return None
-            if opcode == 0x9:
-                self._send(0xA, payload)
-            elif opcode in (0x1, 0x0):
-                text += payload
-                if b1 & 0x80:
-                    return text.decode()
-
-    def close(self):
-        try:
-            self.sock.close()
-        except OSError:
-            pass
 
 
 def read_services(host, port, wait=6):
@@ -169,6 +101,23 @@ def stop_show(port):
     """Stops only the show on this port and the programs it started (launcher/stop.ps1 checks it is the show)."""
     script = os.path.join(ROOT, 'launcher', 'stop.ps1')
     subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Port', str(port)], creationflags=NO_WINDOW, timeout=30)
+
+
+def restart_show(port):
+    stop_show(port)
+    time.sleep(2)
+    start_show(port)
+
+
+def run_command(work, port):
+    """One show command without the window (for the tray icon). Prints what went wrong and returns the exit code."""
+    try:
+        work(port)
+    except Exception as problem:
+        log(f'{work.__name__}: {problem}')
+        print(problem)
+        return 1
+    return 0
 
 
 class ScanSchedule:
@@ -348,11 +297,6 @@ def run_window(host, port, autostart=True):
             scans.ask()
         threading.Thread(target=run, daemon=True).start()
 
-    def restart_show():
-        stop_show(port)
-        time.sleep(2)
-        start_show(port)
-
     labels = {}
     doing = {'start': 'Starting the show...', 'stop': 'Stopping the show...', 'restart': 'Restarting the show...', 'open': 'Opening the page...'}
 
@@ -395,7 +339,7 @@ def run_window(host, port, autostart=True):
     for key, label, work, question, stops in [
         ('start', 'Start show', lambda: start_show(port), None, False),
         ('stop', 'Stop show', lambda: stop_show(port), 'Stop the show? The lights stop and AirPlay from the phone disconnects.', True),
-        ('restart', 'Restart show', restart_show, 'Restart the show? The lights and AirPlay drop for about 15 seconds.', False),
+        ('restart', 'Restart show', lambda: restart_show(port), 'Restart the show? The lights and AirPlay drop for about 15 seconds.', False),
         ('open', 'Open page', lambda: webbrowser.open(f'http://127.0.0.1:{port}/'), None, False),
     ]:
         labels[key] = label
@@ -581,6 +525,9 @@ def main(argv):
     if '--once' in argv:
         print(json.dumps(read_services('127.0.0.1', port)))
         return 0
+    for flag, work in (('--stop', stop_show), ('--restart', restart_show)):
+        if flag in argv:
+            return run_command(work, port)
     log(f'Foresight opened (port {port})')
     try:
         run_window('127.0.0.1', port, autostart='--no-autostart' not in argv)

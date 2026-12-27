@@ -56,7 +56,8 @@ export class LiveHub {
     this.heartbeat = setInterval(() => this.#heartbeat(), heartbeatMs);
   }
 
-  attach(ws, { kind, address }) {
+  /** page: false for the tray icon, which reads the state and leaves; it does not count as an open page. */
+  attach(ws, { kind, address, page = true }) {
     const local = kind === 'loopback';
     // This PC and the phones are counted apart, so phones can never take the PC page's place.
     const sameSide = [...this.clients].filter((c) => c.local === local).length;
@@ -64,7 +65,7 @@ export class LiveHub {
       ws.close(1013, 'Too many connections');
       return null;
     }
-    const client = { ws, kind, address, local, watching: false, preview: null, alive: true, windowStart: 0, windowCount: 0 };
+    const client = { ws, kind, address, local, page, watching: false, preview: null, alive: true, windowStart: 0, windowCount: 0 };
     this.clients.add(client);
     ws.on('message', (data, isBinary) => this.#onMessage(client, data, isBinary));
     ws.on('pong', () => {
@@ -105,7 +106,7 @@ export class LiveHub {
     this.eventLog?.state(state);
     if (this.lyrics) {
       state.lyrics = { on: this.lyrics.enabled, fallback: this.lyrics.fallback, script: this.lyrics.script, shift: this.store?.data.lyricsShift ?? 0 };
-      if (this.clients.size > 0) this.lyrics.song(state.song); // looked up only while a page is open to show them
+      if ([...this.clients].some((client) => client.page)) this.lyrics.song(state.song); // looked up only while a page is open to show them
     }
     const forLocal = JSON.stringify({ ...state, phone: this.phone.info(true), airplay: this.airplay?.info() ?? null, speakers: this.speakers?.info() ?? null });
     const forPhone = JSON.stringify({ ...state, phone: this.phone.info(false) });
@@ -296,18 +297,18 @@ function reject(socket, status, reason) {
 export function createUpgradeHandler({ kind, hosts, access, hub }) {
   return (req, socket, head) => {
     socket.on('error', () => {});
-    let pathname;
+    let url;
     try {
-      pathname = new URL(req.url, 'http://placeholder').pathname;
+      url = new URL(req.url, 'http://placeholder');
     } catch {
       return reject(socket, 400, 'Bad Request');
     }
-    if (pathname !== '/live' || req.method !== 'GET') return reject(socket, 404, 'Not Found');
+    if (url.pathname !== '/live' || req.method !== 'GET') return reject(socket, 404, 'Not Found');
     const { host, origin } = req.headers;
     if (!hostAllowed(host, hosts())) return reject(socket, 421, 'Misdirected Request');
     // Browsers always send Origin; only local tools may leave it out.
     if (origin === undefined ? kind !== 'loopback' : !originMatchesHost(origin, host)) return reject(socket, 403, 'Forbidden');
     if (kind === 'lan' && !access.isAuthorised(req.headers.cookie)) return reject(socket, 401, 'Unauthorized');
-    hub.wss.handleUpgrade(req, socket, head, (ws) => hub.attach(ws, { kind, address: clientAddress(req.socket) }));
+    hub.wss.handleUpgrade(req, socket, head, (ws) => hub.attach(ws, { kind, address: clientAddress(req.socket), page: url.searchParams.get('as') !== 'tray' }));
   };
 }
