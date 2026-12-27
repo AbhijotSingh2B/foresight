@@ -1,6 +1,7 @@
 """The Foresight icon in the Windows system tray while a light show runs.
 
-The show opens it when it starts (modules/server/tray.js). It is a program of its own, so nothing that goes wrong here
+Left click opens the panel (panel.py, a program of its own that ends when it closes); right click opens a plain menu.
+The show opens the icon when it starts (modules/server/tray.js). It is a program of its own, so nothing that goes wrong here
 can touch the lights. Between menus it only waits: no polling, and no connection to the show. The menu asks the show
 for its state when it opens. One icon per port: a second start hands its show over to the first icon and ends.
 The icon goes away when the show has been gone for GRACE_S, so it stays through a restart.
@@ -85,6 +86,19 @@ def outcome(flag, answers, said):
     return ''
 
 
+def came_back(flag, answers, ended, pause=0.5):
+    """Waits for a restart: True as soon as the show went away and answers again. The command itself goes on watching
+    the new show for a while, and the icon must not stay busy that long. False when the command ends first."""
+    gone = False
+    while not ended():
+        up = answers()
+        if flag == '--restart' and gone and up:
+            return True
+        gone = gone or not up
+        time.sleep(pause)
+    return False
+
+
 # Talking to the show: a short visit each time.
 
 def visit(port, messages=()):
@@ -123,7 +137,8 @@ LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
 
 WM_NULL, WM_CLOSE, WM_LBUTTONUP, WM_RBUTTONUP = 0x00, 0x10, 0x202, 0x205
-WM_ICON, WM_SHOW_IS = 0x8001, 0x8002  # ours: something happened on the icon; watch this process
+WM_ICON, WM_SHOW_IS, WM_PANEL = 0x8001, 0x8002, 0x8003  # ours: something happened on the icon; watch this process; the panel closed or wants something
+PANEL_ASKS = ('closed', 'page', 'foresight', 'restart', 'stop')  # what the panel can say with WM_PANEL, by number
 NIM_ADD, NIM_DELETE, NIF_ALL = 0, 2, 0x1 | 0x2 | 0x4
 MF_GRAYED, MF_CHECKED, MF_POPUP, MF_SEPARATOR = 0x1, 0x8, 0x10, 0x800
 MB_ASK, MB_WARN = 0x4 | 0x30 | 0x50000, 0x30 | 0x50000  # yes/no and OK, in front of other windows
@@ -193,6 +208,8 @@ class Tray:
         self.gone_at = time.monotonic()
         self.busy = None       # what is being done to the show right now, in words
         self.running = True
+        self.panel = None      # the panel's process
+        self.panel_closed = 0  # when it last said it closed
         self.watch(pid)
         self.taskbar_created = user32.RegisterWindowMessageW('TaskbarCreated')
         self.on_message = WNDPROC(self.handle)  # kept, or Python frees it
@@ -220,12 +237,16 @@ class Tray:
     def handle(self, window, message, wparam, lparam):
         try:
             if message == WM_ICON and lparam == WM_LBUTTONUP:
-                self.open_page()
+                self.open_panel()
             elif message == WM_ICON and lparam == WM_RBUTTONUP:
                 self.open_menu()
             elif message == WM_SHOW_IS:
                 self.watch(wparam)
                 return 1  # taken; hand_over waits for this
+            elif message == WM_PANEL and wparam < len(PANEL_ASKS):
+                self.panel_closed = time.monotonic()
+                if wparam:
+                    self.do((PANEL_ASKS[wparam],))
             elif message == self.taskbar_created:
                 self.add_icon()
             elif message == WM_CLOSE:
@@ -287,6 +308,8 @@ class Tray:
 
     def do(self, action):
         kind = action[0]
+        if self.busy and kind in ('stop', 'restart'):
+            return
         if kind == 'send':
             visit(self.port, [action[1]])
         elif kind == 'page':
@@ -297,6 +320,20 @@ class Tray:
             self.command('--stop', 'Stopping the show...')
         elif kind == 'restart' and self.ask('Restart the show? The lights and AirPlay drop for about 15 seconds.'):
             self.command('--restart', 'Restarting the show...')
+
+    def open_panel(self):
+        """Opens the panel. A click on the icon while it is open closes it (it loses the focus), so that click does
+        not open it again. If the panel cannot open, the page does."""
+        if (self.panel and self.panel.poll() is None) or time.monotonic() - self.panel_closed < 0.4:
+            return
+        self.panel = subprocess.Popen([sys.executable, os.path.join(HERE, 'panel.py'), '--port', str(self.port)], creationflags=DETACHED)
+        user32.AllowSetForegroundWindow(self.panel.pid)
+
+        def watch(panel=self.panel):
+            if panel.wait():
+                note(f'tray: the panel ended with code {panel.returncode}')
+                self.open_page()
+        threading.Thread(target=watch, daemon=True).start()
 
     def open_page(self):
         webbrowser.open(f'http://{HOST}:{self.port}/')
@@ -327,10 +364,13 @@ class Tray:
 
         def work():
             try:
-                done = subprocess.run([sys.executable, os.path.join(HERE, 'controller.py'), flag, '--port', str(self.port)],
-                                      stdout=subprocess.PIPE, encoding='utf-8', errors='replace', env=dict(os.environ, PYTHONIOENCODING='utf-8'),
-                                      creationflags=NO_WINDOW, timeout=120)
-                said = done.stdout.strip() if done.returncode else ''
+                process = subprocess.Popen([sys.executable, os.path.join(HERE, 'controller.py'), flag, '--port', str(self.port)],
+                                           stdout=subprocess.PIPE, encoding='utf-8', errors='replace', env=dict(os.environ, PYTHONIOENCODING='utf-8'),
+                                           creationflags=NO_WINDOW)
+                if came_back(flag, lambda: visit(self.port)[1] is not None, lambda: process.poll() is not None):
+                    self.busy = None
+                    return
+                said = process.communicate(timeout=120)[0].strip() if process.returncode else ''
             except (OSError, subprocess.SubprocessError) as error:
                 said = str(error)
             problem = outcome(flag, self.answers(wanted=flag == '--restart'), said)

@@ -26,11 +26,14 @@ The window scrolls: mouse wheel (it glides), the bar on the right, or the arrow 
 If the show ends in its first 20 seconds, the window says why, using the show's own error from %TEMP%\light-show.log.
 
 ### The icon in the system tray
-While the show runs there is a Foresight icon by the clock, however the show was started. Left click opens the page; right click has the song, Lights on, Style, Volume (when the show can control it), Delayed mode, Open Foresight, Restart and Stop (both ask first). Windows may put a new icon behind the ^ arrow; drag it out once to keep it in view.
+While the show runs there is a Foresight icon by the clock, however the show was started. Left click opens a panel above it (below); right click has the song, Lights on, Style, Volume (when the show can control it), Delayed mode, Open Foresight, Restart and Stop (both ask first). Windows may put a new icon behind the ^ arrow; drag it out once to keep it in view.
 - `main.js` opens it through `modules/server/tray.js`; the icon is `launcher/tray.py`, a program of its own (standard library only, about 12 MB, no CPU while idle). If it fails, the show carries on. No Python, no icon.
 - It has no living parent process, so stopping the show does not end it. It leaves 10 s after the show has gone; after a restart the new show's start hands over to the icon that is there (one per port).
 - It connects to `/live?as=tray` only while its menu opens. That does not count as an open page, so it looks up no lyrics.
 - Restart and Stop run `controller.py --restart` / `--stop` (no window).
+- The panel (`launcher/panel.py`) has the song, Lights, the volume slider (only when the show can control it), the styles, Delayed mode, Open page, Foresight, Restart and Stop. It is a program of its own that ends when it closes: about 18 MB while open, nothing after. It closes on Esc, a click elsewhere, or another click on the icon. Tab, Space, Enter and the arrow keys work. It sits beside the taskbar on any edge, on the icon's screen, at that screen's scaling. If it cannot open, the page opens instead.
+- Its controls are in `panel_controls.py`, their smooth shapes in `shapes.py`, colours in `theme.py`. Open page, Foresight, Restart and Stop are messages to the icon (`WM_PANEL`), which does them as from its own menu and asks first.
+- After an update the icon keeps its old code, also through a show restart. To renew it without touching the show, end the icon's own process (`tray.py --port 4100 ... --alone`) and start `pythonw launcher\tray.py --port 4100 --pid <the show's process id>`.
 - A show with `SHOW_DATA` set (a test copy) gets no icon unless started with `--tray`; `--no-tray` turns it off.
 
 ### What the show needs (dependencies)
