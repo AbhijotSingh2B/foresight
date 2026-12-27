@@ -25,6 +25,9 @@
   body:not([data-side="none"]) .art { grid-column: 1; margin-top: 0.875rem; }
   body:not([data-side="none"]) .meta { grid-column: 2; align-self: center; margin-top: 0.875rem; }
   body[data-side="panel"] .strip { order: 5; margin-bottom: 0.75rem; }
+  /* The cover credit goes under that top line, in a row of its own height, not the one the lyrics fill. */
+  body:not([data-side="none"]) .credit { order: 5; }
+  body[data-credit][data-side="lyrics"] .app { grid-template-rows: auto auto minmax(0, 1fr); }
 }
 
 @media (min-width: 64rem) {
