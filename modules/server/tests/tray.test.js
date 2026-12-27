@@ -67,6 +67,20 @@ test('a restart that leaves no show, or a stop that did not stop it, is said out
   assert.deepEqual([fine, stopped], ['', '']);
 });
 
+test('after a restart the icon is ready again as soon as the show answers, not when the command ends', { skip }, async () => {
+  const [back, ended, stop] = await py(`
+def run(flag, ups, ends):
+    ups, n = iter(ups), [0]
+    def ended():
+        n[0] += 1
+        return n[0] > ends
+    return [tray.came_back(flag, lambda: next(ups), ended, 0), n[0]]
+print(json.dumps([run('--restart', [True, False, False, True, True, True], 99), run('--restart', [True, False, False], 3), run('--stop', [True, False, False], 3)]))`);
+  assert.deepEqual(back, [true, 4]);
+  assert.equal(ended[0], false, 'it ended without the show coming back');
+  assert.equal(stop[0], false);
+});
+
 test('a visit reads the state and passes a choice on', { skip }, async () => {
   const server = await startFakeServer({ port: 0 });
   try {
