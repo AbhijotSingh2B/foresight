@@ -74,7 +74,7 @@ test('Foresight script reads the real server over its web socket', { skip: !exis
     const list = JSON.parse(out);
     assert.ok(Array.isArray(list));
     assert.ok(list.some((s) => s.id === 'genre' && s.actions.includes('stop')));
-    assert.equal(list.find((s) => s.id === 'covers')?.detail, 'From iTunes (Apple)');
+    assert.equal(list.find((s) => s.id === 'covers')?.detail, 'From iTunes (Apple), then YouTube Music (Google)');
   } finally {
     await app.stop();
   }
