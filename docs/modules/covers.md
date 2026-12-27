@@ -1,9 +1,9 @@
 # covers
 
-A sharper cover for the playing song, from the one source chosen in Setup (Cover pictures from): `itunes` (default), `coverart` or `player` (nothing is sent).
+A sharper cover for the playing song, from the source chosen in Setup (Cover pictures from): `itunes` (default: iTunes, then YouTube Music when iTunes has no match), `itunesonly`, `coverart` or `player` (nothing is sent).
 
 - `new CoverLookup({ dir, source, version, musicbrainz })`: `song(song)` as often as you like (asks after 3 s, once per song), `current()` = `{ key, source, art: '/art/<hash>', link }` or null, `artFor(hash)`, `again()`, `source` setter, events `change` and `problem`.
-- `sources.js`: iTunes Search (title and artist; 1200 px) and MusicBrainz recording search then the Cover Art Archive by release group. A result must agree on title, artist and length (3 s); the player's album decides between releases.
+- `sources.js`: iTunes Search (title and artist; 1200 px); YouTube Music's own web search (unofficial: no account, cookies or key; redirects are not followed; refused (401, 403, 429) rests it an hour); MusicBrainz recording search then the Cover Art Archive by release group. A result must agree on title, artist and length (3 s); the player's album decides between releases.
 - `store.js`: saved in `data/covers/`, keyed by source, at most 200 MB; misses are remembered for 7 days.
 - MusicBrainz is asked through the genre lookup's `turn()`, so both keep to one rate limit.
-- The server puts the cover into `state.song.art` with `state.song.cover = { source, link }`; the page (`web/player/credit.js`) shows where it came from. An iTunes cover always carries Apple's "Listen on Apple Music" badge at 30 px or more, linked to the song: Apple's terms require it. The badge file is Apple's and must not be redrawn.
+- The server puts the cover into `state.song.art` with `state.song.cover = { source, link }`. The page (`web/player/credit.js`) shows the Apple Music icon in the corner of an iTunes cover, linked to the song, a note under a Cover Art Archive one and nothing for YouTube. The icon (`web/badges/apple-music-icon.png`) is Apple's artwork: never redraw or recolour it.
