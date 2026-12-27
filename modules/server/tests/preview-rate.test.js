@@ -54,7 +54,7 @@ test('lyrics: sent on joining and on change, looked up only with a page open, sw
     assert.equal(pc.json.at(-1).type, 'lyrics');
     hub.broadcastState();
     assert.equal(lyrics.asked, 1);
-    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, script: 'any', shift: 0 });
+    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, fallback: undefined, script: 'any', shift: 0 });
     lyrics.emit('change', { key: 'a', status: 'none', lines: [], plain: [] });
     assert.deepEqual(phone.json.at(-1), { type: 'lyrics', key: 'a', status: 'none', lines: [], plain: [] });
     phone.say({ type: 'lyricsLookup', on: false });
@@ -83,7 +83,7 @@ test('lyrics letters and unconfirmed timing: any page may set them, the letters 
     phone.say({ type: 'lyricsScript', script: 'roman' });
     assert.deepEqual([timing, lyrics.script, store.data.lyricsScript, store.saved], [[true], 'roman', 'roman', 1]);
     hub.broadcastState();
-    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, script: 'roman', shift: 0 });
+    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, fallback: undefined, script: 'roman', shift: 0 });
   } finally {
     hub.close();
     loop.stop();
@@ -105,6 +105,24 @@ test('lyrics delay: overall is saved in settings, the song delay goes to the lyr
     phone.say({ type: 'lyricsShift', scope: 'all', ms: -250 });
     hub.broadcastState();
     assert.deepEqual([songs, store.data.lyricsShift, store.saved, phone.json.at(-1).lyrics.shift], [[500], -250, 1, -250]);
+  } finally {
+    hub.close();
+    loop.stop();
+  }
+});
+
+test('the lrcmux switch: on unless saved off, set from the PC only', () => {
+  const { loop } = makeLoop();
+  const lyrics = Object.assign(new EventEmitter(), { enabled: true, fallback: true, script: 'any', song() {}, current: () => ({ key: 'a', status: 'none', lines: [], plain: [] }) });
+  const store = { data: { lyricsFallback: true }, saved: 0, save() { this.saved++; } };
+  const hub = new LiveHub({ loop, phone: { info: () => ({}) }, ledTypes: {}, lyrics, store });
+  try {
+    const [pc, phone] = [join(hub), join(hub, 'lan')];
+    phone.say({ type: 'lyricsFallback', on: false });
+    assert.equal(lyrics.fallback, true, 'a phone cannot switch it');
+    pc.say({ type: 'lyricsFallback', on: false });
+    hub.broadcastState();
+    assert.deepEqual([lyrics.fallback, store.data.lyricsFallback, store.saved, phone.json.at(-1).lyrics.fallback], [false, false, 1, false]);
   } finally {
     hub.close();
     loop.stop();

@@ -155,7 +155,7 @@ Sound is never recorded or saved. Settings and song memory stay in the `data/` f
 Two things do go online, and each has its own switch in Setup:
 
 - **Genre:** the song's title and artist go to [MusicBrainz](https://musicbrainz.org/). Without it, Auto goes by sound alone.
-- **Lyrics:** the title, artist, album and length go to [LRCLIB](https://lrclib.net/), and only while the page is open.
+- **Lyrics:** the title, artist, album and length go to [LRCLIB](https://lrclib.net/), and only while the page is open. If LRCLIB has no timed words, the title and artist also go to [lrcmux](https://lrcmux.dev/); this has its own switch.
 
 Phone control is off until you turn it on. After that, anyone on your Wi-Fi can open the page unless you set a PIN.
 
