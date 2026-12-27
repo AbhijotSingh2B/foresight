@@ -49,7 +49,7 @@ test('itunes: title, artist and length must agree; the album decides between rel
 
 test('no match, no length or a strange picture address: the player cover stays, and the miss is remembered', async (t) => {
   for (const results of [[hit({ trackName: 'Other' })], [hit({ artworkUrl100: 'https://example.com/100x100bb.jpg' })]]) {
-    const { covers, calls, play } = setup(t, { answer: () => json({ results }) });
+    const { covers, calls, play } = setup(t, { source: 'itunesonly', answer: () => json({ results }) });
     await play();
     await play();
     assert.equal(covers.current(), null);

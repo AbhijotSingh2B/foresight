@@ -33,7 +33,7 @@ export default `
     <p class="hint" id="lrcmux-hint">On by default. When LRCLIB has no timed words or is down, sends the song title and artist to lrcmux.</p>
     <div class="with-reset"><p class="switch-text">Cover pictures from</p><span class="rhost" id="rh-coverSource"></span></div>
     <div class="seg-group groove" id="cover-source" aria-describedby="cover-hint"></div>
-    <p class="hint" id="cover-hint">iTunes sends the song title and artist to Apple. Art Archive sends them to MusicBrainz. Player's own sends nothing.</p>
+    <p class="hint" id="cover-hint">iTunes sends the song title and artist to Apple; with YouTube, a song iTunes lacks also goes to Google (YouTube Music). Art Archive sends them to MusicBrainz. Player's own sends nothing.</p>
     <p class="switch-text" id="lyric-script-label">Lyrics letters</p>
     <div class="seg-group groove" id="lyric-script"></div>
     <p class="hint">Used when a song has both.</p>

@@ -1,4 +1,4 @@
-// The two online places a cover can come from. Each takes the wanted song and returns { image, link } or null.
+// The online places a cover can come from. Each takes the wanted song and returns { image, link } or null.
 import { isMatch } from '../lyrics/match.js';
 import { escapeLucene, normalizeName } from '../genre/musicbrainz.js';
 
@@ -16,6 +16,40 @@ export async function fromItunes(wanted, { json, picture }) {
   if (!best) return null;
   const image = await picture(best.artworkUrl100.replace('100x100bb', '1200x1200bb'));
   return image && { image, link: best.trackViewUrl };
+}
+
+// YouTube Music's own search, as its web page asks it: no account, cookies or key. Unofficial, so it may stop.
+const YOUTUBE_SEARCH = 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
+const YOUTUBE_CLIENT = { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en' };
+const SONGS_ONLY = 'EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D';
+const SONG_PICTURE = /^https:\/\/(yt3|lh3)\.googleusercontent\.com\/[^=]+=w\d+-h\d+/;
+const VIDEO_ID = /^[\w-]{11}$/;
+
+const seconds = (text) => (/^\d+(:\d\d)+$/.test(text) ? text.split(':').reduce((sum, part) => sum * 60 + Number(part), 0) : NaN);
+
+function* rows(node) {
+  if (!node || typeof node !== 'object') return;
+  if (node.musicResponsiveListItemRenderer) yield node.musicResponsiveListItemRenderer;
+  else for (const child of Object.values(node)) yield* rows(child);
+}
+
+/** A search row as { trackName, artistName, albumName, duration, id, picture }. Its second line is "Artist • Album • 3:22". */
+function youtubeSong(row) {
+  const [trackName, line = ''] = (row.flexColumns ?? []).map((c) => c.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.map((r) => r.text).join(''));
+  const parts = line.split(' • ');
+  return {
+    trackName, artistName: parts[0], albumName: parts.length > 2 ? parts[1] : '', duration: seconds(parts.at(-1)),
+    id: row.playlistItemData?.videoId, picture: row.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails?.[0]?.url,
+  };
+}
+
+export async function fromYoutube(wanted, { post, picture }) {
+  const found = await post(YOUTUBE_SEARCH, { context: { client: YOUTUBE_CLIENT }, query: `${wanted.title} ${wanted.artist}`, params: SONGS_ONLY });
+  const matches = [...rows(found)].map(youtubeSong).filter((s) => isMatch(s, wanted) && VIDEO_ID.test(s.id) && SONG_PICTURE.test(s.picture));
+  const best = matches.find((s) => ofAlbum(wanted, s.albumName)) ?? matches[0];
+  if (!best) return null;
+  const image = await picture(best.picture.replace(/=w\d+-h\d+/, '=w1200-h1200'));
+  return image && { image, link: `https://music.youtube.com/watch?v=${best.id}` };
 }
 
 const GROUP = /^[0-9a-f-]{36}$/i;

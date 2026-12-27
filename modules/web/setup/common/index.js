@@ -14,7 +14,8 @@ const SCRIPTS = [
 ];
 
 const COVERS = [
-  { value: 'itunes', label: 'iTunes' },
+  { value: 'itunes', label: 'iTunes + YouTube' },
+  { value: 'itunesonly', label: 'iTunes' },
   { value: 'coverart', label: 'Art Archive' },
   { value: 'player', label: "Player's own" },
 ];
