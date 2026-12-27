@@ -21,6 +21,7 @@ Start with [how the modules fit together](modules.md), then read only the one yo
 | [wled](modules/wled.md) | The link to the ESP32 |
 | [airplay](modules/airplay.md) | Playing from an iPhone |
 | [lyrics](modules/lyrics.md) | Finding and timing the words |
+| [covers](modules/covers.md) | Finding a sharper cover picture |
 | [server](modules/server.md) and [web](modules/web.md) | The show loop, page messages and the control page |
 
 `docs/dev` has the scripts that draw the pictures in the README.
