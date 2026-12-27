@@ -26,7 +26,7 @@ Most music lights are a little late, because they have to hear a beat before the
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/page-dark.jpg">
-    <img src="docs/img/page-light.png" alt="The control page: album cover, song and controls on the left, lyrics on the right, and a live picture of the LED strip below" width="880">
+    <img src="docs/img/page-light.png" alt="The control page: album cover on the left, lyrics on the right, and the live LED strip, song controls and pads below" width="880">
   </picture>
 </p>
 
@@ -65,7 +65,7 @@ Simple sound-reactive lights follow the volume: louder means brighter. Foresight
 - **The pattern, and what breaks it.** An accent that keeps coming back becomes part of the groove. The odd one out gets the light.
 - **The whole song.** Once it has heard a song through, it maps the beats, parts and drops, ready for the next play.
 
-It isn't perfect: fast runs and strummed chords are only partly caught, and a drop can still be missed or called early on a first play. [How the listening works](docs/modules/listen.md) has the details.
+It isn't perfect: fast runs and strummed chords are only partly caught, and a drop can still be missed or misjudged on a first play. [How the listening works](docs/modules/listen.md) has the details.
 
 <sub>The picture is the engine's own output for a computer-made test track. <code>node docs/dev/draw-hearing.mjs</code> draws it again.</sub>
 
@@ -73,7 +73,9 @@ It isn't perfect: fast runs and strummed chords are only partly caught, and a dr
 
 The control page has a built-in visualiser: a live picture of your strip, LED by LED. It works with no strip connected, so you can try any length from 1 to 5 metres and see how it would look, bare or behind a diffuser. With a strip connected, it can also show what the ESP32 says it's displaying, next to what the show planned.
 
-You can also split the strip into [segments](docs/segments.md) to fit the room, keep separate timing for each speaker, and run it all from your phone's browser. The page takes its colours from the album cover, and shows the lyrics as they're sung when it can find them.
+You can also split the strip into [segments](docs/segments.md) to fit the room, keep separate timing for each speaker, and run it all from your phone's browser. The page takes its colours from the album cover and the strip, and shows the lyrics as they're sung when it can find them, Punjabi and Hindi ones included. If the words run early or late, you can shift them for one song or for all.
+
+In Delayed mode, the page counts down to when a pause or skip will reach your speakers, so a change never looks stuck.
 
 <p align="center">
   <img src="docs/img/phone.png" alt="The same controls on a phone" width="280">
@@ -119,7 +121,7 @@ Two extras are worth having:
 - [VB-CABLE](https://vb-audio.com/Cable/) lets the show delay the sound, which is where the head start comes from.
 - [UxPlay](https://github.com/FDH2/UxPlay) lets an iPhone play through the PC over AirPlay.
 
-After the first time, run `launcher\make-shortcuts.ps1` once and start everything from the Foresight icon on your Desktop. [More about the launcher](docs/launcher.md).
+After the first time, run `launcher\make-shortcuts.ps1` once and start everything from the Foresight icon on your Desktop. While the show runs, a small icon by the clock has the lights, style and volume within reach. [More about the launcher](docs/launcher.md).
 
 ## How it works
 
@@ -143,6 +145,7 @@ The code is plain JavaScript with no build step and one npm package, [`ws`](http
 | `show` | Draws the light styles and limits the flashes |
 | `pick`, `genre` | Choose a style for Auto |
 | `songs`, `refine` | Know what's playing, and study it afterwards |
+| `covers` | Finds a sharper cover picture |
 | `leds`, `wled`, `layout` | Know the strip, the ESP32 and where it all sits |
 | `airplay` | Lets an iPhone play through the PC |
 | `lyrics` | Finds the words |
@@ -152,7 +155,7 @@ The code is plain JavaScript with no build step and one npm package, [`ws`](http
 
 Sound is never recorded or saved. Settings and song memory stay in the `data/` folder on your PC.
 
-Two things do go online, and each has its own switch in Setup:
+Three things do go online, and you can turn each one off in Setup:
 
 - **Genre:** the song's title and artist go to [MusicBrainz](https://musicbrainz.org/). Without it, Auto goes by sound alone.
 - **Covers:** for a sharper picture, the title and artist go to Apple's iTunes Search (the default), and such a cover carries Apple's badge linking to the song. In Setup, **Cover pictures from** can instead use the Cover Art Archive (title and artist to MusicBrainz) or your player's own cover, which sends nothing.
