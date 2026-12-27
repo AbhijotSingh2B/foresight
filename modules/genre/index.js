@@ -237,11 +237,22 @@ export class GenreLookup extends EventEmitter {
     if (genres && !this.#closed) this.emit('found', { key, genres });
   }
 
-  async #request(url, signal) {
-    const wait = Math.max(this.#nextAt - this.#now(), 0);
-    if (wait > 0) await this.#sleep(wait, signal);
+  /** Waits for this caller's turn at MusicBrainz, so everyone shares one rate limit; false while it is resting. */
+  async turn(signal = new AbortController().signal) {
+    if (this.#closed || this.#now() < this.#blockedUntil) return false;
+    await this.#slot(signal);
+    return true;
+  }
+
+  async #slot(signal) {
+    const at = Math.max(this.#nextAt, this.#now());
+    this.#nextAt = at + this.#gap;
+    if (at > this.#now()) await this.#sleep(at - this.#now(), signal);
     if (signal.aborted) throw aborted();
-    this.#nextAt = this.#now() + this.#gap;
+  }
+
+  async #request(url, signal) {
+    await this.#slot(signal);
     const text = await this.#send(url, signal);
     let data;
     try {
