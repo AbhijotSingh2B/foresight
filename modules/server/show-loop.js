@@ -2,11 +2,12 @@ import { EventEmitter } from 'node:events';
 import { AutoSystem } from './auto-system.js';
 import { SHOW_DEFAULTS } from './settings.js';
 import { sanitiseSettings } from './messages.js';
-import { DELAY_DEFAULT, DELAY_RANGE, History, LagEase, NOTHING_YET, TIMING_MODES, clampTiming, validTiming } from './lookahead.js';
+import { DELAY_DEFAULT, TIMING_MODES, clampTiming, validTiming } from './lookahead.js';
 import { SyncCheck } from './sync-check.js';
 import { Segments } from './segments.js';
 import { cleanPreviewStrip, validPreviewStrip } from './preview-strip.js';
 import { makeGuard } from './loop/guard.js';
+import { Heard, validSeconds } from './loop/heard.js';
 import { LightOutput } from './loop/output.js';
 
 const FRAME_MS = 25;
@@ -23,8 +24,6 @@ const REMEMBERED_STRENGTH = 0.9;
 const KNOWN_DROP_WITHIN_S = 1;
 const TRUSTED_COVERAGE = 0.9;
 const HELD_PADS = ['strobe', 'blackout'];
-const MAX_PENDING_EVENTS = 256;
-const FIRST_STEP_S = FRAME_MS / 1000;
 const THEME_TAGS_EVERY_S = 5;
 
 /** Joins listen, show, leds, the device and song memory into one 40 fps loop. */
@@ -34,6 +33,7 @@ export class ShowLoop extends EventEmitter {
     Object.assign(this, { Analyser, Show, leds, store, audio, device, nowPlaying, memory, refiner, Picker, autoConfig, genres, FLASH_LIMITS, now, wall, log });
     this.guard = makeGuard({ now: () => this.now(), log: (line) => this.log(line) });
     this.output = new LightOutput({ leds, store, device, guard: this.guard });
+    this.heard = new Heard({ store, guard: this.guard, deliver: (...args) => this.#deliver(...args), changed: (info) => this.emit('delay', info) });
     this.analyser = null;
     this.timeBase = 0;
     this.music = this.#musicView();
@@ -55,17 +55,7 @@ export class ShowLoop extends EventEmitter {
     this.watching = false;
     this.timer = null;
     this.listeners = [];
-    // Delayed mode: the show is drawn for what the listener hears, `lag` seconds behind the analyser.
-    this.ease = new LagEase();
-    this.history = new History();
-    this.pending = [];
-    this.heard = null;
-    this.lastT = NaN;
-    this.lastH = -Infinity;
     this.hint = { nextIn: null, queued: null };
-    const saved = store.data.delay;
-    this.delayInfo = { on: saved?.on === true, seconds: validSeconds(saved?.seconds) ? saved.seconds : DELAY_DEFAULT, ready: false, input: '', output: '', problem: '' };
-    this.delayKey = 'false|';
     this.sync = FlashLimiter && FLASH_LIMITS ? new SyncCheck({ FlashLimiter, FLASH_LIMITS }) : null;
     this.themeTags = { key: null, at: -Infinity, list: [] };
   }
@@ -81,9 +71,9 @@ export class ShowLoop extends EventEmitter {
     if (this.audio) {
       this.#listen(this.audio, 'format', (info) => this.guard('audio', () => this.#onFormat(info)));
       this.#listen(this.audio, 'samples', (samples) => this.#onSamples(samples));
-      this.#listen(this.audio, 'delay', (info) => this.guard('audio', () => this.#onDelay(info)));
+      this.#listen(this.audio, 'delay', (info) => this.guard('audio', () => this.heard.update(info)));
       this.guard('audio', () => this.audio.setDelay?.({ on: this.delayInfo.on, seconds: this.delayInfo.seconds }));
-      this.#logDelay();
+      this.heard.report();
       this.#listen(this.audio, 'error', (err) => {
         this.audioInfo = { ok: false, device: this.audioInfo.device, message: String(err?.message ?? err) };
       });
@@ -246,9 +236,9 @@ export class ShowLoop extends EventEmitter {
     if (typeof on !== 'boolean' || !validSeconds(seconds)) return;
     this.store.data.delay = { on, seconds };
     this.store.save();
-    Object.assign(this.delayInfo, { on, seconds });
+    Object.assign(this.heard.info, { on, seconds });
     this.guard('audio', () => this.audio?.setDelay?.({ on, seconds }));
-    this.#logDelay();
+    this.heard.report();
   }
 
   /** How loud the sound that passes through the app is played, 0 to 100. */
@@ -270,19 +260,12 @@ export class ShowLoop extends EventEmitter {
   }
 
   get timing() {
-    const { live = 0, delayed = 0 } = this.store.data.timing ?? {};
-    return { live, delayed, mode: this.#wantedDelay() > 0 ? 'delayed' : 'live' };
+    return this.heard.timing;
   }
 
-  // Milliseconds the lights are shifted by in the mode in force.
-  #offsetMs() {
-    const t = this.timing;
-    return t.mode === 'delayed' ? t.delayed : Math.max(0, t.live);
-  }
-
-  /** The lag the show is drawn at: the delay plus the timing offset (a later light is drawn for an earlier sound). */
-  #lagTarget() {
-    return Math.max(0, this.#wantedDelay() + this.#offsetMs() / 1000);
+  /** Delayed mode as asked for and as the capture reports it: { on, seconds, ready, input, output, problem }. */
+  get delayInfo() {
+    return this.heard.info;
   }
 
   setSyncCheck(on) {
@@ -385,7 +368,7 @@ export class ShowLoop extends EventEmitter {
     const target = this.output.target();
     const song = this.nowPlaying?.current ?? null;
     const known = song ? this.memory?.get(song.key) : null;
-    const heard = this.heard; // what the listener hears while Delayed mode is on; null otherwise
+    const heard = this.heard.now; // what the listener hears while Delayed mode is on; null otherwise
     return {
       type: 'state',
       bpm: heard ? heard.view.tempo.bpm : a.tempo.bpm,
@@ -408,7 +391,7 @@ export class ShowLoop extends EventEmitter {
       teachSongs: this.store.data.teachSongs === true,
       power: this.output.powerInfo(target),
       audio: { ...this.audioInfo },
-      delay: { ...this.delayInfo, active: this.#wantedDelay() },
+      delay: { ...this.delayInfo, active: this.heard.wanted },
       timing: this.timing,
       volume: { level: this.store.data.volume ?? 100, ready: this.delayInfo.ready },
       syncCheck: this.sync?.info() ?? { on: false },
@@ -500,7 +483,7 @@ export class ShowLoop extends EventEmitter {
   #handleEvents(events) {
     for (const heard of events) {
       const event = heard.type === 'drop' && this.#contradictsStudy() ? { ...heard, type: 'hit' } : heard;
-      if (!this.#delaying()) {
+      if (!this.heard.delaying) {
         this.#deliver(event, event.time + this.timeBase, false);
         continue;
       }
@@ -508,8 +491,7 @@ export class ShowLoop extends EventEmitter {
       const early = event.type === 'section';
       if (early) this.guard('system', () => this.system.hear(event));
       const at = Number.isFinite(event.time) ? event.time + this.timeBase : this.music.time;
-      if (this.pending.length >= MAX_PENDING_EVENTS) this.pending.shift();
-      this.pending.push({ event, at, early });
+      this.heard.wait(event, at, early);
     }
   }
 
@@ -524,45 +506,6 @@ export class ShowLoop extends EventEmitter {
     if (event.type === 'drop' || event.type === 'hit') this.emit('event', event);
   }
 
-  // Delivers every waiting event whose heard time has come (all of them when `heardTime` is Infinity).
-  #deliverDue(heardTime) {
-    let n = 0;
-    while (n < this.pending.length && this.pending[n].at <= heardTime) n++;
-    for (const { event, at, early } of this.pending.splice(0, n)) this.#deliver(event, at, early);
-  }
-
-  #delaying() {
-    return this.ease.lag > 0 || this.#wantedDelay() > 0 || this.pending.length > 0;
-  }
-
-  /** Seconds the listener is behind the analyser: the chosen delay once the helper says it works, else 0. */
-  #wantedDelay() {
-    const { on, ready, seconds } = this.delayInfo;
-    return on && ready && validSeconds(seconds) ? seconds : 0;
-  }
-
-  #onDelay(info) {
-    if (!info || typeof info !== 'object') return;
-    const next = { ...this.delayInfo };
-    if (typeof info.on === 'boolean') next.on = info.on;
-    if (validSeconds(info.seconds)) next.seconds = info.seconds;
-    next.ready = info.ready === true;
-    next.input = typeof info.input === 'string' ? info.input : '';
-    next.output = typeof info.output === 'string' ? info.output : '';
-    next.problem = typeof info.problem === 'string' ? info.problem : info.problem ? String(info.problem) : '';
-    this.delayInfo = next;
-    this.#logDelay();
-  }
-
-  // One line when Delayed mode goes on or off, or its problem changes.
-  #logDelay() {
-    const { on, seconds, problem } = this.delayInfo;
-    const key = `${on}|${problem}`;
-    if (key === this.delayKey) return;
-    this.delayKey = key;
-    this.emit('delay', { on, seconds, problem });
-  }
-
   #position() {
     const song = this.nowPlaying?.current;
     if (!song) return null;
@@ -574,7 +517,7 @@ export class ShowLoop extends EventEmitter {
   #recordDrop(manual) {
     this.guard('songs', () => {
       const now = this.#position();
-      const at = now && { key: now.key, position: Math.max(0, now.position - this.ease.lag) };
+      const at = now && { key: now.key, position: Math.max(0, now.position - this.heard.lag) };
       if (!at || !this.memory) return;
       this.memory.recordDrop(at.key, at.position, { manual });
       this.lastDrop = { ...at, at: this.wall() };
@@ -591,7 +534,7 @@ export class ShowLoop extends EventEmitter {
     const coming = next && this.nowPlaying.current.playing !== false;
     let due = coming ? Math.max(0, next.in) : null;
     // A drop the analyser has heard but the listener has not yet is the head start: the nearer of it and song memory wins.
-    const queued = this.#queuedDropIn(h);
+    const queued = this.heard.queuedDropIn(h);
     if (queued !== null && (due === null || queued < due)) {
       if (!(next && Math.abs(next.in - queued) <= KNOWN_DROP_WITHIN_S)) biggest = undefined;
       due = queued;
@@ -602,12 +545,6 @@ export class ShowLoop extends EventEmitter {
     this.analyser.tempo.expectedBpm = (at && this.memory?.get(at.key)?.map?.bpm) || null;
     if (!next || next.in > EXPECT_DROP_WITHIN_S) this.dropPlayed = false;
     else if (next.in <= 0 && !this.dropPlayed && this.nowPlaying.current.playing) this.#playRememberedDrop(at, heardPosition, next, biggest, lag > 0 ? h : null);
-  }
-
-  #queuedDropIn(h) {
-    let soonest = null;
-    for (const { event, at } of this.pending) if (event.type === 'drop' && (soonest === null || at - h < soonest)) soonest = Math.max(0, at - h);
-    return soonest;
   }
 
   // Known only after a song has been studied in full; undefined before that.
@@ -690,8 +627,8 @@ export class ShowLoop extends EventEmitter {
       this.showCount = this.count;
     }
     this.#placeSegments();
-    const heard = this.#stepDelay();
-    this.guard('songs', () => this.#applySongHints(heard ? heard.time : this.music.time, this.ease.lag));
+    const heard = this.heard.step(this.music.time, this.analyser);
+    this.guard('songs', () => this.#applySongHints(heard ? heard.time : this.music.time, this.heard.lag));
     this.guard('songs', () => this.#noteTempo());
     this.guard('system', () => this.#applySystem(heard));
     this.guard('show', () => this.#applyAutoTheme(heard));
@@ -706,7 +643,7 @@ export class ShowLoop extends EventEmitter {
   #syncFrame() {
     if (!this.sync?.on) return null;
     const wall = this.wall();
-    const shiftMs = this.#lagTarget() * 1000;
+    const shiftMs = this.heard.lagTarget * 1000;
     if (!this.sync.finished(wall, shiftMs)) return this.sync.frame(this.showCount, wall, shiftMs);
     this.setSyncCheck(false);
     return null;
@@ -717,32 +654,4 @@ export class ShowLoop extends EventEmitter {
     const showMax = this.FLASH_LIMITS[this.store.data.show.strobeMode] ?? this.FLASH_LIMITS.off;
     return this.sync.limit(frame, this.now() / 1000, showMax);
   }
-
-  // Moves the lag towards the delay in force and works out what the listener hears this frame; null when there is no lag.
-  #stepDelay() {
-    const t = this.music.time;
-    const wanted = this.#wantedDelay();
-    const dt = Number.isFinite(this.lastT) ? t - this.lastT : FIRST_STEP_S;
-    this.lastT = t;
-    this.ease.target = this.#lagTarget();
-    if (wanted > 0 || this.ease.target > 0 || this.ease.lag > 0) {
-      this.guard('delay', () => this.history.record(t, this.analyser, this.analyser.tempo.beatAt(this.analyser.time)));
-      this.ease.step(dt);
-    }
-    if (this.ease.lag <= 0) {
-      // Back to plain "now": anything still waiting is due.
-      this.#deliverDue(Infinity);
-      this.history.clear();
-      this.heard = null;
-      this.lastH = -Infinity;
-      return null;
-    }
-    const time = Math.max(t - this.ease.lag, this.lastH);
-    this.lastH = time;
-    this.#deliverDue(time);
-    this.heard = { time, view: this.history.at(time) ?? NOTHING_YET };
-    return this.heard;
-  }
 }
-
-const validSeconds = (v) => typeof v === 'number' && Number.isFinite(v) && v >= DELAY_RANGE.min && v <= DELAY_RANGE.max;
