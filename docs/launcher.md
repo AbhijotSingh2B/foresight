@@ -17,6 +17,8 @@ The checklist's "Make shortcuts" button sends `setupShortcuts` (PC page only); t
 
 Foresight starts the show by itself only when it found none since it was opened. A show that was running and got stopped (here, on the page or from the tray icon) stays stopped.
 
+Phone control that was on comes back after a **restart** (Foresight, the tray, or `python launcher\controller.py --restart --port N`, which is what a chat or script should use). The restart leaves a note in the temp folder that the new show reads once; it is ignored after 2 minutes. After a stop and a later start, phone control is off. With a PIN required, phones type the new PIN after a restart.
+
 Foresight asks before Stop show and Restart show (they cut the lights and the phone's AirPlay). A pressed show button says "Working...", every show button is locked, and the status line says what is happening ("Stopping the show...", "Starting the show...") until the show answers; the window then reads "The show is stopped. Press Start show." after a stop you asked for. It also shows what is playing, and clearer hover and pressed colours.
 
 The window scrolls: mouse wheel (it glides), the bar on the right, or the arrow and page keys. The bar only shows when it is needed.

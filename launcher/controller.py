@@ -17,6 +17,7 @@ import os
 import queue
 import tempfile
 import traceback
+import socket
 import subprocess
 import sys
 import threading
@@ -104,7 +105,19 @@ def stop_show(port):
     subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Port', str(port)], creationflags=NO_WINDOW, timeout=30)
 
 
+def leave_restart_note(port):
+    """Tells the next show it follows a running one, so phone control comes back on (modules/server/restart-note.js)."""
+    try:
+        with socket.create_connection(('127.0.0.1', port), timeout=1):
+            pass
+        with open(os.path.join(tempfile.gettempdir(), f'lightshow-restart-{port}'), 'w'):
+            pass
+    except OSError:
+        pass  # no show is running: this is a plain start
+
+
 def restart_show(port):
+    leave_restart_note(port)
     try:
         stop_show(port)
     except subprocess.TimeoutExpired:

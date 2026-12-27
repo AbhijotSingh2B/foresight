@@ -12,6 +12,7 @@ import { SongRefiner } from './refinement.js';
 import { Services } from './services.js';
 import { Setup } from './setup.js';
 import { writeShowMarker } from './show-marker.js';
+import { takeRestartNote } from './restart-note.js';
 import { loadStore } from './settings.js';
 import { Speakers } from './speakers.js';
 import { settled } from './settle.js';
@@ -39,7 +40,7 @@ function tryCreate(log, name, make) {
  * guestPort: local DDP port where another light program (LedFx) can draw on the visualiser; null for none.
  * Anything marked optional may be missing or fail to start without stopping the rest.
  */
-export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..')), port, host = '127.0.0.1', findAddress = findLanAddress, guestPort = null, log: print = () => {} }) {
+export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..')), port, host = '127.0.0.1', restartDir, findAddress = findLanAddress, guestPort = null, log: print = () => {} }) {
   let eventLog = null;
   const log = (message) => {
     print(message);
@@ -196,10 +197,11 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
       speakers.start();
       setup.start();
       airplay?.start();
+      await phone.restore(takeRestartNote(boundPort, restartDir));
       return `http://127.0.0.1:${boundPort}`;
     },
     async stop() {
-      await phone.set(false);
+      await phone.close();
       guest?.stop();
       setup.stop();
       airplay?.stop();

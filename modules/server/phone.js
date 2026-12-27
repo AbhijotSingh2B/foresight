@@ -35,8 +35,25 @@ export class Phone {
   }
 
   set(on) {
-    this.queue = this.queue.then(() => (on ? this.#enable() : this.#disable()));
+    this.queue = this.queue.then(() => (on ? this.#enable() : this.#disable())).then(() => this.#remember());
     return this.queue;
+  }
+
+  /** Closes the listener because the show is ending: what was chosen stays saved, for a restart. */
+  close() {
+    this.queue = this.queue.then(() => this.#disable());
+    return this.queue;
+  }
+
+  /** At start: on again when the show was restarted with it on; otherwise off, and remembered as off. */
+  restore(restarted) {
+    return this.set(restarted && this.store?.data.phoneOn === true);
+  }
+
+  #remember() {
+    if (!this.store || (this.store.data.phoneOn === true) === this.on) return;
+    this.store.data.phoneOn = this.on;
+    this.store.save();
   }
 
   async #enable() {
@@ -65,6 +82,7 @@ export class Phone {
   }
 
   async #disable() {
+    if (!this.server && !this.url) return;
     this.access.disable();
     this.url = null;
     const server = this.server;
