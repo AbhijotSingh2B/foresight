@@ -41,7 +41,9 @@
   .app .transport { grid-area: play; }
   .app .pads { grid-area: pads; display: block; position: relative; justify-self: end; }
   .app .panels { position: absolute; inset: 0; pointer-events: none; }
-  body[data-side="lyrics"] .app .art { justify-self: end; margin-inline-end: calc(50% + 2.5rem); }
+  /* The cover takes the left half; the lyrics or a menu the right (panels/style.css), so neither covers the other. */
+  body:not([data-side="none"]) .app .art { justify-self: end; margin-inline-end: calc(50% + 2.5rem); }
+  body[data-side="panel"] .pad-notes { display: none; }
 }
 
 /* A narrow PC window: words only, so the controls and the pads never lie over their neighbours. */
