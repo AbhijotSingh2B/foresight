@@ -87,6 +87,7 @@ export function loadStore(file, { delayMs = 500, log = () => {} } = {}) {
     genreLookup: saved.genreLookup !== false,
     lyricsLookup: saved.lyricsLookup !== false,
     lyricsFallback: saved.lyricsFallback !== false,
+    coverSource: ['coverart', 'player'].includes(saved.coverSource) ? saved.coverSource : 'itunes',
     lyricsShift: isInt(saved.lyricsShift, -SHIFT_MAX_MS, SHIFT_MAX_MS) ? saved.lyricsShift : 0,
     lyricsScript: ['native', 'roman'].includes(saved.lyricsScript) ? saved.lyricsScript : 'any',
     delay: {

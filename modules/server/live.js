@@ -21,7 +21,7 @@ export function previewDue(preview, view, now) {
 
 /** Web socket clients: pages and phones. */
 export class LiveHub {
-  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, setup = null, services = null, eventLog = null, lyrics = null, store = null, log = () => {}, maxClients = 16, maxRemoteClients = 12, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
+  constructor({ loop, phone, ledTypes, guest = null, airplay = null, speakers = null, setup = null, services = null, eventLog = null, lyrics = null, covers = null, store = null, log = () => {}, maxClients = 16, maxRemoteClients = 12, maxBuffered = 65_536, stateEveryMs = 100, heartbeatMs = 10_000, version = 'unknown' }) {
     this.version = version;
     this.loop = loop;
     this.phone = phone;
@@ -32,6 +32,7 @@ export class LiveHub {
     this.setup = setup;
     this.services = services;
     this.lyrics = lyrics;
+    this.covers = covers;
     this.store = store;
     lyrics?.on('change', (now) => this.#broadcastJson({ type: 'lyrics', ...now }));
     setup?.on('change', () => this.#broadcastSetup());
@@ -107,9 +108,18 @@ export class LiveHub {
       state.lyrics = { on: this.lyrics.enabled, fallback: this.lyrics.fallback, script: this.lyrics.script, shift: this.store?.data.lyricsShift ?? 0 };
       if (this.clients.size > 0) this.lyrics.song(state.song); // looked up only while a page is open to show them
     }
+    if (this.covers) this.#addCover(state);
     const forLocal = JSON.stringify({ ...state, phone: this.phone.info(true), airplay: this.airplay?.info() ?? null, speakers: this.speakers?.info() ?? null });
     const forPhone = JSON.stringify({ ...state, phone: this.phone.info(false) });
     for (const client of this.clients) this.#sendIfFree(client, client.local ? forLocal : forPhone);
+  }
+
+  /** Puts the sharper cover in place of the player's, once there is one; until then the player's shows. */
+  #addCover(state) {
+    state.covers = { source: this.covers.source };
+    if (this.clients.size > 0) this.covers.song(state.song);
+    const cover = this.covers.current();
+    if (cover && cover.key === state.song?.key) state.song = { ...state.song, art: cover.art, cover: { source: cover.source, link: cover.link } };
   }
 
   #broadcastSetup() {
@@ -157,7 +167,11 @@ export class LiveHub {
         this.loop.notDrop();
         this.eventLog?.add("Marked: that wasn't a drop");
         break;
-      case 'media': this.loop.media(msg.action, msg.seconds); break;
+      case 'media':
+        if (msg.action === 'cover') this.covers?.again();
+        this.loop.media(msg.action, msg.seconds);
+        break;
+      case 'coverSource': if (client.local) this.#setCoverSource(msg.source); break;
       case 'sim': this.loop.setSim(msg.typeId); break;
       case 'previewStrip': this.loop.setPreviewStrip(msg.perMetre, msg.metres); break;
       case 'powerLimit': this.loop.setPowerLimit(msg.milliamps); break;
@@ -217,6 +231,16 @@ export class LiveHub {
     if (!this.store) return;
     this.store.data.lyricsFallback = on;
     this.store.save();
+  }
+
+  #setCoverSource(source) {
+    if (!this.covers) return;
+    this.covers.source = source;
+    if (this.store) {
+      this.store.data.coverSource = source;
+      this.store.save();
+    }
+    this.broadcastState();
   }
 
   #setLyricsScript(script) {

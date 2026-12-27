@@ -139,6 +139,8 @@ export function parseMessage(data, ledTypes) {
       return typeof msg.kind === 'string' && Object.hasOwn(SPEAKER_KINDS, msg.kind) ? { type: 'setupSpeaker', kind: msg.kind } : null;
     case 'system':
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
+    case 'coverSource':
+      return ['itunes', 'coverart', 'player'].includes(msg.source) ? { type: 'coverSource', source: msg.source } : null;
     case 'lyricsScript':
       return LYRIC_SCRIPTS.includes(msg.script) ? { type: 'lyricsScript', script: msg.script } : null;
     case 'lyricsShift': {

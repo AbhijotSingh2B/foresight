@@ -84,6 +84,9 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   const lyrics = modules.LyricsLookup && tryCreate(log, 'Lyrics', () => new modules.LyricsLookup({ file: join(dataDir, 'lyrics.json'), enabled: store.data.lyricsLookup, fallback: store.data.lyricsFallback, script: store.data.lyricsScript, version }));
   lyrics?.on('problem', (message) => log(`Lyrics: ${message}`));
 
+  const covers = modules.CoverLookup && tryCreate(log, 'Covers', () => new modules.CoverLookup({ dir: join(dataDir, 'covers'), source: store.data.coverSource, musicbrainz: genres, version }));
+  covers?.on('problem', (message) => log(`Covers: ${message}`));
+
   const loop = new ShowLoop({
     Analyser: modules.Analyser, Show: modules.Show, leds: modules.leds, store, audio, device, nowPlaying, memory, refiner, Picker: modules.Picker, autoConfig: modules.autoConfig, FlashLimiter: modules.FlashLimiter, FLASH_LIMITS: modules.FLASH_LIMITS, genres, log,
   });
@@ -122,7 +125,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   function makeServer(kind, hosts) {
     const server = createServer(
       { maxHeaderSize: 8192 },
-      createHttpHandler({ kind, hosts, roots, access, pairPage, demoWav, art: (hash) => nowPlaying?.artFor?.(hash) ?? null, log, onLockout: () => phone.set(false) }),
+      createHttpHandler({ kind, hosts, roots, access, pairPage, demoWav, art: (hash) => nowPlaying?.artFor?.(hash) ?? covers?.artFor(hash) ?? null, log, onLockout: () => phone.set(false) }),
     );
     server.on('upgrade', createUpgradeHandler({ kind, hosts, access, hub }));
     return server;
@@ -140,7 +143,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   const guest = guestPort === null ? null : new GuestStrip({ Simulator: modules.leds.Simulator, settings: () => loop.stripSettings, port: guestPort, log });
   const services = new Services({ loop, audio, airplay, phone, store, log });
   const setup = new Setup({ store, loop, device, speakers, airplay, phone, services, log });
-  hub = new LiveHub({ loop, phone, guest, airplay, speakers, setup, services, ledTypes: modules.leds.LED_TYPES, eventLog, log, version, lyrics, store });
+  hub = new LiveHub({ loop, phone, guest, airplay, speakers, setup, services, ledTypes: modules.leds.LED_TYPES, eventLog, log, version, lyrics, covers, store });
   const server = makeServer('loopback', loopbackHosts);
 
   async function connectDevice() {
