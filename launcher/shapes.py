@@ -1,8 +1,8 @@
 """Smooth rounded shapes for tkinter, which draws only jagged ones: small PNGs with real transparency, made here."""
-import struct
 import tkinter as tk
-import zlib
 from functools import lru_cache
+
+from logo import png_bytes
 
 
 def coverage(x, y, radius):
@@ -27,10 +27,7 @@ def rounded_png(width, height, radius, colour):
             continue
         left = [rgb + bytes([round(255 * coverage(x, edge, radius))]) for x in range(corner)]
         rows.append(b'\0' + b''.join(left) + solid * (width - 2 * corner) + b''.join(reversed(left)))
-
-    def chunk(kind, data):
-        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
-    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(b''.join(rows))) + chunk(b'IEND', b'')
+    return png_bytes(b''.join(rows), width, height, 6)
 
 
 @lru_cache(maxsize=None)  # never dropped: tkinter blanks a picture that is thrown away while shown

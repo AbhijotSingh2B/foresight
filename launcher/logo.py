@@ -149,9 +149,9 @@ def icon_rows(size, samples):
     return solid_rows(size, samples) if size < 56 else rasterise(mark_dots(), size, size, samples)
 
 
-def photo_rows(size, samples=3):
+def photo_rows(size):
     """Rows of '#rrggbb' for tkinter's PhotoImage.put, the mark on the window's dark background."""
-    rows = icon_rows(size, samples)
+    rows = icon_rows(size, 3)
     out = []
     for row in rows:
         line = []
@@ -160,6 +160,29 @@ def photo_rows(size, samples=3):
             line.append('#%02x%02x%02x' % mix(BG, (r, g, b), a / 255))
         out.append(line)
     return out
+
+
+def ico_png(path, size):
+    """PNG bytes of the largest picture in our .ico, made `size` pixels wide. Drawing the mark anew takes 0.2 s."""
+    with open(path, 'rb') as f:
+        data = f.read()
+    width = data[6]
+    start = struct.unpack('<I', data[18:22])[0] + 40
+
+    def pixel(x, y):
+        at = start + ((width - 1 - y) * width + x) * 4
+        return data[at + 2], data[at + 1], data[at], data[at + 3]
+    raw = b''
+    for row in range(size):
+        raw += b'\0'
+        v = min(width - 1, max(0, (row + 0.5) * width / size - 0.5))
+        for column in range(size):
+            u = min(width - 1, max(0, (column + 0.5) * width / size - 0.5))
+            x, y, right, down = int(u), int(v), u % 1, v % 1
+            near = [(pixel(min(x + i, width - 1), min(y + j, width - 1)), (right if i else 1 - right) * (down if j else 1 - down)) for i in (0, 1) for j in (0, 1)]
+            alpha = sum(p[3] * share for p, share in near)
+            raw += bytes([*(round(sum(p[c] * p[3] * share for p, share in near) / alpha) if alpha else 0 for c in range(3)), round(alpha)])
+    return png_bytes(raw, size, size, 6)
 
 
 def write_ico(path, sizes=(48, 32, 16)):
@@ -198,12 +221,17 @@ def write_home_icons(folder):
                 '<g stroke="#101018" stroke-opacity=".5" stroke-width="1">' + circles + '</g></svg>\n')
 
 
-def write_png_rows(path, raw, width, height, colour_type):
+def png_bytes(raw, width, height, colour_type):
+    """A PNG from its rows, each starting with a 0 byte; colour_type 6 is RGBA."""
     def chunk(kind, data):
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, colour_type, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+
+
+def write_png_rows(path, raw, width, height, colour_type):
     with open(path, 'wb') as f:
-        f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, colour_type, 0, 0, 0))
-                + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+        f.write(png_bytes(raw, width, height, colour_type))
 
 
 def write_png(path, width=480, height=560):
