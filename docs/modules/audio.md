@@ -9,6 +9,10 @@ c.on('delay', ({ on, seconds, ready, input, output, problem }) => {});
 
 Runs `helper.py` (PyAudioWPatch, WASAPI). Sends real-time zeros while the PC is silent and follows a change of default speakers. The engine rate can change at any `format`. `samples` are never delayed.
 
+`helper.py` only starts it. Its parts are in `helper_parts/`: `wire` (what goes to the show), `samples`, `delay_line`, `windows_sound` (questions to Windows, read-only), `devices`, `settings` (and commands), `streams` (capture and speakers), `session` (which source is heard, the clock, reports). Send with `wire.send_json(...)`, so the checks can listen in.
+
+CPU: about 10% of one core with music on (27 Dec 2026). The Python steps add up to about 3%, so there is little left to save.
+
 **Modes, chosen by the helper.**
 - No cable: loopback of the default speakers, exactly as before; `problem` is "VB-CABLE isn't installed".
 - VB-CABLE installed: the cable's sound ("CABLE Output") is always played on to the real speakers (the default output, or if that is a cable the first non-cable output; set `LIGHTSHOW_OUTPUT` to part of a name to choose), so nothing is ever lost. Both the cable and the speakers' loopback stay open, and the samples come from:
