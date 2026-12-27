@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import webbrowser
+import zlib
 from ctypes import wintypes
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -128,6 +129,18 @@ def visit(port, messages=()):
     return None, None
 
 
+def code_stamp(folder=HERE):
+    """A number for the icon's own code, never 0 or 1 (what icons before this answered)."""
+    stamp = 0
+    for name in ('tray.py', 'live_socket.py'):
+        with open(os.path.join(folder, name), 'rb') as file:
+            stamp = zlib.crc32(file.read(), stamp)
+    return stamp | 2
+
+
+CODE = code_stamp()  # as it was when this program started
+
+
 # Windows.
 
 user32 = ctypes.WinDLL('user32', use_last_error=True)
@@ -136,7 +149,7 @@ kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
 LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
 
-WM_NULL, WM_CLOSE, WM_LBUTTONUP, WM_RBUTTONUP = 0x00, 0x10, 0x202, 0x205
+WM_NULL, WM_CLOSE, WM_CANCELMODE, WM_LBUTTONUP, WM_RBUTTONUP = 0x00, 0x10, 0x1F, 0x202, 0x205
 WM_ICON, WM_SHOW_IS, WM_PANEL = 0x8001, 0x8002, 0x8003  # ours: something happened on the icon; watch this process; the panel closed or wants something
 PANEL_ASKS = ('closed', 'page', 'foresight', 'restart', 'stop')  # what the panel can say with WM_PANEL, by number
 NIM_ADD, NIM_DELETE, NIF_ALL = 0, 2, 0x1 | 0x2 | 0x4
@@ -195,10 +208,17 @@ def window_class(port):
 
 
 def hand_over(port, pid):
-    """Gives this show to the icon that is already there. True only when that icon says it took it."""
+    """Gives this show to the icon that is already there. True when it took it and runs the same code. An icon with other
+    code (from before an update) is asked to leave, so the caller can take its place."""
     window = user32.FindWindowW(window_class(port), None)
     took = ctypes.c_size_t(0)
-    return bool(window and user32.SendMessageTimeoutW(window, WM_SHOW_IS, pid, 0, 0, 5000, ctypes.byref(took)) and took.value)
+    if not window or not user32.SendMessageTimeoutW(window, WM_SHOW_IS, pid, 0, 0, 5000, ctypes.byref(took)) or not took.value:
+        return False
+    if took.value == CODE:
+        return True
+    user32.PostMessageW(window, WM_CANCELMODE, 0, 0)  # an open menu would keep it
+    user32.PostMessageW(window, WM_CLOSE, 0, 0)
+    return False
 
 
 class Tray:
@@ -242,7 +262,7 @@ class Tray:
                 self.open_menu()
             elif message == WM_SHOW_IS:
                 self.watch(wparam)
-                return 1  # taken; hand_over waits for this
+                return CODE  # taken; hand_over compares it with its own
             elif message == WM_PANEL and wparam < len(PANEL_ASKS):
                 self.panel_closed = time.monotonic()
                 if wparam:
@@ -402,7 +422,7 @@ def main(argv):
     pid = int(argv[argv.index('--pid') + 1])
     if '--alone' not in argv:
         return leave_family(argv)
-    for _ in range(50):
+    for _ in range(300):  # half a minute: an icon that is asked to leave may have a question open
         mutex = kernel32.CreateMutexW(None, False, f'Local\\{window_class(port)}')
         if ctypes.get_last_error() != 183:
             break
