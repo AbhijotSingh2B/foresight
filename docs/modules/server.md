@@ -1,95 +1,118 @@
 # server
 
-`node main.js` serves `http://127.0.0.1:4100`. Port and device live in `data/settings.json`.
+`node main.js` serves `http://127.0.0.1:4100`. Port and device live in `data/settings.json`. Messages go over the web socket `/live`.
 
-WebSocket `/live`, messages from server:
-- JSON `{ type: 'hello', settings, themes, presets, systems, auto, systemSliders, teachSongs, defaults, version, effects, strobePatterns, strobeShapes, phone, isPhone, log }`. `systems` is `[{ id, name, description, patterns, kind, sliders }]`, `auto` is `{ name, kind, sliders }`, `systemSliders` is `{ [systemId | 'auto']: { [sliderId]: number } }` (only values that were set; the rest are the slider's `default`). `defaults` is what each setting resets to: `{ show: { ...SHOW_DEFAULTS }, sensitivity: 0.5, teachSongs: false, delay: { on: false, seconds }, powerLimit: 0 }`. `version` is read once at start as `major.minor.commits+commit`, e.g. `2.1.1432+63bbdbc`: major (big change) and minor (a feature that is not game changing) come from `package.json` and are raised by hand, the last part is `git rev-list --count HEAD` so every commit is a new version, then the short git commit (`+dirty` when files changed; without the git program the commit is read from the `.git` files and the package's own last part stays, with no `+dirty`; with no commit at all, the package version alone, e.g. `2.1.0`; `unknown` only when there is neither). The page shows `v2.1.1432`; clicking it copies the whole string; the `---- Started` line of `data/event-log.txt` begins with it.
-- JSON `{ type: 'sliders', systemSliders }` when a slider changes
-- JSON `{ type: 'state', bpm, confidence, locked, beat, moment, build, levels, effect, strobing, song, wled, sim, audio, rate, phone }` 10 times a second
-- JSON `{ type: 'event', event }` for drops and hits; `{ type: 'settings', settings }` on change
-- Binary: byte 0 is the view (1 planned, 2 simulated, 3 real ESP32, 4 LedFx), then RGB bytes
+## From the server
+JSON, except the pictures. "PC only" means a phone doesn't get it.
+- `hello`, once: `{ settings, themes, presets, systems, auto, systemSliders, teachSongs, previewStrip, segments, defaults, timingRange, version, effects, strobePatterns, strobeShapes, phone, airplay, speakers, setup, isPhone, log }`
+  - `systems`: `[{ id, name, description, patterns, kind, sliders }]`; `auto`: `{ name, kind, sliders }`.
+  - `systemSliders`: `{ [systemId | 'auto']: { [sliderId]: number } }`, only values that were set; the rest are the slider's `default`.
+  - `defaults`, what each setting resets to: `{ show, sensitivity, teachSongs, delay, timing, powerLimit }`.
+  - `version`, read once at start: `major.minor.commits+commit`, e.g. `2.1.1432+63bbdbc`. Major and minor come from `package.json`, raised by hand; then the commit count and short commit, `+dirty` when files changed. Without git the commit is read from `.git` and the package's last part stays; without a commit, the package version alone; else `unknown`. The page shows `v2.1.1432`, a click copies it all. The log's `---- Started` line begins with it.
+- `state`, 10 times a second: `{ bpm, confidence, locked, beat, moment, build, levels, effect, strobing, song, refining, wled, previewStrip, segments, sim, system, genre, teachSongs, power, audio, delay, timing, volume, syncCheck, rate, phone, lyrics, ledfx, airplay, speakers }` (the last two PC only)
+  - `song`: `NowPlaying.current` plus `{ elapsed, drops, known, mapped }`. `elapsed` is seconds now (null if unknown); the page carries it on between states. Also `seekable` (false hides the slider), `canNext`, `canPrev`.
+  - `wled`: `WledDevice.status` plus `output`; `wled.override` is WLED's `lor > 0`.
+  - `sim`: `{ typeId, following, milliamps, limited, fps, count }`. `audio`: `{ ok, device, message }`. `volume`: `{ level, ready }`.
+  - `delay`: `{ on, seconds, ready, active, input, output, problem }`; `active` is the delay in force (0 when off, not ready, or the helper died).
+  - `timing`: `{ live, delayed, mode }` (mode in force). `syncCheck`: `{ on, id, start, periodMs, flashMs, durationMs }`, `start` on the server clock.
+  - `previewStrip`: `{ perMetre, metres, count, real }`. `segments`: `{ list, ledCount, showCount, fits }`, and `read`, how the last `segmentsRead` went.
+  - `phone`: `{ on, url, pinRequired, pin }` on the PC (`pin` only when required), `{ on }` for phones.
+  - `ledfx`: `{ active, fps, milliamps }`. `lyrics.shift` is the overall lyrics delay.
+- On change: `settings { settings }`, `sliders { systemSliders }`, `setup { setup }`, `lyrics { key, status, lines, plain, unconfirmed?, useUnconfirmed? }` (also after hello; carries the song's own delay), `event { event }` (drops and hits), `log`.
+- `pong { t, server }` answers `ping`.
+- Binary: byte 0 is the view (1 planned, 2 simulated, 3 real ESP32, 4 LedFx), then RGB bytes.
 
-Messages from page, all JSON:
-- `{ type: 'set', settings }`, `{ type: 'pad', pad, on }`, `{ type: 'tap' }`, `{ type: 'notDrop' }`
-- `{ type: 'segments', list }` (PC only; `[{ name, place, start, length, reverse }]`, see `docs/modules/layout.md`): saved as `segments` in settings, a list that does not fit the real LED count is refused. `hello` and `state` carry `segments: { list, ledCount, showCount, fits }`.
-- `{ type: 'previewStrip', perMetre, metres }` (30/60/96/144 and 1-5; sets the LED count only while no ESP32 is connected, the real strip always wins). `hello` and `state` carry `previewStrip: { perMetre, metres, count, real }`.
-- `{ type: 'sim', typeId | null }` (null follows the device), `{ type: 'output', on }`, `{ type: 'watch', on }`, `{ type: 'preview', views: [1..4], fps: 0 | 10 | 40 }` (which strip pictures this page wants; a page that never sends it gets all), `{ type: 'lyricsLookup', on }` (PC only), `{ type: 'lyricsFallback', on }` (PC only; lrcmux), `{ type: 'lyricsScript', script: 'any' | 'native' | 'roman' }`, `{ type: 'lyricsTiming', on }` (use another version's timing for this song), `{ type: 'lyricsShift', scope: 'all' | 'song', ms }` (lyrics delay, positive is later; `state.lyrics.shift` is the overall one, the `lyrics` message carries the song's). The server sends `{ type: 'lyrics', key, status, lines, plain, unconfirmed?, useUnconfirmed? }` after hello and on change
-- `{ type: 'slider', system, id, value }` sets one slider (`system` is a system id or `'auto'`); the server clamps it to the config's min and max, ignores unknown ids, saves it in `settings.json` as `systemSliders`, and broadcasts `sliders`
-- `{ type: 'teachSongs', on }`: when off (the default), pads (Drop, "that wasn't a drop") still play live but nothing is written to `data/songs.json`; automatic detection and the Remember button are unchanged. `state.teachSongs` is the current value
-- `{ type: 'phone', on }` (PC page only)
-- `{ type: 'media', action: 'toggle' | 'back' | 'next' | 'cover' }` and `{ type: 'media', action: 'seek', seconds }` (0 to 86400): play/pause, restart or previous track, next track, read the cover again, and seek, on the player that is playing. Phones may send them too. `state.song` carries `elapsed` (seconds now, null if unknown), `seekable`, `canNext`, `canPrev`; the page interpolates `elapsed` between states and hides the slider when `seekable` is false
+## From the page
+`messages.js` drops anything that doesn't fit; over 4096 bytes or 100 a second is ignored.
 
-`phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
+| Message | What it does |
+|---|---|
+| `set { settings }` | Show settings; one bad value drops the message |
+| `pad { pad, on }` | `strobe`, `blackout` (held), `burst`, `drop` |
+| `tap`, `notDrop` | Tap the tempo; "that wasn't a drop" |
+| `system { id }`, `remember { on }` | Choose a light system (or `auto`); keep it for this song |
+| `slider { system, id, value }` | Clamped to the config's range, unknown ids ignored, saved as `systemSliders` |
+| `teachSongs { on }` | Off (default): Drop and "that wasn't a drop" play live but write nothing to `songs.json`. Automatic detection and Remember are unchanged |
+| `media { action }` | `toggle`, `back` (restart or previous), `next`, `cover` (read it again), `seek` with `seconds` 0 to 86400 |
+| `output { on }`, `watch { on }` | Send to the strip; show the ESP32's live view |
+| `preview { views: [1..4], fps: 0/10/40 }` | Pictures this page wants; a page that never asks gets all |
+| `sim { typeId }` | Simulated LED type; null follows the device |
+| `previewStrip { perMetre, metres }` | 30/60/96/144 and 1 to 5; only used while no ESP32 is connected |
+| `powerLimit { milliamps }` | 200 to 20000 for the whole strip; 0 leaves it to the ESP32 |
+| `volume { level }` | 0 to 100 whole: how loud the helper plays the cable's sound (squared, never above the input). What the show hears is untouched. The slider shows when `volume.ready` (cable in use) |
+| `timing { mode, ms }` | Light timing, see below |
+| `lyricsScript { script }` | `any`, `native`, `roman` |
+| `lyricsShift { scope: 'all'/'song', ms }` | Lyrics delay, up to 10 s either way, positive is later |
+| `lyricsTiming { on }` | Use another version's timing for this song |
+| `setupAnswer { id }`, `setupDone { on }` | See Guided setup |
+| `ping { t }` | Clock check |
 
-- `{ type: 'delay', on, seconds }` (PC page only; `seconds` 0.5 to 3, anything else is ignored)
-- `{ type: 'volume', level }` (0 to 100 whole, phone too): how loud the audio helper plays the cable's sound on the speakers (squared, never above the input). Saved as `volume`; what the show hears is untouched. `state.volume` is `{ level, ready }`; the Use page shows the slider when `ready` (the cable is in use).
+PC page only:
 
-`phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
+| Message | What it does |
+|---|---|
+| `delay { on, seconds }` | Delayed mode, 0.5 to 3 s. Saved as `delay` (default off, 1.5 s) |
+| `syncCheck { on }` | See Light timing |
+| `segments { list }`, `segmentsRead` | `[{ name, place, start, length, reverse }]`, see [layout](layout.md); refused if it doesn't fit the real LED count. Read them from the ESP32 (GET only) |
+| `speakers { list }`, `speakerPreset { action: 'save'/'forget', name }` | See Speakers |
+| `reconnectDdp` | `WledDevice.releaseOverride()`. The page offers it while sending when the ESP32 is overriding, or got no DDP for 4 s (`ddpLost` in `web/core/status.js`) |
+| `genreLookup`, `lyricsLookup`, `lyricsFallback { on }` | The online lookups; `lyricsFallback` is lrcmux |
+| `airplay { on }`, `phone { on }`, `phonePin { on }` | AirPlay receiver, phone remote, ask phones for a PIN |
+| `service { id, action }` | `start`, `stop`, `restart` for one service |
+| `setupScan`, `setupUse { host }`, `setupRecheck`, `setupSpeaker { kind }`, `setupShortcuts` | See Guided setup |
 
-`state.delay` is `{ on, seconds, ready, active, input, output, problem }`; `active` is the delay in force (0 when off, not ready, or the helper died). The setting is saved in `settings.json` (`delay`, default off, 1.5 s) and sent to the audio at start. `hello` is unchanged.
+## Show loop
+`show-loop.js` runs the 40 frames a second and joins the parts in `loop/`: `controls.js` (what the page reads and sets; `ShowLoop` extends it), `heard.js` (Delayed mode: the lag, and events waiting to be heard), `song-hints.js` (coming drops, what song memory learns), `output.js` (which strip, power limit, bytes out), `guard.js` (a part that fails is logged, the show carries on).
 
-### Delayed mode (show side)
-
-The analyser hears the music `d` seconds before the listener does. `ShowLoop` feeds it at once but draws each frame for the moment being heard, `now - d`, so the show knows what is coming (`server/lookahead.js`):
-
-- `History` keeps what the analyser said each frame (levels, moment, build, tempo, beat) in a fixed ring of 512 entries (about 12 s, 40 KB, no allocation per frame). It records only while a delay is on or easing out. The show is rendered from it through a view shaped like the Analyser.
-- Events reach the chooser and the show at their heard time (`event.time + d`); the page's `event` message and drop recording go with them. `section` reaches the chooser at once. Memory positions are the heard ones: song position now minus the lag.
-- A drop the analyser has heard but the listener has not yet, and a drop in song memory, both feed `dropDueIn` and the chooser's `dropIn`; the nearer wins. A remembered drop plays when the listener reaches it.
-- `LagEase` moves the lag at most 0.9 s per second with soft starts and stops, so time never runs backwards, no more than 0.9 of a frame is skipped per frame, and the flash limiter and show are never reset. A change of 0.5 s takes about 1 s, 3 s about 4 s.
-- Delay 0 (off, or the helper not ready) takes the old code path unchanged. The event log gets one line when Delayed mode goes on or off, or its problem changes.
-
-`state.wled` is `WledDevice.status` plus `output: bool`. `state.sim` is `{ typeId, following, milliamps, limited, fps, count }`. `state.audio` is `{ ok, device, message }`. `state.song` is `NowPlaying.current` plus `{ drops, known }`.
-
-### Reconnect DDP
-`{ type: 'reconnectDdp' }` (PC page only) calls `ShowLoop.reconnectDdp()` -> `WledDevice.releaseOverride()`. `state.wled.override` is WLED's `lor > 0`. The page shows a "Reconnect DDP" button beside the ESP32 line when the show is sending and the ESP32 is overriding, or has not been receiving DDP for 4 s (`ddpLost` in `web/js/status.js`).
+### Delayed mode
+The analyser hears the music `d` seconds before the listener. The loop feeds it at once but draws each frame for the moment being heard, `now - d`, so the show knows what is coming (`lookahead.js`):
+- `History` keeps what the analyser said each frame (levels, moment, build, tempo, beat) in a ring of 512 entries (about 12 s, 40 KB, nothing allocated per frame), only while a delay is on or easing out. The show reads it through a view shaped like the Analyser.
+- Events reach the chooser, the show, the page and drop recording at their heard time; `section` reaches the chooser at once. Memory positions are the heard ones: song position minus the lag.
+- A drop heard by the analyser but not yet by the listener, and one in song memory, both feed `dropDueIn` and the chooser's `dropIn`; the nearer wins. A remembered drop plays when the listener reaches it.
+- `LagEase` moves the lag at most 0.9 s per second with soft starts and stops: time never runs backwards, at most 0.9 of a frame is skipped per frame, and the limiter and show are never reset. 0.5 s takes about 1 s, 3 s about 4 s.
+- With no delay (off, or the helper not ready) the show is drawn for plain "now". The log gets one line when Delayed mode goes on or off, or its problem changes.
 
 ### Light timing and sync check
-- Setting `timing: { live, delayed }` in ms, -300 to 300, saved in `settings.json`; positive fires the lights later. Live is clamped to 0 or more ("Live mode can't run ahead of the sound"). `{ type: 'timing', mode: 'live'|'delayed', ms }` (whole ms). `defaults.timing` is `{ live: 0, delayed: 0 }`; `state.timing` is `{ live, delayed, mode }` (mode in force); hello carries `timingRange: { min, max }`. The event log gets "Light timing delayed +40 ms" once the value has been still for 1 s (`settle.js`).
-- It is applied as an extra lag target (delay + offset) in the show loop's `LagEase`/`History`, so it shifts which audio time a frame is drawn for; it works in both modes and the page preview shows the same frames.
-- `{ type: 'syncCheck', on }` (PC page only): `modules/server/sync-check.js` flashes the whole strip white 60 ms on a 120 BPM grid for 20 s, through the flash limiter (handed in from `main.js`; without it there is no sync check), ignoring the music. The flashes are moved by the delay plus the timing offset, so in Delayed mode the browser playing the clicks must go to CABLE Input like the music. The show keeps running underneath. `state.syncCheck` is `{ on, id, start, periodMs, flashMs, durationMs }`; `start` is on the server clock. It stops after 20 s, on the button, or when a song starts playing (pausing leaves it running). The check's limiter also sees every show frame, so flashes on both sides of the check count together; frames are only changed during the check and for 1.1 s after it.
-- `{ type: 'ping', t }` is answered with `{ type: 'pong', t, server }` (server `Date.now()`); the page keeps the fastest sample as its clock offset and plays Web Audio clicks on the grid (`web/setup/sound/timing.js`).
-- Measure with microphone (PC page only, owner's OK to use the PC microphone for this): `timing.js` opens the microphone (echo cancelling, noise suppression and auto gain off), runs a normal sync check, and passes the sound through a 1 kHz band-pass into the AudioWorklet `web/js/mic-worklet.js`. The worklet's `ClickFinder` (`web/js/mic-sync.js`) looks at each block once and posts only click times on the audio clock; no sound is kept, stored or sent. Clicks are played on the same clock, so `measureLag` needs no clock matching: per heard click, the lag to the played click that falls in [delay - 50 ms, delay + 450 ms), median, then the mean of clicks within 15 ms of it, minus the delay in force and the microphone's reported latency (10 ms if the browser gives none). It needs 8 agreeing clicks (60% of those heard), else says too quiet or not lined up; in Delayed mode, two clicks heard before the delay could pass mean the browser skipped CABLE Input. The result is sent as `{ type: 'timing' }` for the mode in force (clamped as usual). It listens for the delay + 0.6 s after the check ends. Error: about 5 to 15 ms. Phone Safari can't do it, because the phone page isn't https.
+- `timing: { live, delayed }` in ms, -300 to 300 (`hello.timingRange`), whole, positive fires the lights later. Live is clamped to 0 or more: it can't run ahead of the sound. It is added to the lag target, so the preview shows the same frames. The log gets the value once it has been still for 1 s (`settle.js`).
+- `sync-check.js` flashes the strip white for 60 ms on a 120 BPM grid for 20 s, through the flash limiter (from `main.js`; without it there is no sync check). The flashes move with the delay and offset, so in Delayed mode the browser playing the clicks must go to CABLE Input like the music. The show runs on underneath. It stops after 20 s, on the button, or when a song starts playing (pausing leaves it on). Its limiter also sees every show frame, so flashes on both sides count together; frames are changed only during the check and 1.1 s after.
+- The page keeps the fastest `ping` as its clock offset and plays Web Audio clicks on the grid (`web/setup/sound/timing.js`).
+- Measure with microphone (PC page, owner's OK for this use only): opens the microphone with echo cancelling, noise suppression and auto gain off, runs a sync check, and passes the sound through a 1 kHz band-pass into the worklet `mic-worklet.js`. `ClickFinder` (`mic-sync.js`) looks at each block once and posts only click times; no sound is kept, stored or sent.
+  - `measureLag`: clicks are played on the same audio clock, so nothing needs matching. Per heard click, the lag to the played click in [delay - 50 ms, delay + 450 ms); the median, then the mean of clicks within 15 ms of it, minus the delay and the microphone's latency (10 ms if not given).
+  - Needs 8 agreeing clicks (60% of those heard), else it says too quiet or not lined up. In Delayed mode, two clicks heard too early mean the browser skipped CABLE Input. It listens until the delay + 0.6 s after the check, then sends `timing` for the mode in force. Error about 5 to 15 ms. Not on phones: that page isn't https.
 
 ### LedFx comparison (testing only)
+- `guest-strip.js` listens for DDP on 127.0.0.1:4048 and draws it on our simulator with our LED count, type and power limits. It never reaches the ESP32. The page shows it under LedFx, and as a fourth strip in Compare while LedFx is sending.
+- LedFx 2.2.1 lives in `%USERPROFILE%\.tools\ledfx` with its own config. Start it with `start-ledfx.bat` or the `ledfx` entry in `.claude/launch.json`; its page is http://127.0.0.1:8888.
+- LedFx has no flash limit. Don't add the real ESP32 to it without deciding on one.
 
-- `modules/server/guest-strip.js` listens for DDP on 127.0.0.1:4048 and draws it with our simulator, using the same LED count, type and power limits as our strip. It never reaches the ESP32.
-- `state.ledfx` is `{ active, fps, milliamps }`. The page shows it under LedFx, and as a fourth strip in Compare while LedFx is sending.
-- LedFx 2.2.1 lives outside the project in `%USERPROFILE%\.tools\ledfx`, with its own config. Start it with `start-ledfx.bat` or the `ledfx` entry in `.claude/launch.json`; its page is http://127.0.0.1:8888.
-- LedFx has no flash limit. Do not add the real ESP32 to it without deciding on one.
+## Speakers
+`speakers.js`: `new Speakers({ store, audio, airplay, loop, log })`.
+- `set(list)` saves `speakers: [{ name, delayMs }]` (up to 4, whole ms, 0 to 500), tells the audio helper, logs a line and sets the AirPlay route.
+- `info()`: `{ list: [{ name, delayMs, state, detail, preset }], devices: [{ name, default }], cable, usingDefault, airplayRoute }`.
+- `savePreset(name)` / `forgetPreset(name)` keep the Delayed seconds and light offset in force, `{ seconds, delayedMs }`, in `speakerPresets` by lower-case name. When the first ticked speaker changes to one with a preset, `set()` applies it (`loop.setDelay`, `loop.setTiming('delayed')`).
+- Page: `web/setup/music/speakers.js`, the Speakers card in Setup, Music sources: a tick, status line and Save timing / Forget per output, and an alignment slider when two or more are ticked.
 
-## Cover art route
-`GET /art/<16 hex>` serves the current cover image of the shown player (`nowPlaying.artFor(hash)`), after the same checks as every other page file (loopback, or a paired phone's cookie; host check; GET/HEAD only). Content type is from the image's first bytes, `nosniff`, `Cache-Control: private, max-age=3600` (the address is a hash of the bytes), a sandbox CSP. Unknown or malformed hashes give 404.
-
-**Speakers.** `speakers.js`: `new Speakers({ store, audio, airplay, loop, log })`; `set(list)` saves `speakers: [{ name, delayMs }]` in `settings.json`, tells the audio helper, logs a line, and sets the AirPlay route; `info()` = `{ list: [{ name, delayMs, state, detail }], devices: [{ name, default }], cable, usingDefault, airplayRoute }`. Message `{ type: 'speakers', list }` (PC page only; `messages.js` refuses more than 4, a non-integer delay or one outside 0 to 500). `speakers` is in `hello` and each `state` for the PC page only. Page: `modules/web/setup/music/speakers.js`, the "Speakers" card in Setup, Music sources (a tick per output, an alignment slider per ticked speaker when two or more are ticked, a status line each). Timing presets: `savePreset(name)` / `forgetPreset(name)` keep `{ seconds, delayedMs }` (the Delayed seconds and light offset now in force) in `settings.json` `speakerPresets`, keyed by lower-case name; `info().list[i].preset` carries it; when the first ticked speaker changes to one with a preset, `set()` applies it (`loop.setDelay`, `loop.setTiming('delayed')`). Message `{ type: 'speakerPreset', action: 'save'|'forget', name }` (PC page only). Page: Save timing / Forget buttons per ticked speaker.
-
-### Guided setup
-`setup-checks.js` (pure) builds the checklist; `setup.js` (`Setup`) holds what it needs beyond the show's state and sends it. `hello.setup` and `{ type: 'setup', setup }` (pushed when it changes, checked once a second) carry `{ done, first, remaining, problems, mic, scan: { running, found: [{ host, name, mac, count, version }] }, items }`; a phone gets the same without the scan list or the phone PIN. `first` is true only when there was no `settings.json` yet (the page then opens Setup, Start here, once). An item is `{ id, group, status: 'ok'|'todo'|'problem', title, line, actions: [{ id, label }], optional?, needsPc?, link? }`, problems first. Items: `strip` (ESP32 found or not, LED count read from WLED, offered as the length with LEDs per metre), `send`, `power`, `mic`, `hear`, `cable`, `route` (Delayed mode and CABLE Input), `speakers`, `genre`, `airplay`, `phone`. Action ids are mapped to messages by `web/setup/guide/actions.js` (a server line never makes the page send something else).
-- Messages (all PC page only except the last two): `setupScan` (GET `/json/info` on every address of the /24, `WledDevice.scan()`), `setupUse { host }` (a dotted IPv4 that the last scan found; `WledDevice.retarget(host)`, saved as `device`), `setupRecheck` (reads the Windows microphone switches again), `setupSpeaker { kind: 'wired'|'bluetooth'|'tv' }` (Delayed mode on, light offset 0 / 200 / 300 ms as a starting point to tune with Sync check), `setupAnswer { id }` (`strip`, `speakers`, `genre`, `phone`, `airplay`; also from phones), `setupDone { on }` (also from phones).
-- Settings: `setup: { done, answered: [id], speakerKind }` in `settings.json`.
-- Windows microphone privacy: `readMicrophoneAccess()` runs `reg query ... /v Value` (read only) on the user, desktop-apps (`NonPackaged`) and device-wide `ConsentStore\microphone` keys; any `Deny` means 'denied'. Denied matters (a problem item) only when VB-CABLE is present or the PC's sound is not heard. It is read at start, on `setupRecheck`, and every 30 s while the audio or Delayed mode has a problem. It never changes a Windows setting.
+## Guided setup
+`setup-checks.js` (pure) builds the checklist; `setup.js` (`Setup`) holds what it needs beyond the show's state and sends it when it changes (checked once a second): `{ done, first, remaining, problems, mic, scan: { running, found: [{ host, name, mac, count, version }] }, items, services, checkedAt, shortcuts }`. A phone gets no scan list, services or PIN.
+- `first` is true only when there was no `settings.json` yet: the page opens Setup, Start here, once.
+- An item is `{ id, group, status: 'ok'|'todo'|'problem', title, line, actions: [{ id, label }], optional?, needsPc?, link? }`, problems first. Items: `strip` (ESP32 found or not; LED count from WLED, offered as a length), `send`, `power`, `mic`, `hear`, `cable`, `route` (Delayed mode and CABLE Input; its problems offer `delay-off`), `speakers`, `genre`, `airplay`, `phone`, `launcher` (optional). `web/setup/guide/actions.js` maps action ids to messages, so a server line never makes the page send something else.
+- `setupScan`: GET `/json/info` on every address of the /24 (`WledDevice.scan()`). `setupUse { host }`: a dotted IPv4 the last scan found, saved as `device` (`WledDevice.retarget(host)`). `setupRecheck`: read the Windows microphone switches again. `setupShortcuts`: make the Desktop shortcuts.
+- `setupSpeaker { kind }`: Delayed mode on, with a light offset to start tuning from: `wired` 0, `bluetooth` 200, `tv` 300 ms.
+- `setupAnswer { id }`: `strip`, `speakers`, `genre`, `phone`, `airplay`, `launcher`. Saved as `setup: { done, answered: [id], speakerKind }`.
+- Microphone privacy: `readMicrophoneAccess()` runs `reg query ... /v Value` (read only) on the user, desktop-apps (`NonPackaged`) and device-wide `ConsentStore\microphone` keys; any `Deny` is 'denied'. That is a problem only when VB-CABLE is present or the PC's sound isn't heard. Read at start, on `setupRecheck`, and every 30 s while the audio or Delayed mode has a problem. It never changes a Windows setting.
+- Page groups: Start here, Common (streaming, Delayed mode, power limit, genre lookup, phone remote: the real sections, moved, not copies), Lights, Sound, Music sources, Device, Advanced. The streaming switch is also under the preview on Use and in Device; all follow `state.wled.output`. Buttons that only re-read show "Last checked" (`checkedAt`).
+- `services.js` lists `[{ id, name, state: running|stopped|problem|missing, detail, busy, actions }]` for `airplay`, `audio`, `esp32`, `phone`, `genre`.
+- The launcher (double-click start and stop, shortcuts, start at login, Services window): [launcher](../launcher.md).
 - Fake server (`web/dev/fake-server.js`) runs the real checklist over pretend facts: `MIC=denied`, `SCAN=none`, `FIRST=1`, `ESP=off`.
 
-- Launcher (double-click start/stop, shortcuts, start at login): see docs/launcher.md. The checklist's optional launcher card is answered with `setupAnswer { id: 'launcher' }`.
-- Setup page groups: Start here, Common (strip streaming switch, Delayed mode, power limit, genre lookup, phone remote: the real sections, moved, not copies), Lights, Sound, Music sources, Device, Advanced. The streaming (`output`) switch also sits under the preview on Use and in Device; all three follow `state.wled.output`. Checklist buttons that only re-read something show "Last checked" (`setup.checkedAt`); Delayed mode problems offer `delay-off`.
-- Services: `services.js` (`Services`) lists `[{ id, name, state: running|stopped|problem|missing, detail, busy, actions }]` for `airplay`, `audio`, `esp32`, `phone`, `genre`; `{ type: 'service', id, action: 'start'|'stop'|'restart' }` (PC page only) runs one verb on one service. The list is `setup.services` (PC only) in `hello` and `setup` messages. Window: see docs/launcher.md.
+## Phone access
+While phone control is on, any device on the home network can open the phone page (`phonePin` false, the default). The PC page shows a QR code of the plain `phone.url` (`web/core/qr.js`, own encoder, byte mode, level M, versions 1 to 6). With `phonePin` on, a phone first sends a 6-digit PIN: `POST /pair { pin }`, rate limited, sets a cookie. Switching either way signs every phone out. Phones are told neither address nor PIN. Trade-off: without a PIN, anyone on the Wi-Fi can control the show and the PC's media keys.
 
-**Speakers.** `speakers.js`: `new Speakers({ store, audio, airplay, loop, log })`; `set(list)` saves `speakers: [{ name, delayMs }]` in `settings.json`, tells the audio helper, logs a line, and sets the AirPlay route; `info()` = `{ list: [{ name, delayMs, state, detail }], devices: [{ name, default }], cable, usingDefault, airplayRoute }`. Message `{ type: 'speakers', list }` (PC page only; `messages.js` refuses more than 4, a non-integer delay or one outside 0 to 500). `speakers` is in `hello` and each `state` for the PC page only. Page: `modules/web/setup/music/speakers.js`, the "Speakers" card in Setup, Music sources (a tick per output, an alignment slider per ticked speaker when two or more are ticked, a status line each). Timing presets: `savePreset(name)` / `forgetPreset(name)` keep `{ seconds, delayedMs }` (the Delayed seconds and light offset now in force) in `settings.json` `speakerPresets`, keyed by lower-case name; `info().list[i].preset` carries it; when the first ticked speaker changes to one with a preset, `set()` applies it (`loop.setDelay`, `loop.setTiming('delayed')`). Message `{ type: 'speakerPreset', action: 'save'|'forget', name }` (PC page only). Page: Save timing / Forget buttons per ticked speaker.
-
-### Guided setup
-`setup-checks.js` (pure) builds the checklist; `setup.js` (`Setup`) holds what it needs beyond the show's state and sends it. `hello.setup` and `{ type: 'setup', setup }` (pushed when it changes, checked once a second) carry `{ done, first, remaining, problems, mic, scan: { running, found: [{ host, name, mac, count, version }] }, items }`; a phone gets the same without the scan list or the phone PIN. `first` is true only when there was no `settings.json` yet (the page then opens Setup, Start here, once). An item is `{ id, group, status: 'ok'|'todo'|'problem', title, line, actions: [{ id, label }], optional?, needsPc?, link? }`, problems first. Items: `strip` (ESP32 found or not, LED count read from WLED, offered as the length with LEDs per metre), `send`, `power`, `mic`, `hear`, `cable`, `route` (Delayed mode and CABLE Input), `speakers`, `genre`, `airplay`, `phone`. Action ids are mapped to messages by `web/setup/guide/actions.js` (a server line never makes the page send something else).
-- Messages (all PC page only except the last two): `setupScan` (GET `/json/info` on every address of the /24, `WledDevice.scan()`), `setupUse { host }` (a dotted IPv4 that the last scan found; `WledDevice.retarget(host)`, saved as `device`), `setupRecheck` (reads the Windows microphone switches again), `setupSpeaker { kind: 'wired'|'bluetooth'|'tv' }` (Delayed mode on, light offset 0 / 200 / 300 ms as a starting point to tune with Sync check), `setupAnswer { id }` (`strip`, `speakers`, `genre`, `phone`, `airplay`; also from phones), `setupDone { on }` (also from phones).
-- Settings: `setup: { done, answered: [id], speakerKind }` in `settings.json`.
-- Windows microphone privacy: `readMicrophoneAccess()` runs `reg query ... /v Value` (read only) on the user, desktop-apps (`NonPackaged`) and device-wide `ConsentStore\microphone` keys; any `Deny` means 'denied'. Denied matters (a problem item) only when VB-CABLE is present or the PC's sound is not heard. It is read at start, on `setupRecheck`, and every 30 s while the audio or Delayed mode has a problem. It never changes a Windows setting.
-- Fake server (`web/dev/fake-server.js`) runs the real checklist over pretend facts: `MIC=denied`, `SCAN=none`, `FIRST=1`, `ESP=off`.
-
-- Launcher (double-click start/stop, shortcuts, start at login): see docs/launcher.md. The checklist's optional launcher card is answered with `setupAnswer { id: 'launcher' }`.
-- Setup page groups: Start here, Common (strip streaming switch, Delayed mode, power limit, genre lookup, phone remote: the real sections, moved, not copies), Lights, Sound, Music sources, Device, Advanced. The streaming (`output`) switch also sits under the preview on Use and in Device; all three follow `state.wled.output`. Checklist buttons that only re-read something show "Last checked" (`setup.checkedAt`); Delayed mode problems offer `delay-off`.
-- Services: `services.js` (`Services`) lists `[{ id, name, state: running|stopped|problem|missing, detail, busy, actions }]` for `airplay`, `audio`, `esp32`, `phone`, `genre`; `{ type: 'service', id, action: 'start'|'stop'|'restart' }` (PC page only) runs one verb on one service. The list is `setup.services` (PC only) in `hello` and `setup` messages. Window: see docs/launcher.md.
-
-- Phone access: by default (`phonePin` false in `settings.json`) any device on the home network can open the phone page while phone control is on; the PC page shows a QR code (`web/core/qr.js`, own encoder, byte mode, level M, versions 1 to 6) that holds the plain address `phone.url`, so nothing has to be typed. `{ type: 'phonePin', on }` (PC page only) asks for a 6-digit PIN first (`POST /pair`, rate limited, cookie session); switching either way signs every phone out. `phone.info(true)` carries `pinRequired` and, only then, `pin`; phones are told neither address nor PIN. Trade-off: without a PIN anyone on the Wi-Fi can control the show and the PC's media keys while phone control is on.
+## Cover art
+`GET /art/<16 hex>` serves the cover of the shown player (`nowPlaying.artFor(hash)`), after the same checks as every page file (loopback or a paired phone's cookie; host check; GET/HEAD only). Type from the first bytes, `nosniff`, `Cache-Control: private, max-age=3600` (the address is a hash of the bytes), a sandbox CSP. Unknown or malformed hashes give 404.
 
 ## Guards
-- Connections: the PC (loopback) gets up to 16 web sockets, phones up to 12, counted apart so phones never lock out the PC page or Foresight.
-- `settings.json`: a damaged file is logged and copied to `settings.json.bad` before defaults replace it; one that cannot be read (or copied) is never written over.
+- Connections: up to 16 web sockets for the PC (loopback) and 12 for phones, counted apart so phones never lock out the PC page or Foresight.
+- `settings.json`: a damaged file is logged and copied to `settings.json.bad` before defaults replace it; one that can't be read (or copied) is never written over.
 - Song study skips frames while the player is paused.
-- Show marker (`show-marker.js`): while running, the show writes `%TEMP%/lightshow-shows/<pid>.json` `{ pid, watcher, root, at }`. `launcher/shows.ps1` (used by `find-shows.ps1` and `stop.ps1`) counts a `node ... main.js` as a light show only with a marker, or a full path to a `main.js` beside `modules/server/show-loop.js`; other projects are never offered or stopped. Before it stops the show by force, `stop.ps1` puts `<pid>.save` in that folder: the show saves everything, takes the file away, and is then stopped (after 2 s at most).
+- Show marker (`show-marker.js`): the running show writes `%TEMP%/lightshow-shows/<pid>.json` `{ pid, watcher, root, at }`. `launcher/shows.ps1` (for `find-shows.ps1` and `stop.ps1`) counts a `node ... main.js` as a light show only with a marker, or a full path to a `main.js` beside `modules/server/show-loop.js`; other projects are never offered or stopped. Before a forced stop, `stop.ps1` puts `<pid>.save` in that folder: the show saves everything, takes the file away, and is then stopped (after 2 s at most).
