@@ -2,6 +2,9 @@ import { cleanTitle } from '../genre/clean-title.js';
 import { normalizeName } from '../genre/musicbrainz.js';
 
 const LENGTH_SLACK_S = 3;
+// Romanised names are spelled more than one way ("Nachhatar", "Nachattar"): in a name of some length, this many letters may differ.
+const NEAR_EDITS = 2;
+const NEAR_LENGTH = 10;
 
 /** What to ask for, or null for a song that should not be looked up. */
 export function wantedSong(song) {
@@ -21,17 +24,41 @@ export function artistNames(artist) {
   return [...new Set([whole, ...whole.split(SEPARATORS)].map(normalizeName).filter(Boolean))];
 }
 
-/** True when a record from LRCLIB is this song: the same title and at least one artist in common. */
+/** How many letters must be added, dropped or changed to turn one into the other. */
+function edits(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next.push(Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    row = next;
+  }
+  return row[b.length];
+}
+
+const near = (a, b) => Math.min(a.length, b.length) >= NEAR_LENGTH && Math.abs(a.length - b.length) <= NEAR_EDITS && edits(a, b) <= NEAR_EDITS;
+
+const sameLength = (record, wanted) => Math.abs(Number(record.duration) - wanted.duration) <= LENGTH_SLACK_S;
+
+/**
+ * True when a record is this song: the same title and at least one artist in common. With the length known and
+ * agreeing, one of the two may be spelled a little differently; a title only when the album is the same too.
+ */
 export function isSameSong(record, wanted) {
   if (!record || typeof record !== 'object') return false;
-  const title = cleanTitle({ title: record.trackName, artist: record.artistName })?.title ?? record.trackName;
-  if (normalizeName(title) !== normalizeName(wanted.title)) return false;
+  const title = normalizeName(cleanTitle({ title: record.trackName, artist: record.artistName })?.title ?? record.trackName);
+  const ours = normalizeName(wanted.title);
   const theirs = artistNames(record.artistName);
-  return artistNames(wanted.artist).some((name) => theirs.includes(name));
+  const names = artistNames(wanted.artist);
+  const sharedArtist = names.some((name) => theirs.includes(name));
+  if (title === ours && sharedArtist) return true;
+  if (!wanted.duration || !sameLength(record, wanted)) return false;
+  if (title === ours) return names.some((name) => theirs.some((other) => near(name, other)));
+  const album = normalizeName(String(record.albumName ?? ''));
+  return sharedArtist && album !== '' && album === normalizeName(String(wanted.album ?? '')) && near(title, ours);
 }
 
 /** The same song at the same length, when we know it. */
 export function isMatch(record, wanted) {
   if (!isSameSong(record, wanted)) return false;
-  return wanted.duration === null || Math.abs(Number(record.duration) - wanted.duration) <= LENGTH_SLACK_S;
+  return wanted.duration === null || sameLength(record, wanted);
 }

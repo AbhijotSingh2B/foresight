@@ -19,7 +19,7 @@ const MUX_BACKOFF_MS = 60_000;
 const MUX_RETRY_MS = 3600_000; // a song lrcmux could not be asked about is tried again after this
 const SAVE_DELAY_MS = 2000;
 const FOUND = ['timed', 'plain', 'instrumental'];
-const VERSION = 2; // 1 had a stricter search, so its "nothing found" answers are asked again
+const VERSION = 3; // earlier ones searched or matched more strictly, so their "nothing found" answers are asked again
 export const SCRIPTS = ['any', 'native', 'roman'];
 export const SHIFT_MAX_MS = 10_000; // how far the words can be moved, earlier or later
 

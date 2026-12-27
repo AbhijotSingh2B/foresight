@@ -15,20 +15,24 @@ const results = async (json, path, params) => {
   return Array.isArray(found.results) ? found.results : [];
 };
 
-const appleMatches = (songs, wanted) => songs.filter((r) => r.trackName && isMatch({ trackName: r.trackName, artistName: r.artistName, duration: r.trackTimeMillis / 1000 }, wanted)
+const appleMatches = (songs, wanted) => songs.filter((r) => r.trackName && isMatch({ trackName: r.trackName, artistName: r.artistName, albumName: r.collectionName, duration: r.trackTimeMillis / 1000 }, wanted)
   && APPLE_PICTURE.test(r.artworkUrl100) && APPLE_PAGE.test(r.trackViewUrl));
+
+const firstArtist = (artist) => artist.split(/,|&/)[0].trim();
 
 /** The first credited artist's own songs: Apple's song search misses some that are there. */
 async function artistSongs(artist, json) {
-  const name = artist.split(/,|&/)[0].trim();
+  const name = firstArtist(artist);
   const artists = await results(json, 'search', { term: name, country: COUNTRY, media: 'music', entity: 'musicArtist', limit: '10' });
   const id = artists.find((a) => normalizeName(a.artistName ?? '') === normalizeName(name))?.artistId;
   return Number.isInteger(id) ? results(json, 'lookup', { id: String(id), country: COUNTRY, entity: 'song', limit: '200' }) : [];
 }
 
 export async function fromItunes(wanted, { json, picture }) {
-  const searched = await results(json, 'search', { term: `${wanted.title} ${wanted.artist}`, country: COUNTRY, media: 'music', entity: 'song', limit: '10' });
-  let matches = appleMatches(searched, wanted);
+  const search = async (artist) => appleMatches(await results(json, 'search', { term: `${wanted.title} ${artist}`, country: COUNTRY, media: 'music', entity: 'song', limit: '10' }), wanted);
+  let matches = await search(wanted.artist);
+  const first = firstArtist(wanted.artist);
+  if (!matches.length && first !== wanted.artist) matches = await search(first); // a long credit can find nothing
   if (!matches.length) matches = appleMatches(await artistSongs(wanted.artist, json), wanted);
   const best = matches.find((r) => ofAlbum(wanted, r.collectionName)) ?? matches[0];
   if (!best) return null;

@@ -7,7 +7,7 @@ import { sniffImage } from '../songs/art.js';
 const MAX_ENTRIES = 3000;
 const MISS_MS = 7 * 24 * 3600_000;
 const HASH = /^[0-9a-f]{16}$/;
-const MISS_RULE = 2; // raise it when the lookup finds more, so earlier misses are asked again
+const MISS_RULE = 3; // raise it when the lookup finds more, so earlier misses are asked again
 
 export class CoverStore {
   #dir;

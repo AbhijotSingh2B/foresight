@@ -32,8 +32,8 @@ function setup(t, answer = apple, dir = mkdtempSync(join(tmpdir(), 'covers-'))) 
 test('a song the search misses is found in the first artist\'s own songs', async (t) => {
   const { covers, calls, play } = setup(t);
   await play();
-  assert.deepEqual(Object.fromEntries(calls[1].searchParams), { term: 'Some Singer', country: 'IN', media: 'music', entity: 'musicArtist', limit: '10' });
-  assert.deepEqual(Object.fromEntries(calls[2].searchParams), { id: '42', country: 'IN', entity: 'song', limit: '200' });
+  assert.deepEqual(Object.fromEntries(calls[2].searchParams), { term: 'Some Singer', country: 'IN', media: 'music', entity: 'musicArtist', limit: '10' });
+  assert.deepEqual(Object.fromEntries(calls[3].searchParams), { id: '42', country: 'IN', entity: 'song', limit: '200' });
   assert.equal(covers.current().link, 'https://music.apple.com/in/album/x/1?i=2');
 });
 
