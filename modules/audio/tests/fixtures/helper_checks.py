@@ -571,16 +571,15 @@ def windows_volume():
     sess, cable, loop, st = make(True)
     check('volume: known before anything plays', st.windows_gain == 0.5 and asked == ['id-in'])
     asked.clear()
-    sess.volume_read_at = 0.0
     for tick in range(100):
         sess.check_volume(100 + tick * 0.01)
     check('volume: asks about CABLE Input, 20 times a second at most', set(asked) == {'id-in'} and 15 <= len(asked) <= 21, (set(asked), len(asked)))
     check('volume: what Windows says is used', st.windows_gain == 0.5)
     answer[0] = None
     sess.check_volume(102.0)
-    check('volume: a short failure keeps the last one', st.windows_gain == 0.5)
-    sess.check_volume(200.0)
-    check('volume: plays as before when it cannot be read', st.windows_gain == 1.0)
+    sess.check_volume(9000.0)
+    check('volume: the last one is kept for as long as it cannot be read', st.windows_gain == 0.5)
+    check('volume: plays as before when it was never read', make(True)[3].windows_gain == 1.0)
     sess, *_rest = make(False, cable_missing=True)
     asked.clear()
     sess.check_volume(300.0)
