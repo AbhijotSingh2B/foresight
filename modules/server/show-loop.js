@@ -1,12 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { AutoSystem } from './auto-system.js';
-import { MAX_LEDS, SHOW_DEFAULTS } from './settings.js';
+import { SHOW_DEFAULTS } from './settings.js';
 import { sanitiseSettings } from './messages.js';
-import { dimToFit, effectiveLimit } from './power.js';
 import { DELAY_DEFAULT, DELAY_RANGE, History, LagEase, NOTHING_YET, TIMING_MODES, clampTiming, validTiming } from './lookahead.js';
 import { SyncCheck } from './sync-check.js';
 import { Segments } from './segments.js';
-import { cleanPreviewStrip, previewCount, previewMilliamps, validPreviewStrip } from './preview-strip.js';
+import { cleanPreviewStrip, validPreviewStrip } from './preview-strip.js';
+import { makeGuard } from './loop/guard.js';
+import { LightOutput } from './loop/output.js';
 
 const FRAME_MS = 25;
 const FALLBACK_AFTER_MS = 100;
@@ -21,8 +22,6 @@ const EXPECT_DROP_WITHIN_S = 0.5;
 const REMEMBERED_STRENGTH = 0.9;
 const KNOWN_DROP_WITHIN_S = 1;
 const TRUSTED_COVERAGE = 0.9;
-const PLANNED_TYPE = 'ws2812b';
-const DEFAULT_POWER = { brightness: 255, maxMilliamps: 850, milliampsPerLed: 55 };
 const HELD_PADS = ['strobe', 'blackout'];
 const MAX_PENDING_EVENTS = 256;
 const FIRST_STEP_S = FRAME_MS / 1000;
@@ -33,6 +32,8 @@ export class ShowLoop extends EventEmitter {
   constructor({ Analyser, Show, leds, store, audio = null, device = null, nowPlaying = null, memory = null, refiner = null, Picker = null, autoConfig = null, genres = null, FlashLimiter = null, FLASH_LIMITS = null, now = () => performance.now(), wall = Date.now, log = () => {} }) {
     super();
     Object.assign(this, { Analyser, Show, leds, store, audio, device, nowPlaying, memory, refiner, Picker, autoConfig, genres, FLASH_LIMITS, now, wall, log });
+    this.guard = makeGuard({ now: () => this.now(), log: (line) => this.log(line) });
+    this.output = new LightOutput({ leds, store, device, guard: this.guard });
     this.analyser = null;
     this.timeBase = 0;
     this.music = this.#musicView();
@@ -45,14 +46,6 @@ export class ShowLoop extends EventEmitter {
     this.lastChunkAt = -Infinity;
     this.fedUntil = 0;
     this.lastFrame = null;
-    this.simResult = null;
-    this.simOverride = null;
-    this.simulator = null;
-    this.simKey = '';
-    this.meter = null;
-    this.dimmed = 1;
-    this.deviceDdp = new leds.DdpEncoder();
-    this.simDdp = new leds.DdpEncoder();
     this.holds = { strobe: new Set(), blackout: new Set() };
     this.taps = [];
     this.lastDrop = null;
@@ -60,7 +53,6 @@ export class ShowLoop extends EventEmitter {
     this.tempoNotedAt = new Map();
     this.audioInfo = { ok: false, device: '', message: 'Waiting for audio' };
     this.watching = false;
-    this.errorAt = new Map();
     this.timer = null;
     this.listeners = [];
     // Delayed mode: the show is drawn for what the listener hears, `lag` seconds behind the analyser.
@@ -82,30 +74,30 @@ export class ShowLoop extends EventEmitter {
     this.show = new this.Show({ count: this.count, settings: { ...this.store.data.show } });
     this.#placeSegments();
     const sliders = this.#cleanSliders();
-    for (const [id, values] of Object.entries(sliders)) if (id !== 'auto') this.#guard('show', () => this.show.setSliders?.(id, values));
+    for (const [id, values] of Object.entries(sliders)) if (id !== 'auto') this.guard('show', () => this.show.setSliders?.(id, values));
     this.system = new AutoSystem({ picker: this.Picker && new this.Picker({ sliders: this.store.data.systemSliders?.auto }), genres: this.genres, memory: this.memory, ids: this.systems.map(({ id }) => id) });
     this.#newAnalyser(this.rate);
     this.fedUntil = this.now();
     if (this.audio) {
-      this.#listen(this.audio, 'format', (info) => this.#guard('audio', () => this.#onFormat(info)));
+      this.#listen(this.audio, 'format', (info) => this.guard('audio', () => this.#onFormat(info)));
       this.#listen(this.audio, 'samples', (samples) => this.#onSamples(samples));
-      this.#listen(this.audio, 'delay', (info) => this.#guard('audio', () => this.#onDelay(info)));
-      this.#guard('audio', () => this.audio.setDelay?.({ on: this.delayInfo.on, seconds: this.delayInfo.seconds }));
+      this.#listen(this.audio, 'delay', (info) => this.guard('audio', () => this.#onDelay(info)));
+      this.guard('audio', () => this.audio.setDelay?.({ on: this.delayInfo.on, seconds: this.delayInfo.seconds }));
       this.#logDelay();
       this.#listen(this.audio, 'error', (err) => {
         this.audioInfo = { ok: false, device: this.audioInfo.device, message: String(err?.message ?? err) };
       });
-      this.#guard('audio', () => this.audio.setVolume?.(this.store.data.volume ?? 100));
-      this.#guard('audio', () => this.audio.start());
+      this.guard('audio', () => this.audio.setVolume?.(this.store.data.volume ?? 100));
+      this.guard('audio', () => this.audio.start());
     }
     if (this.nowPlaying) {
       this.#listen(this.nowPlaying, 'change', (song) => {
         if (song && song.playing !== false) this.setSyncCheck(false); // pausing for the check must not end it
-        this.#guard('songs', () => this.refiner?.track(song));
+        this.guard('songs', () => this.refiner?.track(song));
       });
-      this.#listen(this.nowPlaying, 'seek', (seek) => this.#guard('songs', () => this.#onSeek(seek)));
-      this.#guard('songs', () => this.nowPlaying.start?.());
-      this.#guard('songs', () => this.refiner?.track(this.nowPlaying.current));
+      this.#listen(this.nowPlaying, 'seek', (seek) => this.guard('songs', () => this.#onSeek(seek)));
+      this.guard('songs', () => this.nowPlaying.start?.());
+      this.guard('songs', () => this.refiner?.track(this.nowPlaying.current));
     }
     this.timer = setInterval(() => this.#tick(), 10);
   }
@@ -115,8 +107,8 @@ export class ShowLoop extends EventEmitter {
     this.timer = null;
     for (const [emitter, name, fn] of this.listeners) emitter.off(name, fn);
     this.listeners = [];
-    this.#guard('audio', () => this.audio?.stop());
-    this.#guard('wled', () => this.setWatching(false));
+    this.guard('audio', () => this.audio?.stop());
+    this.guard('wled', () => this.setWatching(false));
     this.refiner?.stop();
   }
 
@@ -131,7 +123,7 @@ export class ShowLoop extends EventEmitter {
       this.store.data.sensitivity = sensitivity;
       this.analyser.sensitivity = sensitivity;
     }
-    this.#guard('show', () => this.show.update(showPart));
+    this.guard('show', () => this.show.update(showPart));
     this.store.save();
     this.emit('settings', this.publicSettings());
   }
@@ -142,13 +134,13 @@ export class ShowLoop extends EventEmitter {
       if (on) {
         const first = holders.size === 0;
         holders.add(owner);
-        if (first) this.#guard('show', () => this.show.pad(pad, true));
+        if (first) this.guard('show', () => this.show.pad(pad, true));
       } else if (holders.delete(owner) && holders.size === 0) {
-        this.#guard('show', () => this.show.pad(pad, false));
+        this.guard('show', () => this.show.pad(pad, false));
       }
       return;
     }
-    this.#guard('show', () => this.show.pad(pad));
+    this.guard('show', () => this.show.pad(pad));
     if (pad === 'drop' && this.store.data.teachSongs === true) this.#recordDrop(true);
   }
 
@@ -163,7 +155,7 @@ export class ShowLoop extends EventEmitter {
     if (this.taps.length < TAP_MIN) return;
     const bpm = 60_000 / ((this.taps.at(-1) - this.taps[0]) / (this.taps.length - 1));
     if (bpm < 40 || bpm > 240) return;
-    this.#guard('listen', () => this.analyser.tempo.setManual(bpm, this.analyser.time));
+    this.guard('listen', () => this.analyser.tempo.setManual(bpm, this.analyser.time));
   }
 
   /** A seek or restart: the song position jumped, so what was heard and played near the old spot no longer applies. */
@@ -183,15 +175,15 @@ export class ShowLoop extends EventEmitter {
     const last = this.lastDrop;
     this.lastDrop = null;
     if (this.store.data.teachSongs === true && last && this.wall() - last.at < NOT_DROP_WINDOW_MS) {
-      this.#guard('songs', () => this.memory?.removeDropNear(last.key, last.position));
+      this.guard('songs', () => this.memory?.removeDropNear(last.key, last.position));
     }
   }
 
   setSim(typeId) {
-    this.simOverride = typeId;
+    this.output.simOverride = typeId;
   }
 
-  /** The strip the preview shows while no ESP32 is connected. A real strip always wins in #target(). */
+  /** The strip the preview shows while no ESP32 is connected. A real strip always wins in LightOutput.target(). */
   setPreviewStrip(perMetre, metres) {
     if (!validPreviewStrip(perMetre, metres)) return;
     this.store.data.previewStrip = { perMetre, metres };
@@ -213,7 +205,6 @@ export class ShowLoop extends EventEmitter {
     this.store.save();
   }
 
-  /** Our own limit in mA for the whole strip; 0 leaves it to the ESP32's limit. */
   /** Reads the ESP32's own segments into ours (GET only); the outcome is in `state.segments.read`. */
   async readSegments() {
     await this.segments.readFrom(this.device, this.count);
@@ -227,7 +218,7 @@ export class ShowLoop extends EventEmitter {
   }
 
   // Brings the show's length and flash regions in line with the segments. The show draws the show line;
-  // #output puts it on the real LEDs.
+  // the segments put it on the real LEDs.
   #placeSegments() {
     const { layout, changed } = this.segments.update(this.count);
     if (!changed || !this.show) return;
@@ -238,6 +229,7 @@ export class ShowLoop extends EventEmitter {
     this.sync?.limiter.setParts?.(parts);
   }
 
+  /** Our own limit in mA for the whole strip; 0 leaves it to the ESP32's limit. */
   setPowerLimit(milliamps) {
     this.store.data.powerLimit = milliamps;
     this.store.save();
@@ -255,7 +247,7 @@ export class ShowLoop extends EventEmitter {
     this.store.data.delay = { on, seconds };
     this.store.save();
     Object.assign(this.delayInfo, { on, seconds });
-    this.#guard('audio', () => this.audio?.setDelay?.({ on, seconds }));
+    this.guard('audio', () => this.audio?.setDelay?.({ on, seconds }));
     this.#logDelay();
   }
 
@@ -263,7 +255,7 @@ export class ShowLoop extends EventEmitter {
   setVolume(level) {
     this.store.data.volume = level;
     this.store.save();
-    this.#guard('audio', () => this.audio?.setVolume?.(level));
+    this.guard('audio', () => this.audio?.setVolume?.(level));
   }
 
   /** Light timing in ms for 'live' or 'delayed'; positive fires the lights later. Live mode can't run ahead of the sound. */
@@ -364,8 +356,8 @@ export class ShowLoop extends EventEmitter {
     const v = Math.min(spec.max, Math.max(spec.min, value));
     const values = { ...(this.store.data.systemSliders?.[system] ?? {}), [id]: v };
     this.store.data.systemSliders = { ...this.store.data.systemSliders, [system]: values };
-    if (system === 'auto') this.#guard('pick', () => this.system.picker?.setSliders?.(values));
-    else this.#guard('show', () => this.show.setSliders?.(system, values));
+    if (system === 'auto') this.guard('pick', () => this.system.picker?.setSliders?.(values));
+    else this.guard('show', () => this.show.setSliders?.(system, values));
     this.store.save();
     this.emit('sliders', this.systemSliders);
   }
@@ -390,7 +382,7 @@ export class ShowLoop extends EventEmitter {
 
   state() {
     const a = this.analyser;
-    const target = this.#target();
+    const target = this.output.target();
     const song = this.nowPlaying?.current ?? null;
     const known = song ? this.memory?.get(song.key) : null;
     const heard = this.heard; // what the listener hears while Delayed mode is on; null otherwise
@@ -410,18 +402,11 @@ export class ShowLoop extends EventEmitter {
       wled: { connected: false, count: target.count, typeId: target.typeId, ...this.device?.status, output: this.store.data.output },
       previewStrip: this.previewStripInfo(),
       segments: this.segments.info(this.count),
-      sim: {
-        typeId: this.simOverride ?? target.typeId,
-        following: this.simOverride === null,
-        milliamps: this.simResult?.milliamps ?? 0,
-        limited: 1 - (1 - (this.simResult?.limited ?? 0)) * this.dimmed,
-        fps: this.simResult?.fps ?? 0,
-        count: target.count,
-      },
+      sim: this.output.simInfo(target),
       system: this.system.state(),
       genre: { on: this.store.data.genreLookup },
       teachSongs: this.store.data.teachSongs === true,
-      power: { limit: this.store.data.powerLimit, device: target.connected ? target.status.maxMilliamps ?? 0 : DEFAULT_POWER.maxMilliamps },
+      power: this.output.powerInfo(target),
       audio: { ...this.audioInfo },
       delay: { ...this.delayInfo, active: this.#wantedDelay() },
       timing: this.timing,
@@ -433,25 +418,12 @@ export class ShowLoop extends EventEmitter {
 
   /** Strip size, LED type and power limits in use now, for drawing another program's lights the same way. */
   get stripSettings() {
-    return this.simulator?.config ?? null;
+    return this.output.simulator?.config ?? null;
   }
 
   #listen(emitter, name, fn) {
     emitter.on(name, fn);
     this.listeners.push([emitter, name, fn]);
-  }
-
-  #guard(name, fn) {
-    try {
-      return fn();
-    } catch (err) {
-      const t = this.now();
-      if (t - (this.errorAt.get(name) ?? -Infinity) > 5000) {
-        this.errorAt.set(name, t);
-        this.log(`${name}: ${err.message}`);
-      }
-      return undefined;
-    }
   }
 
   /** What the show sees: one clock and one tempo that carry on across analyser changes, so the show (and its flash limiter) is never reset. */
@@ -476,7 +448,7 @@ export class ShowLoop extends EventEmitter {
     if (this.refiner) {
       this.analyser.onFrame = (frame) => {
         const position = this.nowPlaying?.positionAt(this.wall()) ?? null;
-        this.#guard('refine', () => this.refiner.add(frame, position));
+        this.guard('refine', () => this.refiner.add(frame, position));
       };
     }
   }
@@ -491,7 +463,7 @@ export class ShowLoop extends EventEmitter {
     const t = this.now();
     this.lastChunkAt = t;
     this.fedUntil = t;
-    this.#guard('listen', () => this.#handleEvents(this.analyser.push(samples)));
+    this.guard('listen', () => this.#handleEvents(this.analyser.push(samples)));
     this.#maybeRender();
   }
 
@@ -500,7 +472,7 @@ export class ShowLoop extends EventEmitter {
     if (t - this.lastChunkAt > FALLBACK_AFTER_MS) {
       const n = Math.round((Math.min(t - this.fedUntil, FALLBACK_AFTER_MS) / 1000) * this.rate);
       this.fedUntil = t;
-      if (n > 0) this.#guard('listen', () => this.#handleEvents(this.analyser.push(new Float32Array(n))));
+      if (n > 0) this.guard('listen', () => this.#handleEvents(this.analyser.push(new Float32Array(n))));
     }
     this.#maybeRender();
   }
@@ -508,11 +480,11 @@ export class ShowLoop extends EventEmitter {
   #maybeRender() {
     const t = this.now();
     if (t >= this.nextFrameAt) {
-      this.#guard('show', () => this.#renderFrame());
+      this.guard('show', () => this.#renderFrame());
       this.nextFrameAt += FRAME_MS;
       if (t >= this.nextFrameAt) this.nextFrameAt = t + FRAME_MS;
     } else if (this.refiner?.refining && this.nextFrameAt - t > SLICE_MS * 2) {
-      this.#guard('refine', () => this.refiner.runSlice());
+      this.guard('refine', () => this.refiner.runSlice());
     }
   }
 
@@ -534,7 +506,7 @@ export class ShowLoop extends EventEmitter {
       }
       // Delayed mode: the analyser heard it now; the listener hears it at its own time. The chooser may hear a part change early.
       const early = event.type === 'section';
-      if (early) this.#guard('system', () => this.system.hear(event));
+      if (early) this.guard('system', () => this.system.hear(event));
       const at = Number.isFinite(event.time) ? event.time + this.timeBase : this.music.time;
       if (this.pending.length >= MAX_PENDING_EVENTS) this.pending.shift();
       this.pending.push({ event, at, early });
@@ -543,8 +515,8 @@ export class ShowLoop extends EventEmitter {
 
   // An event at the moment it is heard: it reaches the chooser and the show, is remembered, and goes to the page.
   #deliver(event, time, early) {
-    if (!early) this.#guard('system', () => this.system.hear(event));
-    this.#guard('show', () => this.show.event({ ...event, time }));
+    if (!early) this.guard('system', () => this.system.hear(event));
+    this.guard('show', () => this.show.event({ ...event, time }));
     if (event.type === 'drop') {
       this.#recordDrop(false);
       this.dropPlayed = true;
@@ -600,31 +572,13 @@ export class ShowLoop extends EventEmitter {
 
   // Positions are what the listener hears: the song is `lag` seconds further on for the analyser.
   #recordDrop(manual) {
-    this.#guard('songs', () => {
+    this.guard('songs', () => {
       const now = this.#position();
       const at = now && { key: now.key, position: Math.max(0, now.position - this.ease.lag) };
       if (!at || !this.memory) return;
       this.memory.recordDrop(at.key, at.position, { manual });
       this.lastDrop = { ...at, at: this.wall() };
     });
-  }
-
-  #target() {
-    const { data } = this.store;
-    const status = this.device?.status;
-    let { count, typeId } = data;
-    // No ESP32: the preview strip chosen in the page. With one: its own count, so we never send more LEDs than it has.
-    if (!status?.connected) count = previewCount(cleanPreviewStrip(data.previewStrip));
-    if (status?.connected) {
-      if (Number.isInteger(status.count) && status.count >= 1 && status.count <= MAX_LEDS) count = status.count;
-      if (this.leds.LED_TYPES[status.typeId]) typeId = status.typeId;
-      if (count !== data.count || typeId !== data.typeId) {
-        Object.assign(data, { count, typeId });
-        this.store.save();
-      }
-    }
-    if (!this.leds.LED_TYPES[typeId]) typeId = PLANNED_TYPE;
-    return { count, typeId, connected: Boolean(status?.connected), status };
   }
 
   // `h` is the time being drawn and `lag` how far it is behind the analyser; both are plain "now" without Delayed mode.
@@ -709,7 +663,7 @@ export class ShowLoop extends EventEmitter {
     if (tags.key !== key) Object.assign(tags, { key, at: -Infinity, list: [] });
     if (key && this.genres && time - tags.at >= THEME_TAGS_EVERY_S) {
       tags.at = time;
-      const found = this.#guard('genre', () => this.genres.get(song));
+      const found = this.guard('genre', () => this.genres.get(song));
       if (found) tags.list = [...(found.song ?? []), ...(found.artist ?? [])];
     }
     const view = heard ? heard.view : this.music;
@@ -729,7 +683,7 @@ export class ShowLoop extends EventEmitter {
 
   #renderFrame() {
     const a = this.analyser;
-    const target = this.#target();
+    const target = this.output.target();
     if (target.count !== this.count) {
       this.count = target.count;
       this.show.resize(this.count);
@@ -737,14 +691,14 @@ export class ShowLoop extends EventEmitter {
     }
     this.#placeSegments();
     const heard = this.#stepDelay();
-    this.#guard('songs', () => this.#applySongHints(heard ? heard.time : this.music.time, this.ease.lag));
-    this.#guard('songs', () => this.#noteTempo());
-    this.#guard('system', () => this.#applySystem(heard));
-    this.#guard('show', () => this.#applyAutoTheme(heard));
+    this.guard('songs', () => this.#applySongHints(heard ? heard.time : this.music.time, this.ease.lag));
+    this.guard('songs', () => this.#noteTempo());
+    this.guard('system', () => this.#applySystem(heard));
+    this.guard('show', () => this.#applyAutoTheme(heard));
     const drawn = heard ? this.show.render(heard.time, heard.view) : this.show.render(this.music.time, this.music);
     const frame = this.#limitAcrossSync(this.#syncFrame() ?? drawn);
     this.lastFrame = frame;
-    this.#guard('leds', () => this.#output(frame, target));
+    this.guard('leds', () => this.emit('frame', this.output.send(this.segments.place(frame), target)));
   }
 
   // The sync check's frame while it runs, else null. The show keeps running underneath, so nothing has to catch up after.
@@ -772,7 +726,7 @@ export class ShowLoop extends EventEmitter {
     this.lastT = t;
     this.ease.target = this.#lagTarget();
     if (wanted > 0 || this.ease.target > 0 || this.ease.lag > 0) {
-      this.#guard('delay', () => this.history.record(t, this.analyser, this.analyser.tempo.beatAt(this.analyser.time)));
+      this.guard('delay', () => this.history.record(t, this.analyser, this.analyser.tempo.beatAt(this.analyser.time)));
       this.ease.step(dt);
     }
     if (this.ease.lag <= 0) {
@@ -789,63 +743,6 @@ export class ShowLoop extends EventEmitter {
     this.heard = { time, view: this.history.at(time) ?? NOTHING_YET };
     return this.heard;
   }
-
-  // Dims a frame that would draw too much, so Planned, the strip and the ESP32 all show the same colours.
-  #fitPower(frame, typeId, power) {
-    const { LED_TYPES, encode, Simulator, DdpEncoder } = this.leds;
-    const key = `${this.count}|${typeId}|${power.brightness}|${power.milliampsPerLed}`;
-    if (this.meter?.key !== key) {
-      this.meter = { key, ddp: new DdpEncoder(), strip: new Simulator({ count: this.count, typeId, brightness: power.brightness, maxMilliamps: 0, milliampsPerLed: power.milliampsPerLed }) };
-    }
-    const bytes = encode(frame, typeId, { whiteAndRgb: false });
-    const { milliamps } = this.meter.strip.receive(this.meter.ddp.packets(bytes, LED_TYPES[typeId].channels));
-    this.dimmed = dimToFit(milliamps, power.maxMilliamps, this.count);
-    if (this.dimmed === 1) return frame;
-    return { ...frame, rgb: frame.rgb.map((v) => v * this.dimmed), strobe: frame.strobe * this.dimmed };
-  }
-
-  #output(showFrame, target) {
-    const { LED_TYPES, encode, Simulator } = this.leds;
-    const fullFrame = this.segments.place(showFrame);
-    const simType = this.simOverride ?? target.typeId;
-    const power = target.connected ? { ...DEFAULT_POWER, ...pickPower(target.status) } : { ...DEFAULT_POWER, maxMilliamps: previewMilliamps(this.count, DEFAULT_POWER.maxMilliamps) };
-    power.maxMilliamps = effectiveLimit(this.store.data.powerLimit, power.maxMilliamps);
-    const frame = this.#fitPower(fullFrame, target.typeId, power);
-    const planned = encode(frame, PLANNED_TYPE);
-    const sending = this.store.data.output && target.connected;
-    const following = simType === target.typeId;
-    let realPackets = null;
-    if (sending || following) {
-      const bytes = encode(frame, target.typeId, { whiteAndRgb: false });
-      realPackets = this.deviceDdp.packets(bytes, LED_TYPES[target.typeId].channels);
-    }
-    const simPackets = following ? realPackets : this.simDdp.packets(encode(frame, simType, { whiteAndRgb: false }), LED_TYPES[simType].channels);
-
-    const key = `${this.count}|${simType}|${power.brightness}|${power.maxMilliamps}|${power.milliampsPerLed}`;
-    if (key !== this.simKey) {
-      this.simKey = key;
-      this.simulator = new Simulator({ count: this.count, typeId: simType, ...power });
-    }
-    this.simResult = this.simulator.receive(simPackets);
-    if (sending) this.#guard('wled', () => this.device.send(realPackets));
-    this.emit('frame', { planned, simulated: withWhite(this.simResult) });
-  }
-}
-
-/** Folds the white LED into RGB for display, as WLED's own live view does. */
-export function withWhite({ rgb, white }) {
-  if (!white?.length) return rgb;
-  const out = new Uint8Array(rgb.length);
-  for (let i = 0; i < white.length; i++) {
-    for (let c = 0; c < 3; c++) out[i * 3 + c] = Math.min(255, rgb[i * 3 + c] + white[i]);
-  }
-  return out;
 }
 
 const validSeconds = (v) => typeof v === 'number' && Number.isFinite(v) && v >= DELAY_RANGE.min && v <= DELAY_RANGE.max;
-
-function pickPower(status) {
-  const out = {};
-  for (const key of Object.keys(DEFAULT_POWER)) if (Number.isFinite(status?.[key])) out[key] = status[key];
-  return out;
-}
