@@ -64,3 +64,13 @@ test('Foresight looks for shows rarely, and at once when the show comes or goes'
   assert.equal(out, 'False True False False');
   assert.ok(Number(py('print(controller.ScanSchedule.CONNECTED_S)')) >= 60);
 });
+
+test('Foresight starts the show once when none was there, never after one was stopped', { skip }, () => {
+  const starts = (change, autostart = 'True', blocked = 'False') => py(`print(controller.should_autostart(${autostart}, dict({'started': False, 'seen': False, 'scanned': True, 'since': 0}, **${change}), ${blocked}, 10))`);
+  assert.equal(starts('{}'), 'True');
+  assert.equal(starts("{'seen': True}"), 'False', 'it was running and was stopped from the tray, the page or here');
+  assert.equal(starts("{'started': True}"), 'False');
+  assert.equal(starts("{'scanned': False}"), 'False');
+  assert.equal(starts('{}', 'False'), 'False');
+  assert.equal(starts('{}', 'True', 'True'), 'False');
+});

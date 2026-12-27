@@ -123,6 +123,12 @@ def run_command(work, port):
     return 0
 
 
+def should_autostart(autostart, state, blocked, now):
+    """Whether to start the show for the owner: once, and only when no show was there since the window opened. A show
+    that was there and went away was stopped or is restarting (from here, the page or the tray), so it is left alone."""
+    return bool(autostart and not state['started'] and not state['seen'] and state['scanned'] and not blocked and now - state['since'] > 2.5)
+
+
 class ScanSchedule:
     """When Foresight next looks for running shows. A look starts PowerShell and costs seconds of CPU, so it waits a
     long time while connected to the show, and looks at once when the show comes or goes or the owner does something."""
@@ -369,7 +375,7 @@ def run_window(host, port, autostart=True):
 
     service_rows = services_view.ServicesView(inner, lambda id_, verb: send(id_, verb), {'esp32': ('Troubleshoot', troubleshoot)})
     inbox = queue.Queue()
-    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'since': time.time(), 'stopped_by_user': False, 'pending': None, 'shows': [], 'scanned': False, 'needs': None, 'problem': None, 'wled': {}}
+    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'seen': False, 'since': time.time(), 'stopped_by_user': False, 'pending': None, 'shows': [], 'scanned': False, 'needs': None, 'problem': None, 'wled': {}}
 
     def send(service_id, action):
         ws = state['ws']
@@ -434,7 +440,7 @@ def run_window(host, port, autostart=True):
         if already and not state['services']:
             top.config(text=f"A show is already running (process {already[0]['pid']}) and is getting ready. Waiting for it.")
             loading_on()
-        elif autostart and not state['started'] and state['scanned'] and not blocked and time.time() - state['since'] > 2.5:
+        elif should_autostart(autostart, state, blocked, time.time()):
             state['started'] = True
             top.config(text='Starting the show...', foreground=TEXT)
             loading_on()
@@ -444,7 +450,7 @@ def run_window(host, port, autostart=True):
         while state['alive']:
             try:
                 ws = WebSocket(host, port)
-                state['ws'] = ws
+                state['ws'], state['seen'] = ws, True
                 scans.link(True)
                 while state['alive']:
                     text = ws.receive()
