@@ -39,7 +39,7 @@ JSON, except the pictures. "PC only" means a phone doesn't get it.
 | `sim { typeId }` | Simulated LED type; null follows the device |
 | `previewStrip { perMetre, metres }` | 30/60/96/144 and 1 to 5; only used while no ESP32 is connected |
 | `powerLimit { milliamps }` | 200 to 20000 for the whole strip; 0 leaves it to the ESP32 |
-| `volume { level }` | 0 to 100 whole: how loud the helper plays the cable's sound (squared, never above the input). What the show hears is untouched. The slider shows when `volume.ready` (cable in use) |
+| `volume { level }` | 0 to 100 whole: how loud the helper plays the cable's sound (squared, never above the input). Windows' volume of CABLE Input (the volume keys) is applied on top. What the show hears is untouched. The slider shows when `volume.ready` (cable in use) |
 | `timing { mode, ms }` | Light timing, see below |
 | `lyricsScript { script }` | `any`, `native`, `roman` |
 | `lyricsShift { scope: 'all'/'song', ms }` | Lyrics delay, up to 10 s either way, positive is later |

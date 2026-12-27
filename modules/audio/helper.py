@@ -20,7 +20,7 @@ import threading
 
 from helper_parts import wire
 from helper_parts.wire import out, stop
-from helper_parts.windows_sound import cable_muted, render_endpoints
+from helper_parts.windows_sound import VolumeReader, cable_muted, render_endpoints
 from helper_parts.settings import Settings, handle_command
 from helper_parts.streams import Cable, Loopback
 from helper_parts.session import Session
@@ -48,7 +48,8 @@ def main():
     settings = Settings()
     threading.Thread(target=watch_parent, args=(settings,), daemon=True).start()
     session = Session(
-        lambda s: Cable(pyaudio, s), lambda: Loopback(pyaudio), settings, endpoints=render_endpoints, muted=cable_muted)
+        lambda s: Cable(pyaudio, s), lambda: Loopback(pyaudio), settings, endpoints=render_endpoints, muted=cable_muted,
+        volume=VolumeReader().read)
     try:
         session.run()
     except OSError:

@@ -1,4 +1,6 @@
 """Asks Windows about its sound devices. Read-only: nothing here changes a setting."""
+import time
+
 from .devices import CABLE_CAPTURE_NAME
 
 
@@ -124,3 +126,68 @@ def cable_muted():
         return bool(muted.value)
     except Exception:
         return None
+
+
+class VolumeReader:
+    """Windows' volume of one sound device as a gain, 0 to 1 (0 when muted), or None if it cannot be read.
+    Read-only; changes nothing. Keeps the device open between calls: a read then costs about 0.1 ms."""
+
+    RETRY_SECONDS = 2.0
+
+    def __init__(self):
+        self.ident = None
+        self.volume = None    # IAudioEndpointVolume
+        self.retry_at = 0.0
+
+    def read(self, ident):
+        try:
+            if ident != self.ident:
+                self.close()
+                self.ident, self.retry_at = ident, 0.0
+            if self.volume is None:
+                if not ident or time.monotonic() < self.retry_at:
+                    return None
+                self.retry_at = time.monotonic() + self.RETRY_SECONDS
+                self.open(ident)
+            return self.gain()
+        except Exception:
+            self.close()
+            return None
+
+    def open(self, ident):
+        import ctypes
+        _ole, guid, self.method, self.release, enumerator = mm_devices()
+        device, volume = ctypes.c_void_p(), ctypes.c_void_p()
+        try:
+            check(self.method(enumerator, 5, ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_void_p))(enumerator, ident, ctypes.byref(device)))
+            iid = guid('5CDF2C82-841E-4546-9722-0CF74078229A')   # IAudioEndpointVolume
+            check(self.method(device, 3, ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p))(
+                device, ctypes.addressof(iid), 1, None, ctypes.byref(volume)))
+        finally:
+            for obj in (device, enumerator):
+                if obj:
+                    self.release(obj)
+        self.volume = volume
+        self.get_level = self.method(volume, 8, ctypes.POINTER(ctypes.c_float))    # GetMasterVolumeLevel, in dB
+        self.get_slider = self.method(volume, 9, ctypes.POINTER(ctypes.c_float))   # GetMasterVolumeLevelScalar, 0 to 1
+        self.get_mute = self.method(volume, 15, ctypes.POINTER(ctypes.c_int))      # GetMute
+
+    def gain(self):
+        import ctypes
+        level, slider, muted = ctypes.c_float(), ctypes.c_float(), ctypes.c_int()
+        check(self.get_level(self.volume, ctypes.byref(level)))
+        check(self.get_slider(self.volume, ctypes.byref(slider)))
+        check(self.get_mute(self.volume, ctypes.byref(muted)))
+        if muted.value or slider.value <= 0:
+            return 0.0
+        return min(1.0, 10 ** (level.value / 20))   # as loud as Windows would have made it
+
+    def close(self):
+        volume, self.volume = self.volume, None
+        if volume is not None:
+            self.release(volume)
+
+
+def check(result):
+    if result != 0:
+        raise OSError(result)

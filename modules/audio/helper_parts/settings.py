@@ -18,13 +18,18 @@ class Settings:
         self.seconds = 1.0
         self.listeners = []
         self.speakers = []   # [{'name', 'delayMs'}]; empty means the Windows default speakers
-        self.gain = 1.0      # how loud the cable's sound is played; what the show hears is untouched
+        self.gain = 1.0      # the show's own volume for the cable's sound; what the show hears is untouched
+        self.windows_gain = 1.0   # Windows' volume of CABLE Input, which the cable itself ignores
         self.speaker_listeners = []
 
     def via_cable(self):
-        """True when the show should listen to the cable: Delayed mode, or chosen speakers."""
+        """True when the show should listen to the cable: Delayed mode, chosen speakers, or speakers turned down."""
         with self.lock:
-            return self.on or bool(self.speakers)
+            return self.on or bool(self.speakers) or self.played_gain() < 1.0
+
+    def played_gain(self):
+        """What the cable's sound is multiplied by on its way to the speakers."""
+        return self.gain * self.windows_gain
 
     def delay_ms(self, name):
         with self.lock:
