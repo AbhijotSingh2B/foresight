@@ -27,16 +27,16 @@
 .lyric-tool { flex: none; width: 2.25rem; height: 2.25rem; }
 .lyric-tool[hidden] { display: none; }
 #lyric-delay[data-moved="true"], #lyric-delay[aria-expanded="true"] { color: var(--accent); }
-.lyric-timing[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+#lyric-timing[aria-pressed="true"] { background: var(--main); color: var(--on-main); }
 .lyric-tip { position: absolute; top: 2.625rem; right: 0; width: max-content; max-width: 16rem; padding: 0.5rem 0.75rem; border-radius: var(--radius-small); background: var(--card); color: var(--ink); box-shadow: var(--shadow-bar); font-size: 0.8125rem; line-height: 1.35; visibility: hidden; }
 .lyric-delay-menu { position: absolute; top: 2.625rem; right: 0; display: grid; gap: 0.75rem; justify-items: end; width: max-content; max-width: 100%; padding: 0.875rem; border-radius: var(--radius-card); background: var(--card); color: var(--ink); box-shadow: var(--shadow-pop); }
 .lyric-delay-menu[hidden] { display: none; }
 .lyric-delay-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem 0.5rem; align-items: baseline; }
 .lyric-delay-name { font-weight: 600; }
 .lyric-delay-row output { justify-self: end; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-.lyric-timing:focus-visible + .lyric-tip, .lyric-tip[data-show] { visibility: visible; }
-@media (hover: hover) { .lyric-timing:hover + .lyric-tip { visibility: visible; } }
-.lyric-timing[hidden] + .lyric-tip { display: none; }
+#lyric-timing:focus-visible + .lyric-tip, .lyric-tip[data-show] { visibility: visible; }
+@media (hover: hover) { #lyric-timing:hover + .lyric-tip { visibility: visible; } }
+#lyric-timing[hidden] + .lyric-tip { display: none; }
 .lyrics[data-offer="true"] .lyric-track { padding-inline-end: 2.75rem; }
 /* The dots: only while their gap is playing. */
 .lyrics li.lyric-dots { display: none; gap: 0.625rem; padding-block: 0.5rem; }

@@ -1,8 +1,8 @@
 // The page's colours from the artwork, the artwork loader (with a small DOM stub) and the strip size words.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MIN_CONTRAST, SIZE, artUrl, contrastOf, coverColours, mainHue } from '../core/cover-colours.js';
-import { ACCENTS, DEFAULTS } from '../core/theme.js';
+import { MIN_CONTRAST, PAGE, SIZE, artUrl, contrastOf, readableAccent } from '../core/cover-colours.js';
+import { ACCENTS, DEFAULT_ACCENT } from '../core/theme.js';
 import { stripText } from '../panels/strip/strip-size.js';
 
 const plain = (r, g, b, a = 255) => new Uint8ClampedArray(SIZE * SIZE * 4).map((_, i) => [r, g, b, a][i % 4]);
@@ -14,40 +14,22 @@ test('artUrl takes only this server\'s artwork paths', () => {
 
 /** `top` laid over `under`, as strong as `share`. */
 const over = (top, under, share) => `#${[1, 3, 5].map((i) => Math.round(parseInt(top.slice(i, i + 2), 16) * share + parseInt(under.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
-// The dark page's pink rises from below: behind loose text it is at most half as strong as --tint (measured on screens
-// from 320 to 1920 wide), and the button bars (--raise in css/tokens.css) can lie on all of it.
-function assertLight(tint, base, name) {
-  const [ink, dim, bar] = ['#ffffff', '#d6ccd0', over('#2c282b', tint, 0.8)];
-  assert.ok(contrastOf(dim, over(tint, base, 0.5)) >= MIN_CONTRAST, `${name}: grey text over ${tint}`);
-  assert.ok(contrastOf(ink, bar) >= 7, `${name}: buttons over ${tint}`);
-}
-
-test('accent and text are readable whatever the cover is', () => {
-  for (let i = 0; i < 216; i++) {
-    const art = plain((i % 6) * 51, (Math.floor(i / 6) % 6) * 51, Math.floor(i / 36) * 51);
-    for (const dark of [false, true]) {
-      const { base, card, accent, tint } = coverColours(art, dark);
-      const ink = dark ? '#ffffff' : '#1f1b1d';
-      const dim = dark ? '#d6ccd0' : '#61585c';
-      if (dark) assertLight(tint, base, i);
-      for (const ground of [base, card]) {
-        assert.ok(contrastOf(accent, ground) >= MIN_CONTRAST, `${i} ${dark}: ${accent} on ${ground}`);
-        assert.ok(contrastOf(ink, ground) >= 7 && contrastOf(dim, ground) >= MIN_CONTRAST, `${i} ${dark}: text on ${ground}`);
-      }
+test('every accent and the text are readable', () => {
+  const readable = (dark, accent, name) => {
+    const { base, card } = PAGE[dark ? 'dark' : 'light'];
+    const [ink, dim] = dark ? ['#ffffff', '#c9c9ce'] : ['#111112', '#5c5c60'];
+    for (const ground of [base, card]) {
+      assert.ok(contrastOf(accent, ground) >= MIN_CONTRAST, `${name} ${dark}: ${accent} on ${ground}`);
+      assert.ok(contrastOf(ink, over(ink, ground, 0.09)) >= 7, `${name} ${dark}: text on a soft button`);
+      assert.ok(contrastOf(dim, ground) >= MIN_CONTRAST, `${name} ${dark}: grey text on ${ground}`);
     }
+  };
+  for (const dark of [false, true]) {
+    readable(dark, DEFAULT_ACCENT[dark ? 'dark' : 'light'], 'pink');
+    for (const { h, s, value } of ACCENTS) if (h !== undefined) readable(dark, readableAccent(h, s, dark), value);
   }
-  for (const { base, card, accent } of Object.values(DEFAULTS)) for (const ground of [card, base]) assert.ok(contrastOf(accent, ground) >= 4, accent);
-  assertLight(DEFAULTS.dark.tint, DEFAULTS.dark.base, 'pink');
-  assert.equal(ACCENTS[0].value, 'cover');
-});
-
-test('the page takes the hue of the cover, and stays neutral for a grey one', () => {
-  assert.equal(Math.round(mainHue(plain(255, 0, 0)).h) % 360, 0);
-  assert.equal(Math.round(mainHue(plain(0, 0, 255)).h), 240);
-  for (const grey of [plain(0, 0, 0), plain(255, 255, 255), plain(128, 128, 130), plain(200, 10, 10, 0)]) assert.equal(mainHue(grey), null);
-  const mostlyBlack = plain(8, 8, 8);
-  for (let i = 0; i < 200; i++) mostlyBlack.set([20, 200, 60, 255], i * 4);
-  assert.ok(Math.abs(mainHue(mostlyBlack).h - 133) < 4, 'a bright shape on black decides');
+  assert.ok(contrastOf(over('#111112', PAGE.light.base, 0.54), PAGE.light.base) >= 3, 'waiting lyrics on the light page');
+  assert.equal(ACCENTS[0].value, 'pink', 'the default comes first');
 });
 
 test('artwork is asked for once per song, also when it is slow or broken', async () => {
@@ -84,6 +66,9 @@ test('artwork is asked for once per song, also when it is slow or broken', async
     first.onerror();
     for (let i = 0; i < 5; i++) art.apply({ art: '/art/broken' });
     assert.equal(loads(), 3, 'a broken image is not asked for again');
+    art.again();
+    assert.equal(loads(), 4, 'unless someone asks');
+    first.onerror();
     assert.ok(els.get('art-note').on.has('on'));
     art.apply(null);
     assert.equal(art.shown, null);

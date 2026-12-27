@@ -17,7 +17,7 @@ Messages from page, all JSON:
 - `{ type: 'slider', system, id, value }` sets one slider (`system` is a system id or `'auto'`); the server clamps it to the config's min and max, ignores unknown ids, saves it in `settings.json` as `systemSliders`, and broadcasts `sliders`
 - `{ type: 'teachSongs', on }`: when off (the default), pads (Drop, "that wasn't a drop") still play live but nothing is written to `data/songs.json`; automatic detection and the Remember button are unchanged. `state.teachSongs` is the current value
 - `{ type: 'phone', on }` (PC page only)
-- `{ type: 'media', action: 'toggle' | 'back' | 'next' }` and `{ type: 'media', action: 'seek', seconds }` (0 to 86400): play/pause, restart or previous track, next track, and seek, on the player that is playing. Phones may send them too. `state.song` carries `elapsed` (seconds now, null if unknown), `seekable`, `canNext`, `canPrev`; the page interpolates `elapsed` between states and hides the slider when `seekable` is false
+- `{ type: 'media', action: 'toggle' | 'back' | 'next' | 'cover' }` and `{ type: 'media', action: 'seek', seconds }` (0 to 86400): play/pause, restart or previous track, next track, read the cover again, and seek, on the player that is playing. Phones may send them too. `state.song` carries `elapsed` (seconds now, null if unknown), `seekable`, `canNext`, `canPrev`; the page interpolates `elapsed` between states and hides the slider when `seekable` is false
 
 `phone` is `{ on, url, pin }` for the PC page and `{ on }` for phones. Phones log in with `POST /pair` `{ pin }`, which sets a cookie.
 

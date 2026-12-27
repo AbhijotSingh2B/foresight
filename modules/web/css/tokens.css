@@ -1,46 +1,51 @@
 /* Every colour, size and duration of the page. Change the look here; the other files only use these names. */
-@property --base { syntax: "<color>"; inherits: true; initial-value: #fdeaf0; }
-@property --tint { syntax: "<color>"; inherits: true; initial-value: #f0457f; }
-@property --accent { syntax: "<color>"; inherits: true; initial-value: #d92662; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #c21f57; }
 
 :root {
   color-scheme: light dark;
-  /* Colours: light first, dark second. --base, --accent and --on-accent follow the cover (core/theme.js). */
-  --base: light-dark(#fdeaf0, #060405);
-  --tint: #f0457f; /* the pink of the dark page's light (css/backdrop.css) */
-  --accent: light-dark(#d92662, #ff7ba6);
+  /*
+   * Colours: light first, dark second. The page is black and white: --main fills what is chosen or pressed.
+   * --accent (pink) is for a few live or switched-on things: switches, ticks, the beat, the countdown, focus.
+   * --accent and --on-accent are set by core/theme.js.
+   */
+  --base: light-dark(#f4f4f5, #000000);
+  --main: light-dark(#111112, #ffffff);
+  --on-main: light-dark(#ffffff, #111112);
+  --accent: light-dark(#c21f57, #ff7ba6);
   --on-accent: light-dark(#ffffff, #0b0c0e);
-  --card: light-dark(#ffffff, #1c1b1d);
-  --raise: light-dark(#ffffff, rgb(44 40 43 / 0.8)); /* controls that lie on the page itself */
-  --strip: light-dark(#ffffff, rgb(8 6 7 / 0.82));
-  --strip-unlit: light-dark(#eeeaec, #2b272a);
+  --card: light-dark(#ffffff, #1c1c1e);
+  --raise: light-dark(#ffffff, rgb(42 42 44 / 0.8)); /* controls that lie on the page itself */
+  --strip: light-dark(#161617, rgb(8 8 9 / 0.82)); /* dark on both pages: LEDs are light */
+  --strip-unlit: light-dark(#ebebed, #2a2a2c);
   --strip-edge: light-dark(rgb(0 0 0 / 0), rgb(255 255 255 / 0.1));
   --hover: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.1));
-  --ink: light-dark(#1f1b1d, #ffffff);
-  --dim: light-dark(#61585c, #d6ccd0);
-  --line: light-dark(#ece6e8, #323034);
-  --track: light-dark(#eeeaec, #343236);
-  --thumb: light-dark(#ffffff, #636066);
-  --level: light-dark(#d92662, #ffffff);
+  --ink: light-dark(#111112, #ffffff);
+  --dim: light-dark(#5c5c60, #c9c9ce);
+  --line: light-dark(#e6e6e9, #323234);
+  --track: light-dark(#ebebed, #343437);
+  --thumb: light-dark(#ffffff, #636366);
+  --level: var(--main);
   --warn: light-dark(#8a5200, #ffc06b);
   --error: light-dark(#b3171f, #ff8f8a);
   --ok: light-dark(#1d6b39, #7fd99b);
   --wall: #0a0b0d;
+  --logo-from: light-dark(#ff6ea5, #ffcde1);
+  --logo-to: light-dark(#c21f57, #ff6ea5);
   --paper: #ffffff;
-  --cover: light-dark(#f58bad, #1f161a);
-  --cover-note: light-dark(#ffffff, #ff7ba6);
+  --cover: light-dark(#e4e4e7, #161617);
+  --cover-note: light-dark(#c21f57, #ff7ba6);
   --image-edge: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1));
-  --swatch-pink: light-dark(#d92662, #ff7ba6);
+  --swatch-pink: light-dark(#c21f57, #ff7ba6);
   --swatch-blue: light-dark(#1468c7, #6aaef5);
   --swatch-green: light-dark(#177a48, #5fcf95);
   --swatch-graphite: light-dark(#5f5a5c, #b9b2b5);
   --hairline: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.18));
-  --shade: light-dark(rgb(60 20 35 / 0.2), rgb(0 0 0 / 0.5));
-  --soft: color-mix(in srgb, var(--accent) 14%, var(--card));
+  --shade: light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5));
+  --soft: color-mix(in srgb, var(--ink) 9%, var(--card));
   --side: color-mix(in srgb, var(--base) 45%, var(--card));
   --bar: color-mix(in srgb, var(--ink) 15%, transparent);
   --quiet: color-mix(in srgb, var(--ink) var(--quiet-share), transparent);
-  --quiet-share: 32%;
+  --quiet-share: 54%;
 
   --font: "Noto Gurmukhi Web", "Noto Devanagari Web", -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-large: "Noto Gurmukhi Web", "Noto Devanagari Web", -apple-system, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
@@ -62,16 +67,15 @@
   --quick: 160ms;
   --fade: 320ms;
   --recolour: 900ms;
-  --drift: 26s;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --swap: cubic-bezier(0.2, 0, 0, 1);
   --press: 0.96;
 
-  transition: --base var(--recolour) linear, --accent var(--recolour) linear, --tint var(--recolour) linear;
+  transition: --accent var(--recolour) linear;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; --quiet-share: 48%; }
 /* On a cover, loose text needs to be a little stronger. */
-:root[data-background="cover"][data-cover-back] { --dim: light-dark(#4a4346, #e3dbde); --quiet-share: 58%; }
+:root[data-background="cover"][data-cover-back] { --dim: light-dark(#444448, #dededf); --quiet-share: 58%; }
 :root[data-light] { --quick: 0ms; --fade: 0ms; --recolour: 0ms; }
 @media (prefers-reduced-motion: reduce) { :root { --fade: 160ms; --recolour: 160ms; } }

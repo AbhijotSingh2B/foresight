@@ -62,6 +62,10 @@ export function createArt({ onPixels = () => {} } = {}) {
       if (path === null) showNote();
       else show(path);
     },
+    /** Loads the picture again, also after it failed. */
+    again() {
+      if (wanted) show(wanted);
+    },
     get shown() {
       return shown;
     },

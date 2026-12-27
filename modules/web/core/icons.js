@@ -5,6 +5,8 @@ const DRAWINGS = {
   levels: ['<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.700 1.700M17.300 17.300 19 19M19 5l-1.700 1.700M6.700 17.300 5 19"/>'],
   energy: ['<path d="M3 10v4M7.500 6v12M12 3v18M16.500 7v10M21 10v4"/>'],
   bolt: ['<path d="M13.500 2 4.500 13.500H11L9.500 22l10-12H13z"/>', 'solid'],
+  flashes: ['<circle cx="12" cy="12" r="9.500"/><path d="M13 6.500 8.500 12.800h3.200L11 17.500l4.500-6.300h-3.200z" fill="currentColor" stroke-width="1"/>'],
+  refresh: ['<path d="M20 12a8 8 0 1 1-2.400-5.700M20 3.500v4.300h-4.300"/>'],
   tempo: ['<path d="M8 3h8l4 18H4zM12 15l5-8"/>'],
   shift: ['<path d="M4 8h13m-3-3 3 3-3 3M20 16H7m3-3-3 3 3 3"/>'],
   timing: ['<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],

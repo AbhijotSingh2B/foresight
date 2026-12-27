@@ -1,9 +1,9 @@
 .style-list .seg + .seg { border-top: 0.0625rem solid var(--line); }
-.style-list .seg-face { justify-content: flex-start; gap: 0.625rem; min-height: 2.375rem; padding: 0; border-radius: 0; background: none; font-size: 0.9375rem; }
+.style-list .seg-face { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 0.75rem; align-content: center; min-height: 3rem; padding: 0.4375rem 0; border-radius: 0; background: none; font-size: 0.9375rem; }
 .style-list .seg input:checked + .seg-face { background: none; color: var(--ink); }
-.style-list b { flex: none; font-weight: 500; }
-.style-list .dim { flex: 1; font-size: 0.8125rem; font-weight: 400; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.style-list .icon { color: var(--accent); opacity: 0; }
+.style-list b { font-weight: 600; text-align: start; }
+.style-list .dim { grid-column: 1; font-size: 0.8125rem; font-weight: 400; text-align: start; text-wrap: pretty; }
+.style-list .icon { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--accent); opacity: 0; }
 .style-list input:checked + .seg-face .icon { opacity: 1; }
 .style-now { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.625rem; padding-top: 0.75rem; border-top: 0.0625rem solid var(--line); }
 .style-now .b { flex: none; }
@@ -11,5 +11,4 @@
 #style-facts span:not(:empty) ~ span:not(:empty)::before { content: " · "; }
 .build { height: 0.1875rem; margin-top: 0.625rem; border-radius: var(--round); background: var(--track); overflow: hidden; }
 .build.idle { visibility: hidden; }
-.build-fill { height: 100%; background: var(--accent); transform-origin: 0 50%; }
-@media (max-width: 63.99rem) { .style-list .seg-face { min-height: var(--touch); } }
+.build-fill { height: 100%; background: var(--main); transform-origin: 0 50%; }

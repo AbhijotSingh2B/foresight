@@ -1,4 +1,4 @@
-import { paintStrips, diodeRadius, packageSide, isSimple } from './strip-art.js';
+import { fillWidth, isSimple, packagePath, packageSide, paintStrips } from './strip-art.js';
 import { COMPARE, joinFrames, layoutStacked, toDisplay, VIEW } from '../core/frames.js';
 import { drawDots } from './dots.js';
 import { DIFFUSERS, diffusedRows, paintDiffused, spotMap } from './diffuser.js';
@@ -7,6 +7,8 @@ const MAX_PIXEL_RATIO = 2;
 const IDLE_COUNT = 30;
 const UNLIT = '#17181c';
 const WALL = '#0a0b0d';
+// How strong the near, middle and far glow are. Realistic LEDs are large: more glow would outshine them.
+const GLOW = { simple: [0.8, 0.7, 0.85], realistic: [0.3, 0.3, 0.15] };
 
 function makeCanvas() {
   return document.createElement('canvas');
@@ -92,29 +94,14 @@ export class StripView {
     }
   }
 
-  // Realistic look leaves room at both ends for the connectors, and draws the still parts once per layout.
+  // The Realistic look fills the bar from end to end, and draws the still parts once per layout.
   makeLayout(counts) {
-    if (this.look !== 'realistic') return layoutStacked(counts, this.width, this.height, this.metres);
-    // Wires and plug on the left, the strip centred in the rest, and each strip centred in its own band.
-    const conn = Math.min(80, Math.max(24, this.width * 0.08));
-    const layout = layoutStacked(counts, this.width - conn, this.height, this.metres);
-    const band = this.height / counts.length;
-    let from = 0;
-    counts.forEach((count, s) => {
-      let lo = Infinity;
-      let hi = -Infinity;
-      for (let i = from; i < from + count; i++) {
-        lo = Math.min(lo, layout.ys[i]);
-        hi = Math.max(hi, layout.ys[i]);
-      }
-      const shift = band * (s + 0.5) - (lo + hi) / 2;
-      for (let i = from; i < from + count; i++) layout.ys[i] += shift;
-      from += count;
-    });
-    for (let i = 0; i < layout.xs.length; i++) layout.xs[i] += conn;
+    const layout = layoutStacked(counts, this.width, this.height, this.metres);
+    if (this.look !== 'realistic') return layout;
+    Object.assign(layout, fillWidth(layout, counts, this.width, this.height));
     const ctx = this.art.getContext('2d');
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
-    paintStrips(ctx, { width: this.width, height: this.height, xs: layout.xs, ys: layout.ys, radius: layout.radius, board: layout.board, counts, wall: WALL });
+    paintStrips(ctx, { width: this.width, height: this.height, ...layout, wall: WALL });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     return layout;
   }
@@ -129,7 +116,7 @@ export class StripView {
   // `rgb` is null for the idle strip shown before any frame arrives.
   draw(rgb, counts) {
     if (!this.width) return;
-    if (this.look === 'dots') return drawDots(this.ctx, { rgb, counts, width: this.width, height: this.height, ratio: this.ratio, unlit: this.unlit, dark: this.dark });
+    if (this.look === 'dots') return drawDots(this.ctx, { rgb, counts, width: this.width, height: this.height, ratio: this.ratio, unlit: this.unlit });
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (this.look === 'diffused') return this.drawDiffused(rgb, counts);
     if (this.look === 'compare') return this.drawCompare(rgb, counts);
@@ -149,7 +136,7 @@ export class StripView {
     nearCtx.fillStyle = '#000';
     nearCtx.fillRect(0, 0, near.width, near.height);
     nearCtx.globalCompositeOperation = 'lighter';
-    const haze = Math.max(1, (radius * 3 * scale) / 4);
+    const haze = Math.max(1, (radius * (this.look === 'realistic' ? 1.5 : 3) * scale) / 4);
     for (let i = 0; i < count; i++) {
       const o = i * 3;
       const r = rgb ? rgb[o] : 0;
@@ -174,12 +161,11 @@ export class StripView {
     ctx.globalCompositeOperation = 'lighter';
     const w = this.canvas.width;
     const h = this.canvas.height;
-    ctx.globalAlpha = 0.85;
-    ctx.drawImage(far, 0, 0, w, h);
-    ctx.globalAlpha = 0.7;
-    ctx.drawImage(mid, 0, 0, w, h);
-    ctx.globalAlpha = 0.8;
-    ctx.drawImage(near, 0, 0, w, h);
+    const glow = GLOW[this.look];
+    for (const [layer, strength] of [[far, glow[2]], [mid, glow[1]], [near, glow[0]]]) {
+      ctx.globalAlpha = strength;
+      ctx.drawImage(layer, 0, 0, w, h);
+    }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
 
@@ -301,36 +287,31 @@ function coreSprite() {
   return sprite;
 }
 
-// Per lit LED: a tinted wash on its package, the coloured diode window, and a bright core. No filters, no shadowBlur.
+// Per lit LED: the whole LED in its colour, and a bright core. No filters, no shadowBlur.
 StripView.prototype.drawDiodes = function drawDiodes(rgb, count, scale) {
+  if (!rgb) return;
   const { xs, ys, radius } = this.layout;
   const ctx = this.ctx;
-  const dot = diodeRadius(radius) * scale;
   this.sprite ??= coreSprite();
-  const pkg = packageSide(radius) * scale;
+  const side = packageSide(radius) * scale;
   const flat = isSimple(radius);
   for (let i = 0; i < count; i++) {
-    const o = i * 3;
-    const r = rgb ? rgb[o] : 0;
-    const g = rgb ? rgb[o + 1] : 0;
-    const b = rgb ? rgb[o + 2] : 0;
+    const [r, g, b] = [rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]];
     if (r + g + b < 12) continue;
     const x = xs[i] * scale;
     const y = ys[i] * scale;
-    const lift = Math.max(r, g, b) / 255;
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
     if (flat) {
-      ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(x - dot, y - dot, dot * 2, dot * 2);
+      ctx.fillRect(x - side / 2, y - side / 2, side, side);
       continue;
     }
-    ctx.fillStyle = `rgba(${r},${g},${b},${(0.18 + lift * 0.3).toFixed(2)})`;
-    ctx.fillRect(x - pkg / 2, y - pkg / 2, pkg, pkg);
-    ctx.fillStyle = `rgb(${r},${g},${b})`;
-    ctx.beginPath();
-    ctx.arc(x, y, dot * 1.15, 0, 6.2832);
+    ctx.globalCompositeOperation = 'lighter'; // on top of the glow, so the LED is always the brightest part
+    ctx.globalAlpha = 0.8;
+    packagePath(ctx, x, y, side);
     ctx.fill();
-    ctx.globalAlpha = Math.min(1, 0.25 + lift * 0.85);
-    ctx.drawImage(this.sprite, x - dot * 1.1, y - dot * 1.1, dot * 2.2, dot * 2.2);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = (Math.max(r, g, b) / 255) * 0.25;
+    ctx.drawImage(this.sprite, x - side / 2, y - side / 2, side, side);
     ctx.globalAlpha = 1;
   }
 };
@@ -370,7 +351,6 @@ export function createPreview({ canvas, note, frame: frameBox }) {
   /** Reads the page's colour for a dark LED again, after the page changed colours. */
   function recolour() {
     strip.unlit = getComputedStyle(canvas).color;
-    strip.dark = document.documentElement.dataset.theme === 'dark';
     schedule();
   }
 
