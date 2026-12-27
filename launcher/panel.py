@@ -23,6 +23,7 @@ from panel_controls import FONT, Button, Control, Slider, Switch  # noqa: E402
 from theme import BG, EDGE, MUTED, TEXT  # noqa: E402
 
 WIDTH, INSIDE, MARGIN = 320, 284, 12
+PATIENCE_MS = 150  # how long the panel waits for the show's first answer before it opens without it
 HOLD_S = 1.0       # after a change here, how long the show may still report the old value
 SEND_EVERY_S = 0.08  # while the volume slider moves
 VOLUME_ICON, FONT_ICONS = '\ue767', 'Segoe MDL2 Assets'
@@ -129,6 +130,7 @@ class Panel:
         self.build()
         self.root.bind('<Escape>', lambda e: self.close())
         self.root.bind_all('<Key>', self.key, add='+')
+        self.root.after(PATIENCE_MS, self.show_waiting)
         self.root.after(0, self.tick)
 
     def px(self, size):
@@ -188,8 +190,7 @@ class Panel:
         head = tk.Frame(body, bg=BG)
         head.pack(fill='x', padx=px(3), pady=(0, px(10)))
         size = px(36)
-        self.mark = tk.PhotoImage(width=size, height=size)
-        self.mark.put(logo.photo_rows(size, 2))
+        self.mark = tk.PhotoImage(data=logo.ico_png(os.path.join(tray.HERE, 'light-show.ico'), size), format='png')
         tk.Label(head, image=self.mark, bg=BG, bd=0).pack(side='left', padx=(0, px(12)))
         lines = tk.Frame(head, bg=BG)
         lines.pack(side='left', fill='x')
@@ -295,6 +296,10 @@ class Panel:
             focused = self.root.focus_get()
             if isinstance(focused, Control):
                 focused.draw()
+
+    def show_waiting(self):
+        if not self.last:
+            self.paint({'title': 'Looking for the show...', 'artist': '', 'live': False})
 
     def refresh(self):
         if self.last:
