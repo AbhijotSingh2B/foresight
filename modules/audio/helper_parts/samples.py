@@ -13,11 +13,15 @@ def to_mono(raw, channels):
     return array.array('f', [sum(frame) / channels for frame in zip(*columns)])
 
 
-def louder(data, gain):
-    """The same float samples, each times `gain`."""
-    if gain >= 1.0:
+def fade(data, start, end, channels):
+    """The same float samples, louder or quieter: from `start` times to `end` times, evenly over the chunk so it can't click."""
+    if start == end == 1.0:
         return data
-    return array.array('f', [v * gain for v in array.array('f', data)]).tobytes()
+    values = array.array('f', data)
+    if start == end:
+        return array.array('f', [v * end for v in values]).tobytes()
+    step = (end - start) / max(1, len(values) // channels)
+    return array.array('f', [v * (start + step * (i // channels + 1)) for i, v in enumerate(values)]).tobytes()
 
 
 def reshape(chunk, have, want, fb):

@@ -2,7 +2,7 @@
 import os
 import queue
 
-from .samples import louder
+from .samples import fade
 from .delay_line import DelayLine
 from .devices import CableMissing, find_cable_capture, find_speakers, is_cable, same_device, wasapi_devices
 
@@ -118,6 +118,7 @@ class Output:
         self.chosen = chosen   # picked by the owner, as opposed to the Windows default
         self.line = None
         self.stream = None
+        self.gain = cable.settings.played_gain()   # as last played
 
     def target(self):
         return self.cable.settings.target() + self.delay_ms / 1000.0
@@ -127,7 +128,8 @@ class Output:
             self.cable.underflows += 1
         line = self.line
         data = line.read(frames) if line is not None else bytes(frames * self.cable.channels * 4)
-        return (louder(data, self.cable.settings.gain), self.cable.pyaudio.paContinue)
+        before, self.gain = self.gain, self.cable.settings.played_gain()
+        return (fade(data, before, self.gain, self.cable.channels), self.cable.pyaudio.paContinue)
 
     def close(self):
         stream, self.stream = self.stream, None

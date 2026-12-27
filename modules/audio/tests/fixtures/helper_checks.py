@@ -2,8 +2,10 @@
 import array
 import json
 import os
+import queue
 import random
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 import helper  # noqa: E402
@@ -57,6 +59,34 @@ REAL = [
 ]
 
 
+class Src:
+    def __init__(self, device, output='', fail=None, missing=False, rate=48000):
+        self.device, self.output, self.fail, self.missing = device, output, fail, missing
+        self.rate, self.channels, self.closed, self.active = rate, 2, False, True
+        self.chunks = queue.Queue()
+        self.heard_on = output   # what Cable says it plays on
+        self.play_on = None      # what Session tells the loopback
+        self.states, self.using_default = [], True
+
+    def open(self):
+        if self.missing:
+            raise devices.CableMissing()
+        if self.fail:
+            raise RuntimeError(self.fail)
+
+    def close(self):
+        self.closed = True
+
+    def is_active(self):
+        return self.active
+
+    def sound(self, level=0.5):
+        self.chunks.put(array.array('f', [level] * 960).tobytes())
+
+    def quiet(self):
+        self.chunks.put(bytes(960 * 4))
+
+
 def logic():
     pa = FakePyAudio(REAL, 0)
     host, found = devices.wasapi_devices(pa, pa)
@@ -92,38 +122,9 @@ def logic():
     check('command applies', s.on and s.seconds == 1.5 and s.target() == 1.5)
 
     # Session with fakes
-    import array
-    import queue
-    import time
     sent = []
     wire.send_json = lambda **f: sent.append(f)
     wire.send = lambda kind, payload: sent.append({'type': 'samples', 'n': len(payload) // 4})
-
-    class Src:
-        def __init__(self, device, output='', fail=None, missing=False, rate=48000):
-            self.device, self.output, self.fail, self.missing = device, output, fail, missing
-            self.rate, self.channels, self.closed, self.active = rate, 2, False, True
-            self.chunks = queue.Queue()
-            self.heard_on = output   # what Cable says it plays on
-            self.play_on = None      # what Session tells the loopback
-
-        def open(self):
-            if self.missing:
-                raise devices.CableMissing()
-            if self.fail:
-                raise RuntimeError(self.fail)
-
-        def close(self):
-            self.closed = True
-
-        def is_active(self):
-            return self.active
-
-        def sound(self, level=0.5):
-            self.chunks.put(array.array('f', [level] * 960).tobytes())
-
-        def quiet(self):
-            self.chunks.put(bytes(960 * 4))
 
     def of(kind):
         return [m for m in sent if m.get('type') == kind]
@@ -514,6 +515,95 @@ def drift(seconds):
     return worst, results
 
 
+def windows_volume():
+    """The volume keys move CABLE Input, which does not touch the cable's sound, so the helper applies it to what it plays."""
+    one = array.array('f', [1.0, -1.0] * 1440).tobytes()
+    floats = lambda raw: list(array.array('f', raw))
+
+    # samples: a change is spread over the chunk, so it cannot click
+    check('volume: a steady full volume leaves the samples alone', samples.fade(one, 1.0, 1.0, 2) is one)
+    ramp = floats(samples.fade(one, 1.0, 0.25, 2))
+    left = ramp[0::2]
+    check('volume: a change is a smooth ramp', left[0] > 0.99 and abs(left[-1] - 0.25) < 1e-6 and all(0 <= a - b < 0.001 for a, b in zip(left, left[1:])), left[:2])
+    check('volume: both channels move together', ramp[1::2] == [-v for v in left])
+    check('volume: a steady lower volume is even', set(floats(samples.fade(one, 0.5, 0.5, 2))) == {0.5, -0.5})
+
+    # the two volumes multiply
+    st = settings.Settings()
+    check('volume: full until Windows says otherwise', st.played_gain() == 1.0)
+    st.set_volume(50)
+    st.windows_gain = 0.5
+    check("volume: Windows' volume times the show's", st.played_gain() == 0.125, st.played_gain())
+
+    # Delayed mode: heard in the very next chunk, not 3 s later
+    st = settings.Settings()
+    st.apply(True, 3.0)
+    owner = type('Owner', (), {'settings': st, 'channels': 2, 'underflows': 0, 'pyaudio': type('P', (), {'paContinue': 0})})()
+    speaker = streams.Output(owner, {'name': 'Speakers', 'index': 0}, 0, False)
+    speaker.line = delay_line.DelayLine(48000, 8, 3.0)
+    for _ in range(110):
+        speaker.line.write(one)
+    first = floats(speaker.play(None, 1440, None, 0)[0])
+    st.windows_gain = 0.25
+    turning, after = (floats(speaker.play(None, 1440, None, 0)[0]) for _ in range(2))
+    check('volume: heard at once in Delayed mode', first[-2] == 1.0 and abs(turning[-2] - 0.25) < 1e-6 and set(after) == {0.25, -0.25}, (first[-2], turning[-2], after[:2]))
+    check('volume: the speaker ramps from what it last played', turning[0] > 0.99, turning[0])
+    st.windows_gain = 0.0
+    speaker.play(None, 1440, None, 0)
+    check('volume: mute is silence', not any(floats(speaker.play(None, 1440, None, 0)[0])))
+
+    # the main loop asks about CABLE Input only, and not more than 20 times a second
+    asked = []
+    answer = [0.5]
+    found = [('id-real', 'Speakers (Realtek(R) Audio)'), ('id-16', 'CABLE In 16ch (VB-Audio)'), ('id-in', 'CABLE Input (VB-Audio Virtual Cable)')]
+
+    wire.send_json = lambda **fields: None
+
+    def make(on, cable_missing=False):
+        st = settings.Settings()
+        st.apply(on, 1.0)
+        cable, loop = Src('CABLE Output', 'Speakers', missing=cable_missing), Src('Speakers [Loopback]')
+        sess = session.Session(lambda _s: cable, lambda: loop, st, default_id=lambda: 'id-in', endpoints=lambda: found,
+                               volume=lambda ident: asked.append(ident) or answer[0])
+        sess.reopen(0.0)
+        return sess, cable, loop, st
+
+    sess, cable, loop, st = make(True)
+    check('volume: known before anything plays', st.windows_gain == 0.5 and asked == ['id-in'])
+    asked.clear()
+    sess.volume_read_at = 0.0
+    for tick in range(100):
+        sess.check_volume(100 + tick * 0.01)
+    check('volume: asks about CABLE Input, 20 times a second at most', set(asked) == {'id-in'} and 15 <= len(asked) <= 21, (set(asked), len(asked)))
+    check('volume: what Windows says is used', st.windows_gain == 0.5)
+    answer[0] = None
+    sess.check_volume(102.0)
+    check('volume: a short failure keeps the last one', st.windows_gain == 0.5)
+    sess.check_volume(200.0)
+    check('volume: plays as before when it cannot be read', st.windows_gain == 1.0)
+    sess, *_rest = make(False, cable_missing=True)
+    asked.clear()
+    sess.check_volume(300.0)
+    check('volume: nothing is asked without a cable', asked == [])
+
+    # the lights hear the same sound at any volume
+    def heard(on, gain):
+        got = array.array('f')
+        sess, cable, loop, st = make(on)
+        st.windows_gain = gain
+        sess.choose(time.monotonic())
+        old, wire.send = wire.send, lambda kind, payload: got.frombytes(payload)
+        try:
+            for step in range(20):
+                cable.sound(0.01 * (step + 1))
+                sess.drain(time.monotonic())
+        finally:
+            wire.send = old
+        return sess.active, list(got)
+    check('volume: the lights hear the same in Delayed mode', heard(True, 1.0) == heard(True, 0.1) == heard(True, 0.0))
+    check('volume: turned down, the lights hear the cable and not the quieter speakers', heard(False, 1.0)[0] == 'loop' and heard(False, 0.1) == heard(False, 0.0) and heard(False, 0.1)[0] == 'cable' and max(heard(False, 0.1)[1]) > 0.1)
+
+
 def uneven():
     """Delay off on a busy PC, with the callback times measured on 27 Dec 2026: the speakers ask for 30 ms of sound
     after 15 to 47 ms, and capture is held up for 40 ms now and then and then comes in a burst (nothing is lost)."""
@@ -720,8 +810,8 @@ def speakers():
     settings.handle_command('{"type": "volume", "level": 900}', quiet)
     check('volume: never louder than what came in', quiet.gain == 0.25, quiet.gain)
     sample = array.array('f', [0.8, -0.4]).tobytes()
-    check('volume: samples are scaled', list(array.array('f', samples.louder(sample, 0.5))) == list(array.array('f', [0.4, -0.2])))
-    check('volume: full leaves them alone', samples.louder(sample, 1.0) is sample)
+    check('volume: samples are scaled', list(array.array('f', samples.fade(sample, 0.5, 0.5, 2))) == list(array.array('f', [0.4, -0.2])))
+    check('volume: full leaves them alone', samples.fade(sample, 1.0, 1.0, 2) is sample)
     lookups = []
     sess = session.Session(lambda s: FakeCable(s), FakeLoop, st, default_id=lambda: lookups.append(1) or 'id-main', endpoints=lambda: list(state['found']))
     sess.reopen(0.0)
@@ -795,6 +885,8 @@ if __name__ == '__main__':
         clean_exit()
     elif mode == 'line':
         line()
+    elif mode == 'volume':
+        windows_volume()
     elif mode == 'uneven':
         extra = {'detail': uneven()}
     elif mode == 'stalls':

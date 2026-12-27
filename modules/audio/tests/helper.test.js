@@ -51,6 +51,10 @@ test('delay off: uneven callbacks on a busy PC leave no gaps in the sound', { sk
   assert.deepEqual(runChecks(['uneven']).failed, []);
 });
 
+test('the Windows volume of the cable is applied to what is played, never to what the lights hear', { skip }, () => {
+  assert.deepEqual(runChecks(['volume']).failed, []);
+});
+
 test('capture hiccups: a delayed line keeps playing and catches up, no silent breaks', { skip }, () => {
   const result = runChecks(['stalls']);
   assert.deepEqual(result.failed, []);

@@ -26,6 +26,8 @@ HEALTH_EVERY = 10.0
 IDLE_SLEEP = 0.01       # the capture delivers a chunk every 10 ms, so waking more often finds nothing
 DEVICE_CHECK_EVERY = 2.0
 MUTE_CHECK_EVERY = 5.0   # while the cable is silent: how often to ask Windows whether it is muted
+VOLUME_CHECK_EVERY = 0.05   # so the volume keys are heard within about 0.1 s
+VOLUME_LOST_AFTER = 5.0
 CABLE_MUTED = 'Windows has CABLE Output muted, so the show and your speakers get silence. Unmute it in Windows sound settings, Recording.'
 
 
@@ -41,7 +43,7 @@ class Session:
     With no cable only loop exists. With the cable both run, so switching never opens a device.
     """
 
-    def __init__(self, make_cable, make_loopback, settings, default_id=default_render_id, endpoints=None, muted=None):
+    def __init__(self, make_cable, make_loopback, settings, default_id=default_render_id, endpoints=None, muted=None, volume=None):
         self.make_cable = make_cable
         self.make_loopback = make_loopback
         self.settings = settings
@@ -49,6 +51,9 @@ class Session:
         self.muted = muted   # () -> True/False/None: is CABLE Output muted in Windows
         self.cable_is_muted = False
         self.next_mute_check = 0.0
+        self.volume = volume   # (id of CABLE Input) -> its Windows volume as a gain, or None
+        self.next_volume_check = 0.0
+        self.volume_read_at = float('-inf')
         self.endpoints = endpoints   # () -> [(id, name)] or None; None here means no device list is kept
         self.found = None
         self.opened_ids = None
@@ -184,6 +189,20 @@ class Session:
             self.next_mute_check = now + MUTE_CHECK_EVERY
             self.cable_is_muted = self.muted() is True
 
+    def check_volume(self, now):
+        """The volume keys move CABLE Input, which passes its sound on at full strength: apply that volume to what is played."""
+        if self.volume is None or self.cable is None or now < self.next_volume_check:
+            return
+        self.next_volume_check = now + VOLUME_CHECK_EVERY
+        self.apply_volume(now)
+
+    def apply_volume(self, now):
+        gain = self.volume(cable_endpoint_id(self.found))
+        if gain is not None:
+            self.settings.windows_gain, self.volume_read_at = gain, now
+        elif now - self.volume_read_at > VOLUME_LOST_AFTER:   # a short failure must not suddenly play at full volume
+            self.settings.windows_gain = 1.0
+
     # -- opening
     def close_all(self):
         for source in (self.cable, self.loop):
@@ -200,6 +219,8 @@ class Session:
             self.found = self.endpoints()
             self.next_device_check = time.monotonic() + DEVICE_CHECK_EVERY
             self.opened_ids = self.relevant_ids(self.found)
+        if self.volume is not None:
+            self.apply_volume(time.monotonic())   # before anything plays
         try:
             cable = self.make_cable(self.settings)
             cable.open()
@@ -356,6 +377,7 @@ class Session:
             self.fill_silence(time.monotonic())
             self.check_recovery(time.monotonic())
             self.check_muted(time.monotonic())
+            self.check_volume(time.monotonic())
             self.report()
             self.report_health(time.monotonic())
             if not got:
