@@ -9,20 +9,14 @@ import { cleanPreviewStrip, validPreviewStrip } from './preview-strip.js';
 import { makeGuard } from './loop/guard.js';
 import { Heard, validSeconds } from './loop/heard.js';
 import { LightOutput } from './loop/output.js';
+import { SongHints } from './loop/song-hints.js';
 
 const FRAME_MS = 25;
 const FALLBACK_AFTER_MS = 100;
 const SLICE_MS = 3;
-const NOT_DROP_WINDOW_MS = 10_000;
 const TAP_GAP_MS = 2000;
 const TAP_KEEP = 8;
 const TAP_MIN = 4;
-const TEMPO_CONFIDENCE = 0.8;
-const TEMPO_EVERY_MS = 10_000;
-const EXPECT_DROP_WITHIN_S = 0.5;
-const REMEMBERED_STRENGTH = 0.9;
-const KNOWN_DROP_WITHIN_S = 1;
-const TRUSTED_COVERAGE = 0.9;
 const HELD_PADS = ['strobe', 'blackout'];
 const THEME_TAGS_EVERY_S = 5;
 
@@ -34,6 +28,7 @@ export class ShowLoop extends EventEmitter {
     this.guard = makeGuard({ now: () => this.now(), log: (line) => this.log(line) });
     this.output = new LightOutput({ leds, store, device, guard: this.guard });
     this.heard = new Heard({ store, guard: this.guard, deliver: (...args) => this.#deliver(...args), changed: (info) => this.emit('delay', info) });
+    this.hints = new SongHints({ nowPlaying, memory, heard: this.heard, guard: this.guard, now, wall, play: (event) => this.#play(event) });
     this.analyser = null;
     this.timeBase = 0;
     this.music = this.#musicView();
@@ -48,14 +43,10 @@ export class ShowLoop extends EventEmitter {
     this.lastFrame = null;
     this.holds = { strobe: new Set(), blackout: new Set() };
     this.taps = [];
-    this.lastDrop = null;
-    this.dropPlayed = false;
-    this.tempoNotedAt = new Map();
     this.audioInfo = { ok: false, device: '', message: 'Waiting for audio' };
     this.watching = false;
     this.timer = null;
     this.listeners = [];
-    this.hint = { nextIn: null, queued: null };
     this.sync = FlashLimiter && FLASH_LIMITS ? new SyncCheck({ FlashLimiter, FLASH_LIMITS }) : null;
     this.themeTags = { key: null, at: -Infinity, list: [] };
   }
@@ -131,7 +122,7 @@ export class ShowLoop extends EventEmitter {
       return;
     }
     this.guard('show', () => this.show.pad(pad));
-    if (pad === 'drop' && this.store.data.teachSongs === true) this.#recordDrop(true);
+    if (pad === 'drop' && this.store.data.teachSongs === true) this.hints.recordDrop(true);
   }
 
   releaseOwner(owner) {
@@ -150,8 +141,7 @@ export class ShowLoop extends EventEmitter {
 
   /** A seek or restart: the song position jumped, so what was heard and played near the old spot no longer applies. */
   #onSeek(seek) {
-    this.dropPlayed = false;
-    this.lastDrop = null;
+    this.hints.seeked();
     this.refiner?.seeked();
     this.emit('seek', seek);
   }
@@ -162,11 +152,7 @@ export class ShowLoop extends EventEmitter {
   }
 
   notDrop() {
-    const last = this.lastDrop;
-    this.lastDrop = null;
-    if (this.store.data.teachSongs === true && last && this.wall() - last.at < NOT_DROP_WINDOW_MS) {
-      this.guard('songs', () => this.memory?.removeDropNear(last.key, last.position));
-    }
+    this.hints.notDrop(this.store.data.teachSongs === true);
   }
 
   setSim(typeId) {
@@ -471,18 +457,9 @@ export class ShowLoop extends EventEmitter {
     }
   }
 
-  // Once a whole song has been studied, a drop the study did not find is only an accent.
-  #contradictsStudy() {
-    const at = this.#position();
-    const song = at && this.memory?.get(at.key);
-    if (!song?.map || !(song.map.coverage >= TRUSTED_COVERAGE)) return false;
-    const known = [...song.map.drops, ...(song.drops ?? []).filter((drop) => drop.manual)];
-    return !known.some((drop) => Math.abs(drop.at - at.position) <= KNOWN_DROP_WITHIN_S);
-  }
-
   #handleEvents(events) {
     for (const heard of events) {
-      const event = heard.type === 'drop' && this.#contradictsStudy() ? { ...heard, type: 'hit' } : heard;
+      const event = heard.type === 'drop' && this.hints.contradictsStudy() ? { ...heard, type: 'hit' } : heard;
       if (!this.heard.delaying) {
         this.#deliver(event, event.time + this.timeBase, false);
         continue;
@@ -500,88 +477,26 @@ export class ShowLoop extends EventEmitter {
     if (!early) this.guard('system', () => this.system.hear(event));
     this.guard('show', () => this.show.event({ ...event, time }));
     if (event.type === 'drop') {
-      this.#recordDrop(false);
-      this.dropPlayed = true;
+      this.hints.recordDrop(false);
+      this.hints.dropPlayed = true;
     }
     if (event.type === 'drop' || event.type === 'hit') this.emit('event', event);
   }
 
-  #position() {
-    const song = this.nowPlaying?.current;
-    if (!song) return null;
-    const position = this.nowPlaying.positionAt(this.wall());
-    return position == null ? null : { key: song.key, position };
-  }
-
-  // Positions are what the listener hears: the song is `lag` seconds further on for the analyser.
-  #recordDrop(manual) {
-    this.guard('songs', () => {
-      const now = this.#position();
-      const at = now && { key: now.key, position: Math.max(0, now.position - this.heard.lag) };
-      if (!at || !this.memory) return;
-      this.memory.recordDrop(at.key, at.position, { manual });
-      this.lastDrop = { ...at, at: this.wall() };
-    });
-  }
-
-  // `h` is the time being drawn and `lag` how far it is behind the analyser; both are plain "now" without Delayed mode.
-  #applySongHints(h, lag) {
-    const at = this.#position();
-    const now = at && this.memory ? this.memory.nextDrop(at.key, at.position) : null;
-    const heardPosition = at && (lag > 0 ? Math.max(0, at.position - lag) : at.position);
-    const next = lag > 0 && at && this.memory ? this.memory.nextDrop(at.key, heardPosition) : now;
-    let biggest = next ? this.#isBiggestDrop(at.key, heardPosition + next.in) : undefined;
-    const coming = next && this.nowPlaying.current.playing !== false;
-    let due = coming ? Math.max(0, next.in) : null;
-    // A drop the analyser has heard but the listener has not yet is the head start: the nearer of it and song memory wins.
-    const queued = this.heard.queuedDropIn(h);
-    if (queued !== null && (due === null || queued < due)) {
-      if (!(next && Math.abs(next.in - queued) <= KNOWN_DROP_WITHIN_S)) biggest = undefined;
-      due = queued;
-    }
-    this.hint = { nextIn: next?.in ?? null, queued };
-    this.show.dropDueIn(due, { biggest });
-    this.analyser.expectDrop = Boolean(now) && now.in <= EXPECT_DROP_WITHIN_S;
-    this.analyser.tempo.expectedBpm = (at && this.memory?.get(at.key)?.map?.bpm) || null;
-    if (!next || next.in > EXPECT_DROP_WITHIN_S) this.dropPlayed = false;
-    else if (next.in <= 0 && !this.dropPlayed && this.nowPlaying.current.playing) this.#playRememberedDrop(at, heardPosition, next, biggest, lag > 0 ? h : null);
-  }
-
-  // Known only after a song has been studied in full; undefined before that.
-  #isBiggestDrop(key, position) {
-    const map = this.memory.get(key)?.map;
-    if (!map?.drops?.length || !(map.coverage >= TRUSTED_COVERAGE)) return undefined;
-    const biggest = map.drops.reduce((a, b) => (b.strength > a.strength ? b : a));
-    return Math.abs(biggest.at - position) <= KNOWN_DROP_WITHIN_S;
-  }
-
-  // A remembered drop plays on time even when the live listener misses it.
-  #playRememberedDrop(at, position, next, biggest, heardTime) {
-    this.dropPlayed = true;
-    this.lastDrop = { key: at.key, position: position + next.in, at: this.wall() };
-    const event = { type: 'drop', time: heardTime ?? this.analyser.time, strength: REMEMBERED_STRENGTH, remembered: true, biggest };
+  #play(event) {
     this.show.event(event);
     this.emit('event', event);
   }
 
   #applySystem(heard) {
     const a = this.analyser;
-    let update;
-    if (heard) {
-      const { view, time } = heard;
-      const { nextIn, queued } = this.hint;
-      update = {
-        time, beat: view.tempo.beatAt(time), period: view.tempo.period, moment: view.moment, build: view.build, bpm: view.tempo.bpm, locked: view.tempo.locked,
-        levels: view.levels, dropIn: queued !== null && (nextIn === null || queued < nextIn) ? queued : nextIn, strobing: Boolean(this.lastFrame?.strobing),
-      };
-    } else {
-      const at = this.#position();
-      const next = at && this.memory ? this.memory.nextDrop(at.key, at.position) : null;
-      update = {
-        time: this.music.time, beat: a.tempo.beatAt(a.time), period: a.tempo.period, moment: a.moment, build: a.build, bpm: a.tempo.bpm, locked: a.tempo.locked,
-        levels: a.levels, dropIn: next?.in ?? null, strobing: Boolean(this.lastFrame?.strobing),
-      };
-    }
+    const { time, view, beat } = heard
+      ? { ...heard, beat: heard.view.tempo.beatAt(heard.time) }
+      : { time: this.music.time, view: a, beat: a.tempo.beatAt(a.time) };
+    const update = {
+      time, beat, period: view.tempo.period, moment: view.moment, build: view.build, bpm: view.tempo.bpm, locked: view.tempo.locked,
+      levels: view.levels, dropIn: this.hints.dropIn(heard), strobing: Boolean(this.lastFrame?.strobing),
+    };
     const id = this.system.update(this.nowPlaying?.current ?? null, update);
     if (this.system.pickNote) { this.emit('pick', this.system.pickNote); this.system.pickNote = null; }
     if (id === this.shownSystem || !this.systems.length) return;
@@ -608,16 +523,6 @@ export class ShowLoop extends EventEmitter {
     if (change) this.log(change.reason);
   }
 
-  #noteTempo() {
-    const a = this.analyser;
-    const at = this.#position();
-    if (!at || !this.memory || !a.tempo.locked || a.tempo.confidence < TEMPO_CONFIDENCE) return;
-    const t = this.now();
-    if (t - (this.tempoNotedAt.get(at.key) ?? -Infinity) < TEMPO_EVERY_MS) return;
-    this.tempoNotedAt.set(at.key, t);
-    this.memory.recordTempo(at.key, a.tempo.bpm);
-  }
-
   #renderFrame() {
     const a = this.analyser;
     const target = this.output.target();
@@ -628,8 +533,8 @@ export class ShowLoop extends EventEmitter {
     }
     this.#placeSegments();
     const heard = this.heard.step(this.music.time, this.analyser);
-    this.guard('songs', () => this.#applySongHints(heard ? heard.time : this.music.time, this.heard.lag));
-    this.guard('songs', () => this.#noteTempo());
+    this.guard('songs', () => this.hints.apply(heard ? heard.time : this.music.time, this));
+    this.guard('songs', () => this.hints.noteTempo(a));
     this.guard('system', () => this.#applySystem(heard));
     this.guard('show', () => this.#applyAutoTheme(heard));
     const drawn = heard ? this.show.render(heard.time, heard.view) : this.show.render(this.music.time, this.music);

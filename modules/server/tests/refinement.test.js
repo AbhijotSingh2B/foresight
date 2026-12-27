@@ -224,9 +224,9 @@ test('a seek in the loop lets a remembered drop play again, logs it, and media c
   refiner.seeked = () => seeked++;
   const ctx = makeLoop({ memory: new FakeMemory(), nowPlaying, refiner });
   ctx.loop.on('seek', () => seeks++);
-  ctx.loop.dropPlayed = true;
+  ctx.loop.hints.dropPlayed = true;
   nowPlaying.emit('seek', { position: 5, manual: true });
-  assert.equal(ctx.loop.dropPlayed, false);
+  assert.equal(ctx.loop.hints.dropPlayed, false);
   assert.deepEqual([seeks, seeked], [1, 1]);
   ctx.loop.media('back');
   ctx.loop.media('seek', 42);
