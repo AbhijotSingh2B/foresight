@@ -139,7 +139,7 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
   const server = http.createServer(serveFile);
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', (req, socket, head) => {
-    if (req.url !== '/live') return socket.destroy();
+    if (new URL(req.url, 'http://x').pathname !== '/live') return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
 

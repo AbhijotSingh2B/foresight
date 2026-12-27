@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createApp } from './modules/server/index.js';
+import { openTray, wantsTray } from './modules/server/tray.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const openBrowser = !process.argv.includes('--no-open');
@@ -69,6 +70,7 @@ console.log(`\n  Light show is running at ${url}  (press Ctrl+C to stop)\n`);
 if (openBrowser) {
   spawn('rundll32', ['url.dll,FileProtocolHandler', url], { detached: true, stdio: 'ignore' }).unref();
 }
+if (wantsTray()) openTray({ root, port: Number(new URL(url).port), log });
 
 let stopping = false;
 async function shutdown() {

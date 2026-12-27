@@ -19,6 +19,14 @@ The window scrolls: mouse wheel (it glides), the bar on the right, or the arrow 
 
 If the show ends in its first 20 seconds, the window says why, using the show's own error from %TEMP%\light-show.log.
 
+### The icon in the system tray
+While the show runs there is a Foresight icon by the clock, however the show was started. Left click opens the page; right click has the song, Lights on, Style, Volume (when the show can control it), Delayed mode, Open Foresight, Restart and Stop (both ask first). Windows may put a new icon behind the ^ arrow; drag it out once to keep it in view.
+- `main.js` opens it through `modules/server/tray.js`; the icon is `launcher/tray.py`, a program of its own (standard library only, about 12 MB, no CPU while idle). If it fails, the show carries on. No Python, no icon.
+- It has no living parent process, so stopping the show does not end it. It leaves 10 s after the show has gone; after a restart the new show's start hands over to the icon that is there (one per port).
+- It connects to `/live?as=tray` only while its menu opens. That does not count as an open page, so it looks up no lyrics.
+- Restart and Stop run `controller.py --restart` / `--stop` (no window).
+- A show with `SHOW_DATA` set (a test copy) gets no icon unless started with `--tray`; `--no-tray` turns it off.
+
 ### What the show needs (dependencies)
 `launcher/deps.py` checks Node.js (version from `engines` in package.json), the npm packages (versions from package-lock.json), Python 3.12, PyAudioWPatch (pinned in `launcher/requirements.txt`) and, as optional extras, VB-CABLE and UxPlay. Foresight shows the result as a card: "All set", or a list with Install buttons.
 - Checking downloads nothing. An install only runs after a button and a yes. Node.js and Python come through winget (or their download page when winget is missing), npm packages through `npm install`, and PyAudioWPatch through pip into `%USERPROFILE%\.venvs\wled-lightshow`, never into another Python. VB-CABLE and UxPlay only get a link.
@@ -32,4 +40,4 @@ If the show ends in its first 20 seconds, the window says why, using the show's 
 `launcher/esp32_check.py` asks the ESP32 for its status (GET only), names what it finds (no answer, weak Wi-Fi, strip off, live lights ignored in WLED, show not sending), and presses the show's own Restart for the stream when no lights are arriving. It never changes WLED settings.
 
 ### Files
-`controller.py` (window and show control), `deps.py` and `deps_view.py`, `esp32_check.py`, `services_view.py`, `scroll_view.py`, `widgets.py` (cards, dots, badges, button styles), `theme.py` (colours), `logo.py`. Tests: `modules/server/tests/launcher.test.js` and `launcher-deps.test.js`.
+`controller.py` (window and show control), `tray.py` (tray icon), `live_socket.py` (web socket to the show), `deps.py` and `deps_view.py`, `esp32_check.py`, `services_view.py`, `scroll_view.py`, `widgets.py` (cards, dots, badges, button styles), `theme.py` (colours), `logo.py`. Tests: `modules/server/tests/launcher.test.js`, `tray.test.js` and `launcher-deps.test.js`.
