@@ -148,6 +148,7 @@ export function parseMessage(data, ledTypes) {
     case 'remember':
     case 'genreLookup':
     case 'lyricsLookup':
+    case 'lyricsFallback':
     case 'lyricsTiming':
     case 'teachSongs':
     case 'output':

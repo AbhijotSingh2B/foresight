@@ -110,3 +110,21 @@ test('lyrics delay: overall is saved in settings, the song delay goes to the lyr
     loop.stop();
   }
 });
+
+test('the lrcmux switch: on unless saved off, set from the PC only', () => {
+  const { loop } = makeLoop();
+  const lyrics = Object.assign(new EventEmitter(), { enabled: true, fallback: true, script: 'any', song() {}, current: () => ({ key: 'a', status: 'none', lines: [], plain: [] }) });
+  const store = { data: { lyricsFallback: true }, saved: 0, save() { this.saved++; } };
+  const hub = new LiveHub({ loop, phone: { info: () => ({}) }, ledTypes: {}, lyrics, store });
+  try {
+    const [pc, phone] = [join(hub), join(hub, 'lan')];
+    phone.say({ type: 'lyricsFallback', on: false });
+    assert.equal(lyrics.fallback, true, 'a phone cannot switch it');
+    pc.say({ type: 'lyricsFallback', on: false });
+    hub.broadcastState();
+    assert.deepEqual([lyrics.fallback, store.data.lyricsFallback, store.saved, phone.json.at(-1).lyrics.fallback], [false, false, 1, false]);
+  } finally {
+    hub.close();
+    loop.stop();
+  }
+});

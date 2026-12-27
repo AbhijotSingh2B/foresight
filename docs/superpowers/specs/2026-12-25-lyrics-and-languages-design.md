@@ -35,5 +35,9 @@ Devanagari sat in spacing set for English.
 3. Page: button, Setup choice, fonts and spacing, fake server.
 4. Docs, full `npm test`, check at 1280 and 375 wide.
 
+## Added later
+lrcmux (chosen by the owner after a test: 13 of 23 missed songs found): on by default, asked only when LRCLIB has no
+timed words or is down, sent title and artist only.
+
 ## Left out
 Other lyrics services, translation and transliteration of our own, Shahmukhi (Urdu letters) fonts.

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { artistCandidates } from '../genre/musicbrainz.js';
 import { answerScript, readRecords } from './answer.js';
+import { askLrcmux } from './lrcmux.js';
 import { wantedSong } from './match.js';
 
 const BASE = 'https://lrclib.net/api';
@@ -14,6 +15,8 @@ const MAX_SONGS = 500;
 const NOTHING_MS = 7 * 24 * 3600_000;
 const BACKOFF_FIRST_MS = 15_000;
 const BACKOFF_MAX_MS = 3600_000;
+const MUX_BACKOFF_MS = 60_000;
+const MUX_RETRY_MS = 3600_000; // a song lrcmux could not be asked about is tried again after this
 const SAVE_DELAY_MS = 2000;
 const FOUND = ['timed', 'plain', 'instrumental'];
 const VERSION = 2; // 1 had a stricter search, so its "nothing found" answers are asked again
@@ -21,8 +24,9 @@ export const SCRIPTS = ['any', 'native', 'roman'];
 export const SHIFT_MAX_MS = 10_000; // how far the words can be moved, earlier or later
 
 /**
- * Finds lyrics on LRCLIB for the song that is playing. Sends only its title, artist, album and length, and the
- * app's name and version. Answers are kept in one file on this PC. Lyrics are never logged.
+ * Finds lyrics for the song that is playing: on LRCLIB (its title, artist, album and length), and, when switched on,
+ * on lrcmux (title and artist only) if LRCLIB has no timed words. Both get the app's name and version. Answers are
+ * kept in one file on this PC. Lyrics are never logged.
  */
 export class LyricsLookup extends EventEmitter {
   #file;
@@ -40,12 +44,15 @@ export class LyricsLookup extends EventEmitter {
   #since = 0;
   #current = { key: null, status: 'none', lines: [], plain: [] };
   #controller = null;
-  #blockedUntil = 0;
+  #blockedUntil = 0; // LRCLIB is left alone until then
+  #muxBlockedUntil = 0;
+  #songRetryAt = 0; // neither is asked about the playing song before then
+  #fallback = false;
   #fails = 0;
   #saveTimer = null;
   #closed = false;
 
-  constructor({ file, fetch = globalThis.fetch, now = Date.now, enabled = true, version = '', timeoutMs = TIMEOUT_MS, waitMs = WAIT_MS, script = 'any' } = {}) {
+  constructor({ file, fetch = globalThis.fetch, now = Date.now, enabled = true, version = '', timeoutMs = TIMEOUT_MS, waitMs = WAIT_MS, script = 'any', fallback = false } = {}) {
     super();
     this.#file = file;
     this.#fetch = fetch;
@@ -55,6 +62,7 @@ export class LyricsLookup extends EventEmitter {
     this.#timeout = timeoutMs;
     this.#wait = waitMs;
     if (SCRIPTS.includes(script)) this.#script = script;
+    this.#fallback = fallback === true;
     this.#load();
     if (!this.#enabled) this.#current.status = 'off';
   }
@@ -69,6 +77,18 @@ export class LyricsLookup extends EventEmitter {
     if (!this.#enabled) this.#controller?.abort();
     this.#since = this.#now();
     this.#show(this.#enabled ? this.#known() : { status: 'off' });
+  }
+
+  get fallback() {
+    return this.#fallback;
+  }
+
+  /** Whether lrcmux is asked when LRCLIB has no timed words. */
+  set fallback(on) {
+    if (this.#fallback === Boolean(on)) return;
+    this.#fallback = Boolean(on);
+    this.#songRetryAt = 0;
+    if (this.#enabled) this.#show(this.#known());
   }
 
   get script() {
@@ -114,6 +134,7 @@ export class LyricsLookup extends EventEmitter {
     if (key !== this.#songKey) {
       this.#songKey = key;
       this.#since = this.#now();
+      this.#songRetryAt = 0;
       this.#wanted = wantedSong(song);
       this.#controller?.abort();
       this.#show(this.#enabled ? this.#known() : { status: 'off' });
@@ -121,7 +142,9 @@ export class LyricsLookup extends EventEmitter {
       this.#wanted = wantedSong(song); // some players tell the length a moment later
     }
     if (!this.#enabled || !this.#wanted || this.#controller || song.playing === false) return;
-    if (this.#now() - this.#since < this.#wait || this.#now() < this.#blockedUntil) return;
+    const now = this.#now();
+    const bothResting = now < this.#blockedUntil && (!this.#fallback || now < this.#muxBlockedUntil);
+    if (now - this.#since < this.#wait || now < this.#songRetryAt || bothResting) return;
     if (this.#cached(this.#wanted)) return;
     this.#ask(this.#wanted);
   }
@@ -149,9 +172,15 @@ export class LyricsLookup extends EventEmitter {
     return this.#script === 'any' || !['timed', 'plain'].includes(answer.status) || answer.searched || answerScript(this.#variant(answer)) === this.#script;
   }
 
+  /** True when lrcmux should still be asked about a saved answer. */
+  #owesFallback(entry) {
+    if (!this.#fallback || ['timed', 'instrumental'].includes(entry.status) || entry.mux) return false;
+    return !entry.muxMissed || this.#now() - entry.at > MUX_RETRY_MS;
+  }
+
   #cached(wanted) {
     const entry = this.#cache.get(this.#id(wanted));
-    if (!entry || !this.#complete(entry)) return null;
+    if (!entry || !this.#complete(entry) || this.#owesFallback(entry)) return null;
     return entry.status === 'none' && this.#now() - entry.at > NOTHING_MS ? null : entry;
   }
 
@@ -174,31 +203,70 @@ export class LyricsLookup extends EventEmitter {
   async #ask(wanted) {
     const controller = new AbortController();
     this.#controller = controller;
-    const timer = setTimeout(() => controller.abort(new Error('timeout')), this.#timeout);
     let answer;
     try {
-      answer = await this.#find(wanted, controller.signal);
-      this.#fails = 0;
-      answer = this.#keep(wanted, answer);
-    } catch (error) {
-      // Called off because the song changed or lookups were switched off: nothing went wrong.
-      const calledOff = controller.signal.aborted && controller.signal.reason?.message !== 'timeout';
-      if (!calledOff) {
-        this.#fails += 1;
-        this.#blockedUntil = this.#now() + Math.max(error?.retryAfterMs ?? 0, Math.min(BACKOFF_FIRST_MS * 2 ** (this.#fails - 1), BACKOFF_MAX_MS));
-        answer = { status: 'error' };
-      }
+      answer = await this.#lookUp(wanted, controller.signal);
+      if (answer.status === 'error') this.#songRetryAt = Math.max(this.#blockedUntil, this.#now() + BACKOFF_FIRST_MS);
+      else answer = this.#keep(wanted, answer);
+    } catch {
+      answer = null; // called off because the song changed or lookups were switched off
     } finally {
-      clearTimeout(timer);
       this.#controller = null;
     }
     if (answer && !this.#closed && this.#enabled && this.#songKey === wanted.key) this.#show(answer);
   }
 
-  /** Asks in steps, each looser, until timed words are found. */
-  async #find(wanted, signal) {
-    const { title, artist, album, duration } = wanted;
+  /** LRCLIB first, then lrcmux for what it lacks. Throws only when called off. */
+  async #lookUp(wanted, calledOff) {
     const records = [];
+    let answer = { status: 'none' };
+    let failed = this.#now() < this.#blockedUntil;
+    if (!failed) {
+      try {
+        answer = await this.#limited(calledOff, (signal) => this.#find(wanted, records, signal));
+        this.#fails = 0;
+      } catch (error) {
+        calledOff.throwIfAborted();
+        failed = true;
+        this.#fails += 1;
+        this.#blockedUntil = this.#now() + Math.max(error?.retryAfterMs ?? 0, Math.min(BACKOFF_FIRST_MS * 2 ** (this.#fails - 1), BACKOFF_MAX_MS));
+      }
+    }
+    if (this.#fallback && !['timed', 'instrumental'].includes(answer.status)) answer = await this.#fallBack(wanted, records, answer, calledOff);
+    return failed && !['timed', 'plain', 'instrumental'].includes(answer.status) ? { status: 'error' } : answer;
+  }
+
+  /** Adds what lrcmux has to LRCLIB's records. Its failure changes nothing that was found. */
+  async #fallBack(wanted, records, answer, calledOff) {
+    if (this.#now() < this.#muxBlockedUntil) return { ...answer, muxMissed: true };
+    try {
+      const found = await this.#limited(calledOff, (signal) => askLrcmux(wanted, (url) => this.#get(url, 'lrcmux', signal)));
+      const both = found.length ? { ...readRecords([...records, ...found], wanted), searched: answer.searched } : answer;
+      return { ...both, mux: true };
+    } catch (error) {
+      calledOff.throwIfAborted();
+      this.#muxBlockedUntil = this.#now() + Math.max(error?.retryAfterMs ?? 0, MUX_BACKOFF_MS);
+      return { ...answer, muxMissed: true };
+    }
+  }
+
+  /** Runs one service's requests with their own time limit, ending early when called off. */
+  async #limited(calledOff, ask) {
+    const controller = new AbortController();
+    const stop = () => controller.abort(calledOff.reason);
+    calledOff.addEventListener('abort', stop, { once: true });
+    const timer = setTimeout(() => controller.abort(new Error('timeout')), this.#timeout);
+    try {
+      return await ask(controller.signal);
+    } finally {
+      clearTimeout(timer);
+      calledOff.removeEventListener('abort', stop);
+    }
+  }
+
+  /** Asks in steps, each looser, until timed words are found. */
+  async #find(wanted, records, signal) {
+    const { title, artist, album, duration } = wanted;
     const search = (fields) => () => this.#request('search', { track_name: title, ...fields }, signal);
     const first = artistCandidates(artist)[1];
     const steps = [
@@ -220,19 +288,22 @@ export class LyricsLookup extends EventEmitter {
     return answer;
   }
 
+  #request(what, fields, signal) {
+    return this.#get(`${BASE}/${what}?${new URLSearchParams(fields)}`, 'LRCLIB', signal);
+  }
+
   // null for "not found"
-  async #request(what, fields, signal) {
-    const url = `${BASE}/${what}?${new URLSearchParams(fields)}`;
+  async #get(url, service, signal) {
     const response = await this.#fetch(url, { headers: { 'user-agent': this.#agent, accept: 'application/json' }, signal });
     if (response.status === 404) return null;
     if (!response.ok) {
-      const error = new Error(`LRCLIB answered ${response.status}`);
+      const error = new Error(`${service} answered ${response.status}`);
       const after = Number(response.headers?.get?.('retry-after'));
       if (after > 0) error.retryAfterMs = Math.min(after * 1000, BACKOFF_MAX_MS);
       throw error;
     }
     const text = await response.text();
-    if (text.length > MAX_BODY) throw new Error('LRCLIB answer too large');
+    if (text.length > MAX_BODY) throw new Error(`${service} answer too large`);
     return JSON.parse(text);
   }
 
