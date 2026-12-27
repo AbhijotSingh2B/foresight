@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createApp } from '../index.js';
 import { Services } from '../services.js';
+import { CoverLookup } from '../../covers/index.js';
 import { FakeAnalyser, FakeShow, makeLeds, parse } from './fakes.js';
 
 const row = (list, id) => list.find((r) => r.id === id);
@@ -66,14 +67,29 @@ test('messages: only known services and verbs', () => {
 
 const python = join(homedir(), '.venvs', 'wled-lightshow', 'Scripts', 'python.exe');
 test('Foresight script reads the real server over its web socket', { skip: !existsSync(python) }, async () => {
-  const app = createApp({ modules: { Analyser: FakeAnalyser, Show: FakeShow, leds: makeLeds() }, dataDir: mkdtempSync(join(tmpdir(), 'services-')), port: 0, findAddress: async () => '127.0.0.2' });
+  const app = createApp({ modules: { Analyser: FakeAnalyser, Show: FakeShow, leds: makeLeds(), CoverLookup }, dataDir: mkdtempSync(join(tmpdir(), 'services-')), port: 0, findAddress: async () => '127.0.0.2' });
   await app.start();
   try {
     const out = await new Promise((resolve, reject) => execFile(python, [join(import.meta.dirname, '..', '..', '..', 'launcher', 'controller.py'), '--once', '--port', String(app.port)], { timeout: 15_000 }, (err, stdout) => (err ? reject(err) : resolve(stdout))));
     const list = JSON.parse(out);
     assert.ok(Array.isArray(list));
     assert.ok(list.some((s) => s.id === 'genre' && s.actions.includes('stop')));
+    assert.equal(list.find((s) => s.id === 'covers')?.detail, 'From iTunes (Apple)');
   } finally {
     await app.stop();
   }
+});
+
+test('sharper covers: named by source; Stop means the player covers, Start goes back to the last online one', async () => {
+  const covers = { source: 'coverart' };
+  const store = { data: {}, save() {} };
+  const { services } = rig();
+  Object.assign(services, { covers, store });
+  assert.deepEqual([row(services.info(), 'covers').state, row(services.info(), 'covers').detail], ['running', 'From the Cover Art Archive']);
+  store.data.coverOnline = 'coverart';
+  await services.act('covers', 'stop');
+  assert.deepEqual([covers.source, store.data.coverSource, row(services.info(), 'covers').state], ['player', 'player', 'stopped']);
+  await services.act('covers', 'start');
+  assert.equal(covers.source, 'coverart');
+  assert.deepEqual(parse({ type: 'service', id: 'covers', action: 'stop' }), { type: 'service', id: 'covers', action: 'stop' });
 });

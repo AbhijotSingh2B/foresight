@@ -128,3 +128,35 @@ test('the lrcmux switch: on unless saved off, set from the PC only', () => {
     loop.stop();
   }
 });
+
+test('covers: the sharper one replaces the player cover for its own song; the source is chosen on the PC and saved', () => {
+  const parse = (message) => parseMessage(JSON.stringify(message), {});
+  assert.equal(parse({ type: 'coverSource', source: 'elsewhere' }), null);
+  let cover = null;
+  let again = 0;
+  const covers = Object.assign(new EventEmitter(), { source: 'itunes', song() {}, current: () => cover, again: () => { again++; } });
+  const song = { key: 'a', art: '/art/1111111111111111' };
+  const { loop } = makeLoop();
+  Object.assign(loop, { state: () => ({ song }), media() {} });
+  const store = { data: {}, save() {} };
+  const hub = new LiveHub({ loop, phone: { info: () => ({}) }, ledTypes: {}, covers, store });
+  try {
+    const pc = join(hub);
+    const phone = join(hub, 'lan');
+    const shown = () => { hub.broadcastState(); return phone.json.at(-1); };
+    assert.equal(shown().song.art, song.art);
+    cover = { key: 'b', source: 'itunes', art: '/art/2222222222222222', link: 'https://music.apple.com/x' };
+    assert.equal(shown().song.art, song.art, 'another song');
+    cover = { ...cover, key: 'a' };
+    assert.deepEqual([shown().song.art, phone.json.at(-1).song.cover], [cover.art, { source: 'itunes', link: cover.link }]);
+    phone.say({ type: 'coverSource', source: 'player' });
+    assert.equal(covers.source, 'itunes', 'a phone cannot switch it');
+    pc.say({ type: 'coverSource', source: 'player' });
+    assert.deepEqual([covers.source, store.data.coverSource], ['player', 'player']);
+    phone.say({ type: 'media', action: 'cover' });
+    assert.equal(again, 1);
+  } finally {
+    hub.close();
+    loop.stop();
+  }
+});

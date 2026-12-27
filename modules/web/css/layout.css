@@ -6,7 +6,7 @@
 .app > *, .stage > *, .player > *, .dock > *, .pads > * { grid-column: 1 / -1; min-width: 0; }
 .stage, .player, .dock, .pads { display: contents; }
 .top { order: 1; }
-.art, .pad-notes { order: 3; }
+.art, .credit, .pad-notes { order: 3; }
 .meta { order: 4; }
 .lyrics { order: 5; }
 .scrub { order: 6; }
@@ -34,6 +34,7 @@
   .app .top-end { grid-area: end; justify-self: end; }
   .app .buttons { grid-area: nav; }
   .app .art { grid-area: middle; }
+  .app .credit { grid-area: middle; align-self: end; }
   .app .lyrics { grid-area: middle; align-self: stretch; margin: 0 0 0 calc(50% + 2.5rem); }
   .app .strip { grid-area: strip; margin: 1.5rem 0 1rem; }
   .app .scrub { grid-area: scrub; }
@@ -42,7 +43,7 @@
   .app .pads { grid-area: pads; display: block; position: relative; justify-self: end; }
   .app .panels { position: absolute; inset: 0; pointer-events: none; }
   /* The cover takes the left half; the lyrics or a menu the right (panels/style.css), so neither covers the other. */
-  body:not([data-side="none"]) .app .art { justify-self: end; margin-inline-end: calc(50% + 2.5rem); }
+  body:not([data-side="none"]) .app .art, body:not([data-side="none"]) .app .credit { justify-self: end; margin-inline-end: calc(50% + 2.5rem); }
   body[data-side="panel"] .pad-notes { display: none; }
 }
 

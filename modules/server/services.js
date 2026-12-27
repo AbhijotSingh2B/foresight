@@ -1,13 +1,17 @@
-// The connected services (AirPlay receiver, audio helper, the ESP32 stream, phone remote, genre lookup) as one list
+// The connected services (AirPlay receiver, audio helper, the ESP32 stream, phone remote, genre lookup, sharper covers) as one list
 // with the same three verbs each: start, stop, restart. Used by the Services window and the Setup page.
-export const SERVICE_IDS = ['airplay', 'audio', 'esp32', 'phone', 'genre'];
+import { setCoverSource } from './cover-setting.js';
+
+export const SERVICE_IDS = ['airplay', 'audio', 'esp32', 'phone', 'genre', 'covers'];
 export const SERVICE_ACTIONS = ['start', 'stop', 'restart'];
+
+const COVER_NAMES = { itunes: 'From iTunes (Apple)', coverart: 'From the Cover Art Archive', player: "Off: the player's own covers" };
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class Services {
-  constructor({ loop, audio = null, airplay = null, phone = null, store, log = () => {}, pause = wait }) {
-    Object.assign(this, { loop, audio, airplay, phone, store, log, pause });
+  constructor({ loop, audio = null, airplay = null, phone = null, covers = null, store, log = () => {}, pause = wait }) {
+    Object.assign(this, { loop, audio, airplay, phone, covers, store, log, pause });
     this.audioStopped = false;
     this.busy = new Set();
   }
@@ -38,6 +42,10 @@ export class Services {
       list.push(this.#row('phone', 'Phone remote', p.on ? 'running' : 'stopped', p.on ? `Open ${p.url}` : 'Off', ['start', 'stop', 'restart']));
     }
     list.push(this.#row('genre', 'Genre lookup (MusicBrainz)', s.genre?.on ? 'running' : 'stopped', s.genre?.on ? 'On' : 'Off', ['start', 'stop']));
+    if (this.covers) {
+      const { source } = this.covers;
+      list.push(this.#row('covers', 'Sharper covers', source === 'player' ? 'stopped' : 'running', COVER_NAMES[source], ['start', 'stop']));
+    }
     return list;
   }
 
@@ -63,8 +71,8 @@ export class Services {
   }
 
   async #run(id, action) {
-    const stop = { airplay: () => this.airplay.setOn(false), audio: () => this.#audioStop(), esp32: () => this.loop.setOutput(false), phone: () => this.phone.set(false), genre: () => this.loop.setGenreLookup(false) }[id];
-    const start = { airplay: () => this.airplay.setOn(true), audio: () => this.#audioStart(), esp32: () => this.loop.setOutput(true), phone: () => this.phone.set(true), genre: () => this.loop.setGenreLookup(true) }[id];
+    const stop = { airplay: () => this.airplay.setOn(false), audio: () => this.#audioStop(), esp32: () => this.loop.setOutput(false), phone: () => this.phone.set(false), genre: () => this.loop.setGenreLookup(false), covers: () => setCoverSource(this.covers, this.store, 'player') }[id];
+    const start = { airplay: () => this.airplay.setOn(true), audio: () => this.#audioStart(), esp32: () => this.loop.setOutput(true), phone: () => this.phone.set(true), genre: () => this.loop.setGenreLookup(true), covers: () => setCoverSource(this.covers, this.store, this.store.data?.coverOnline ?? 'itunes') }[id];
     if (action === 'stop') return stop();
     if (action === 'start') return start();
     if (id === 'esp32') return this.loop.reconnectDdp();

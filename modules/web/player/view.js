@@ -8,6 +8,10 @@ export default `
     <img class="art-img" id="art-a" alt="" decoding="async"><img class="art-img" id="art-b" alt="" decoding="async">
     <button type="button" class="art-again" id="art-again" aria-label="Get the cover again" title="Get the cover again">${icon('refresh')}</button>
   </div>
+  <div class="credit" id="art-credit" hidden>
+    <a id="credit-badge" target="_blank" rel="noopener noreferrer"><img src="badges/listen-on-apple-music.svg" alt="Listen on Apple Music" width="103" height="30"></a>
+    <a class="credit-note" id="credit-note" target="_blank" rel="noopener noreferrer"></a>
+  </div>
   <div class="meta" id="meta">
     <h1 id="song-title">Waiting for the show</h1>
     <p class="dim" id="song-artist"></p>
