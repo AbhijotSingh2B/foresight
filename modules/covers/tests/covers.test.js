@@ -53,7 +53,7 @@ test('no match, no length or a strange picture address: the player cover stays, 
     await play();
     await play();
     assert.equal(covers.current(), null);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2); // the song search, then the artist
   }
   const { calls, play } = setup(t);
   await play({ ...SONG, duration: 0 });
