@@ -33,6 +33,7 @@
   --logo-to: light-dark(#c21f57, #ff6ea5);
   --paper: #ffffff;
   --cover: light-dark(#e4e4e7, #161617);
+  --mark-shadow: rgb(0 0 0 / 0.55);
   --cover-note: light-dark(#c21f57, #ff7ba6);
   --image-edge: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1));
   --swatch-pink: light-dark(#c21f57, #ff7ba6);

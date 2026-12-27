@@ -13,7 +13,7 @@
 /* A small Apple logo, shown white, in the bottom right corner of an iTunes cover (the owner's choice). */
 .art-mark { position: absolute; z-index: 1; bottom: 0; right: 0; display: grid; place-items: center; width: var(--touch); height: var(--touch); margin: 0.375rem; }
 .art-mark[hidden] { display: none; }
-.art-mark img { display: block; width: auto; height: 1.375rem; filter: invert(1) drop-shadow(0 0 3px rgb(0 0 0 / 0.55)); opacity: 0.9; }
+.art-mark img { display: block; width: auto; height: 1.375rem; filter: invert(1) drop-shadow(0 0 0.1875rem var(--mark-shadow)); opacity: 0.9; }
 .art-note { fill: var(--cover-note); }
 /* Where a looked-up cover came from, always right under it. Apple's badge is at its smallest allowed height, 30px. */
 .credit { display: flex; justify-content: center; align-items: center; gap: 0.75rem; justify-self: center; margin-top: 0.5rem; white-space: nowrap; }
