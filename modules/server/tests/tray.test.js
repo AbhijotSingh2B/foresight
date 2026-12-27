@@ -60,6 +60,13 @@ test('the menu leaves out what cannot work now', { skip }, async () => {
   assert.equal(find(busy, 'Stop show...').enabled, false);
 });
 
+test('a restart that leaves no show, or a stop that did not stop it, is said out loud', { skip }, async () => {
+  const [lost, fine, stuck, stopped] = await py(`print(json.dumps([tray.outcome('--restart', False, ''), tray.outcome('--restart', True, 'late'), tray.outcome('--stop', True, ''), tray.outcome('--stop', False, '')]))`);
+  assert.match(lost, /did not start again.*Start show/);
+  assert.match(stuck, /still running/);
+  assert.deepEqual([fine, stopped], ['', '']);
+});
+
 test('a visit reads the state and passes a choice on', { skip }, async () => {
   const server = await startFakeServer({ port: 0 });
   try {

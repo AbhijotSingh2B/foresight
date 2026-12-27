@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOST = '127.0.0.1'
 GRACE_S = 10
 ANSWER_S = 2
+START_S = 15
 VOLUMES = (100, 75, 50, 25, 0)
 
 
@@ -75,6 +76,15 @@ def menu(hello, state, busy=None):
     return rows + end
 
 
+def outcome(flag, answers, said):
+    """What to tell the owner after a command, or '' when it did what was asked. Goes by whether the show answers."""
+    if flag == '--restart' and not answers:
+        return f'The show did not start again. Open Foresight and press Start show.\n\n{said}'.strip()[:700]
+    if flag == '--stop' and answers:
+        return f'The show is still running.\n\n{said}'.strip()[:700]
+    return ''
+
+
 # Talking to the show: a short visit each time.
 
 def visit(port, messages=()):
@@ -116,7 +126,7 @@ WM_NULL, WM_CLOSE, WM_LBUTTONUP, WM_RBUTTONUP = 0x00, 0x10, 0x202, 0x205
 WM_ICON, WM_SHOW_IS = 0x8001, 0x8002  # ours: something happened on the icon; watch this process
 NIM_ADD, NIM_DELETE, NIF_ALL = 0, 2, 0x1 | 0x2 | 0x4
 MF_GRAYED, MF_CHECKED, MF_POPUP, MF_SEPARATOR = 0x1, 0x8, 0x10, 0x800
-MB_ASK, MB_WARN = 0x4 | 0x30 | 0x10000, 0x30 | 0x10000
+MB_ASK, MB_WARN = 0x4 | 0x30 | 0x50000, 0x30 | 0x50000  # yes/no and OK, in front of other windows
 SYNCHRONIZE, INFINITE, QS_ALLINPUT = 0x100000, 0xFFFFFFFF, 0x04FF
 NO_WINDOW, DETACHED = 0x08000000, 0x8 | 0x200
 
@@ -146,6 +156,7 @@ declare(user32, 'CreateWindowExW', H, wintypes.DWORD, S, S, wintypes.DWORD, I, I
 declare(user32, 'DestroyWindow', wintypes.BOOL, H)
 declare(user32, 'FindWindowW', H, S, S)
 declare(user32, 'PostMessageW', wintypes.BOOL, H, U, wintypes.WPARAM, wintypes.LPARAM)
+declare(user32, 'SendMessageTimeoutW', LRESULT, H, U, wintypes.WPARAM, wintypes.LPARAM, U, U, ctypes.POINTER(ctypes.c_size_t))
 declare(user32, 'PeekMessageW', wintypes.BOOL, ctypes.POINTER(wintypes.MSG), H, U, U, U)
 declare(user32, 'DispatchMessageW', LRESULT, ctypes.POINTER(wintypes.MSG))
 declare(user32, 'MsgWaitForMultipleObjects', wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(H), wintypes.BOOL, wintypes.DWORD, wintypes.DWORD)
@@ -169,13 +180,10 @@ def window_class(port):
 
 
 def hand_over(port, pid):
-    """Gives this show to the icon that is already there. It may still be opening its window, so try for a moment."""
-    for _ in range(30):
-        window = user32.FindWindowW(window_class(port), None)
-        if window:
-            user32.PostMessageW(window, WM_SHOW_IS, pid, 0)
-            return
-        time.sleep(0.1)
+    """Gives this show to the icon that is already there. True only when that icon says it took it."""
+    window = user32.FindWindowW(window_class(port), None)
+    took = ctypes.c_size_t(0)
+    return bool(window and user32.SendMessageTimeoutW(window, WM_SHOW_IS, pid, 0, 0, 5000, ctypes.byref(took)) and took.value)
 
 
 class Tray:
@@ -217,6 +225,7 @@ class Tray:
                 self.open_menu()
             elif message == WM_SHOW_IS:
                 self.watch(wparam)
+                return 1  # taken; hand_over waits for this
             elif message == self.taskbar_created:
                 self.add_icon()
             elif message == WM_CLOSE:
@@ -303,6 +312,15 @@ class Tray:
     def ask(self, question):
         return user32.MessageBoxW(self.window, question, 'Foresight', MB_ASK) == 6
 
+    def answers(self, wanted):
+        """Whether the show answers. A show that was just started gets a while to do so."""
+        until = time.monotonic() + (START_S if wanted else 0)
+        while visit(self.port)[1] is None:
+            if time.monotonic() >= until:
+                return False
+            time.sleep(0.5)
+        return True
+
     def command(self, flag, words):
         """Runs a show command (controller.py) beside the icon, and says so if it went wrong."""
         self.busy = words
@@ -310,13 +328,15 @@ class Tray:
         def work():
             try:
                 done = subprocess.run([sys.executable, os.path.join(HERE, 'controller.py'), flag, '--port', str(self.port)],
-                                      capture_output=True, text=True, creationflags=NO_WINDOW, timeout=120)
-                problem = done.stdout.strip() if done.returncode else ''
+                                      stdout=subprocess.PIPE, encoding='utf-8', errors='replace', env=dict(os.environ, PYTHONIOENCODING='utf-8'),
+                                      creationflags=NO_WINDOW, timeout=120)
+                said = done.stdout.strip() if done.returncode else ''
             except (OSError, subprocess.SubprocessError) as error:
-                problem = str(error)
+                said = str(error)
+            problem = outcome(flag, self.answers(wanted=flag == '--restart'), said)
             if problem:
                 note(f'tray {flag}: {problem}')
-                user32.MessageBoxW(None, problem[:600], 'Foresight', MB_WARN)
+                user32.MessageBoxW(None, problem, 'Foresight', MB_WARN)
             self.busy = None  # last: the icon stays at least until the message is read
         threading.Thread(target=work, daemon=True).start()
 
@@ -342,9 +362,16 @@ def main(argv):
     pid = int(argv[argv.index('--pid') + 1])
     if '--alone' not in argv:
         return leave_family(argv)
-    mutex = kernel32.CreateMutexW(None, False, f'Local\\{window_class(port)}')
-    if ctypes.get_last_error() == 183:  # there is one already
-        return hand_over(port, pid)
+    for _ in range(50):
+        mutex = kernel32.CreateMutexW(None, False, f'Local\\{window_class(port)}')
+        if ctypes.get_last_error() != 183:
+            break
+        kernel32.CloseHandle(mutex)  # there is an icon already: opening, staying, or just leaving (then this one takes over)
+        if hand_over(port, pid):
+            return None
+        time.sleep(0.1)
+    else:
+        return note('tray: the icon that is there does not answer')
     user32.SetProcessDPIAware()  # a sharp menu on a scaled screen
     try:
         Tray(port, pid).run()

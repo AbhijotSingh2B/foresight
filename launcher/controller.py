@@ -104,7 +104,10 @@ def stop_show(port):
 
 
 def restart_show(port):
-    stop_show(port)
+    try:
+        stop_show(port)
+    except subprocess.TimeoutExpired:
+        log('Stopping took too long; starting the show anyway')  # or the restart would end with no show
     time.sleep(2)
     start_show(port)
 
