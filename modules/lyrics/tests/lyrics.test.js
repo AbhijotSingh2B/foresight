@@ -7,7 +7,7 @@ import { LyricsLookup } from '../index.js';
 import { parseLrc, plainLines } from '../lrc.js';
 import { artistNames, isMatch, isSameSong, wantedSong } from '../match.js';
 import { readRecords } from '../answer.js';
-import { scriptOf } from '../script.js';
+import { isGarbled, scriptOf } from '../script.js';
 
 // All words here are made up for the tests.
 const LRC = '[00:01.00] First made up line\n[00:04.50] Second made up line\n[00:08.00]';
@@ -291,4 +291,34 @@ test('switching lrcmux on asks again for songs without timed words; off never as
   lookup.fallback = true;
   await play(SONG);
   assert.equal(lookup.current().status, 'timed');
+});
+
+// Roman letters turned into Devanagari one by one, as some LRCLIB records hold them.
+const BROKEN = '[00:01.00] Kइद डे ःअलत षि\n[00:04.50] ंआदेय टिमे ऑ Cहो टेर';
+
+test('garbled text: recognised, and proper Indian text is not mistaken for it', () => {
+  assert.equal(isGarbled(BROKEN), true);
+  assert.equal(isGarbled(PUNJABI), false);
+  assert.equal(isGarbled('पहली बनाई पंक्ति\nदूसरी पंक्ति yeah'), false);
+  assert.equal(isGarbled('Made up words only'), false);
+});
+
+test('readRecords: a garbled record is passed over, even alone', () => {
+  const wanted = { title: 'Test Song', artist: 'Test Band', album: null, duration: 180 };
+  const broken = { ...RECORD, syncedLyrics: BROKEN, plainLyrics: '' };
+  const good = { ...RECORD, syncedLyrics: PUNJABI, plainLyrics: '' };
+  assert.equal(readRecords([broken, good], wanted).lines[0].text, 'ਪਹਿਲੀ ਬਣਾਈ ਸਤਰ');
+  assert.deepEqual(readRecords([broken], wanted), { status: 'none' });
+});
+
+test('a saved garbled answer is looked up again', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'lyrics-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'lyrics.json');
+  const lines = [{ at: 1, text: 'Kइद डे ःअलत षि' }];
+  writeFileSync(file, JSON.stringify({ version: 2, songs: [['test band|test song|180', { status: 'timed', lines, at: 1_000_000 }]] }));
+  const { lookup, calls, play } = setup({ file });
+  t.after(() => lookup.close());
+  await play(SONG);
+  assert.equal(calls.length, 1);
 });

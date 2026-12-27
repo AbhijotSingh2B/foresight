@@ -1,7 +1,7 @@
 // Turns LRCLIB records into what to show for one song. Pure.
 import { parseLrc, plainLines } from './lrc.js';
 import { isMatch, isSameSong } from './match.js';
-import { scriptOf } from './script.js';
+import { isGarbled, scriptOf } from './script.js';
 
 const MAX_RECORDS = 60;
 
@@ -18,6 +18,8 @@ const wordLines = (record) => {
 const recordScript = (record) => scriptOf((timedLines(record)?.map((line) => line.text) ?? wordLines(record)).join(' '));
 
 /** The letters a result is in: 'native' or 'roman'. */
+/** True for a saved answer whose words are garbled, from before such records were passed over. */
+export const answerGarbled = ({ lines, plain, unconfirmed }) => isGarbled([...(lines ?? unconfirmed ?? []).map((line) => line.text), ...(plain ?? [])].join(' '));
 export const answerScript = ({ lines, plain }) => scriptOf((lines?.map((line) => line.text) ?? plain ?? []).join(' '));
 
 /**
@@ -25,7 +27,7 @@ export const answerScript = ({ lines, plain }) => scriptOf((lines?.map((line) =>
  * `other` is the same song's words in the other letters.
  */
 export function readRecords(records, wanted) {
-  const songs = (Array.isArray(records) ? records.slice(0, MAX_RECORDS) : []).filter((record) => isSameSong(record, wanted));
+  const songs = (Array.isArray(records) ? records.slice(0, MAX_RECORDS) : []).filter((record) => isSameSong(record, wanted) && !isGarbled(`${record.syncedLyrics ?? ''}\n${record.plainLyrics ?? ''}`));
   const main = choose(songs, wanted);
   if (!main) return { status: 'none' };
   if (main.status === 'instrumental') return main;

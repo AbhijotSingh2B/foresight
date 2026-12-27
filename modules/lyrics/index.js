@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { artistCandidates } from '../genre/musicbrainz.js';
-import { answerScript, readRecords } from './answer.js';
+import { answerGarbled, answerScript, readRecords } from './answer.js';
 import { askLrcmux } from './lrcmux.js';
 import { wantedSong } from './match.js';
 
@@ -180,7 +180,7 @@ export class LyricsLookup extends EventEmitter {
 
   #cached(wanted) {
     const entry = this.#cache.get(this.#id(wanted));
-    if (!entry || !this.#complete(entry) || this.#owesFallback(entry)) return null;
+    if (!entry || answerGarbled(entry) || !this.#complete(entry) || this.#owesFallback(entry)) return null;
     return entry.status === 'none' && this.#now() - entry.at > NOTHING_MS ? null : entry;
   }
 
