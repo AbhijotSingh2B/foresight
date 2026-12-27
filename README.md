@@ -155,6 +155,7 @@ Sound is never recorded or saved. Settings and song memory stay in the `data/` f
 Two things do go online, and each has its own switch in Setup:
 
 - **Genre:** the song's title and artist go to [MusicBrainz](https://musicbrainz.org/). Without it, Auto goes by sound alone.
+- **Covers:** for a sharper picture, the title and artist go to Apple's iTunes Search (the default), and such a cover carries Apple's badge linking to the song. In Setup, **Cover pictures from** can instead use the Cover Art Archive (title and artist to MusicBrainz) or your player's own cover, which sends nothing.
 - **Lyrics:** the title, artist, album and length go to [LRCLIB](https://lrclib.net/), and only while the page is open. If LRCLIB has no timed words or is down, the title and artist also go to [lrcmux](https://lrcmux.dev/). This is on by default and has its own switch, **Also try lrcmux for lyrics**.
 
 Phone control is off until you turn it on. After that, anyone on your Wi-Fi can open the page unless you set a PIN.
@@ -171,7 +172,7 @@ Making a new light style is a good first project: copy [`modules/show/systems/_t
 
 ## Thanks
 
-Foresight leans on [WLED](https://kno.wled.ge/), [PyAudioWPatch](https://github.com/s0d3s/pyaudiowpatch), [VB-CABLE](https://vb-audio.com/Cable/), [UxPlay](https://github.com/FDH2/UxPlay), [MusicBrainz](https://musicbrainz.org/), [LRCLIB](https://lrclib.net/), [lrcmux](https://lrcmux.dev/) and [ws](https://github.com/websockets/ws). None of them is bundled here.
+Foresight leans on [WLED](https://kno.wled.ge/), [PyAudioWPatch](https://github.com/s0d3s/pyaudiowpatch), [VB-CABLE](https://vb-audio.com/Cable/), [UxPlay](https://github.com/FDH2/UxPlay), [MusicBrainz](https://musicbrainz.org/), [LRCLIB](https://lrclib.net/), [lrcmux](https://lrcmux.dev/), Apple's iTunes Search, the [Cover Art Archive](https://coverartarchive.org/) and [ws](https://github.com/websockets/ws). None of them is bundled here.
 
 ## License
 
