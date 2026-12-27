@@ -140,7 +140,7 @@ export function parseMessage(data, ledTypes) {
     case 'system':
       return name(msg.id) ? { type: 'system', id: msg.id } : null;
     case 'coverSource':
-      return ['itunes', 'itunesonly', 'coverart', 'player'].includes(msg.source) ? { type: 'coverSource', source: msg.source } : null;
+      return ['youtube', 'itunesonly', 'coverart', 'player'].includes(msg.source) ? { type: 'coverSource', source: msg.source } : null;
     case 'lyricsScript':
       return LYRIC_SCRIPTS.includes(msg.script) ? { type: 'lyricsScript', script: msg.script } : null;
     case 'lyricsShift': {

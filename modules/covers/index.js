@@ -5,8 +5,8 @@ import { sniffImage } from '../songs/art.js';
 import { fromCoverArt, fromItunes, fromYoutube } from './sources.js';
 import { CoverStore } from './store.js';
 
-// What each choice asks, in order: the next only when the one before has no match.
-const CHAINS = { itunes: ['itunes', 'youtube'], itunesonly: ['itunes'], coverart: ['coverart'], player: [] };
+// What each choice asks, in order: the next only when the one before has no match or is resting.
+const CHAINS = { youtube: ['youtube', 'itunes'], itunesonly: ['itunes'], coverart: ['coverart'], player: [] };
 export const COVER_SOURCES = Object.keys(CHAINS);
 const WAIT_MS = 3000; // a song plays this long before we ask
 const TIMEOUT_MS = 20_000;
@@ -24,7 +24,7 @@ export class CoverLookup extends EventEmitter {
   #now;
   #agent;
   #musicbrainz;
-  #source = 'itunes';
+  #source = 'youtube';
   #wanted = null;
   #key = null;
   #since = 0;
@@ -34,7 +34,7 @@ export class CoverLookup extends EventEmitter {
   #closed = false;
 
   /** `musicbrainz` is the genre lookup: its turn() keeps both under one rate limit. */
-  constructor({ dir, fetch = globalThis.fetch, now = Date.now, source = 'itunes', version = '', musicbrainz = null, maxBytes = MAX_BYTES } = {}) {
+  constructor({ dir, fetch = globalThis.fetch, now = Date.now, source = 'youtube', version = '', musicbrainz = null, maxBytes = MAX_BYTES } = {}) {
     super();
     this.#fetch = fetch;
     this.#now = now;
@@ -83,7 +83,8 @@ export class CoverLookup extends EventEmitter {
       const entry = this.#store.get(this.#id(this.#wanted, source));
       if (entry?.hash) return;
       if (entry) continue; // no match there: try the next
-      if (this.#now() >= (this.#restUntil[source] ?? 0)) this.#ask(this.#wanted, source);
+      if (this.#now() < (this.#restUntil[source] ?? 0)) continue;
+      this.#ask(this.#wanted, source);
       return;
     }
   }

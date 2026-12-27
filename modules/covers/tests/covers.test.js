@@ -20,7 +20,7 @@ function setup(t, { answer, dir = mkdtempSync(join(tmpdir(), 'covers-')), ...opt
     calls.push(new URL(url));
     return answer?.(new URL(url)) ?? (new URL(url).pathname.startsWith('/search') ? json({ results: [hit()] }) : image(jpeg(1)));
   };
-  const covers = new CoverLookup({ dir, fetch, now: () => clock.t, ...options });
+  const covers = new CoverLookup({ dir, fetch, now: () => clock.t, source: 'itunesonly', ...options });
   const play = async (song = SONG) => { covers.song(song); clock.t += 3000; covers.song(song); await settle(); };
   return { covers, calls, play, dir, clock };
 }
@@ -53,7 +53,7 @@ test('no match, no length or a strange picture address: the player cover stays, 
     await play();
     await play();
     assert.equal(covers.current(), null);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2); // the song search, then the artist
   }
   const { calls, play } = setup(t);
   await play({ ...SONG, duration: 0 });

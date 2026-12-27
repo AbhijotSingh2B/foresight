@@ -5,7 +5,7 @@ import { setCoverSource } from './cover-setting.js';
 export const SERVICE_IDS = ['airplay', 'audio', 'esp32', 'phone', 'genre', 'covers'];
 export const SERVICE_ACTIONS = ['start', 'stop', 'restart'];
 
-const COVER_NAMES = { itunes: 'From iTunes (Apple), then YouTube Music (Google)', itunesonly: 'From iTunes (Apple) only', coverart: 'From the Cover Art Archive', player: "Off: the player's own covers" };
+const COVER_NAMES = { youtube: 'From YouTube Music (Google), then iTunes (Apple)', itunesonly: 'From iTunes (Apple) only', coverart: 'From the Cover Art Archive', player: "Off: the player's own covers" };
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

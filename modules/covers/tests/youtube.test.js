@@ -39,18 +39,20 @@ const service = (rows, youtube) => (url) => {
 };
 const hosts = (calls) => calls.map((c) => c.hostname);
 
-test('youtube is asked only when iTunes has no match, with title and artist only', async (t) => {
-  const found = setup(t);
-  await found.play();
-  assert.ok(!hosts(found.calls).includes('music.youtube.com'));
-
+test('youtube is asked first, with the large song picture; iTunes only when it has no match', async (t) => {
   const { covers, calls, play } = setup(t, { answer: service([row()]) });
   await play();
   await play();
-  assert.deepEqual(hosts(calls), ['itunes.apple.com', 'music.youtube.com', 'yt3.googleusercontent.com']);
-  assert.equal(calls[2].href, 'https://yt3.googleusercontent.com/abc=w1200-h1200-l90-rj');
+  assert.deepEqual(hosts(calls), ['music.youtube.com', 'yt3.googleusercontent.com']);
+  assert.equal(calls[1].href, 'https://yt3.googleusercontent.com/abc=w1200-h1200-l90-rj');
   assert.equal(covers.current().source, 'youtube');
   assert.equal(covers.current().link, 'https://music.youtube.com/watch?v=abcdefghij1');
+
+  const miss = setup(t, { answer: (url) => (url.hostname === 'music.youtube.com' ? json({ contents: [] }) : null) });
+  await miss.play();
+  await miss.play();
+  assert.deepEqual(hosts(miss.calls), ['music.youtube.com', 'itunes.apple.com', 'is1-ssl.mzstatic.com']);
+  assert.equal(miss.covers.current().source, 'itunes');
 });
 
 test('youtube gets no cookies or key, and follows no redirect', async (t) => {
@@ -90,25 +92,25 @@ test('each choice asks what it says, and each source keeps its own answer', asyn
   const only = setup(t, { source: 'itunesonly', answer: service([row()]) });
   await only.play();
   await only.play();
-  assert.deepEqual(hosts(only.calls), ['itunes.apple.com']);
-  only.covers.source = 'itunes';
+  assert.deepEqual(hosts(only.calls), ['itunes.apple.com', 'itunes.apple.com']); // the song, then the artist
+  only.covers.source = 'youtube';
   await only.play();
-  assert.deepEqual(hosts(only.calls), ['itunes.apple.com', 'music.youtube.com', 'yt3.googleusercontent.com']);
+  assert.equal(only.covers.current().source, 'youtube');
   only.covers.source = 'itunesonly';
   assert.equal(only.covers.current(), null);
 });
 
-test('youtube refusing rests it for an hour and leaves iTunes alone', async (t) => {
+test('youtube refusing rests it for an hour and iTunes answers meanwhile', async (t) => {
   let status = 403;
-  const { covers, calls, play, clock } = setup(t, { answer: service([row()], () => (status === 200 ? null : json({}, status))) });
+  const youtube = () => (status === 200 ? null : json({}, status));
+  const { calls, play, clock } = setup(t, { answer: (url) => (url.hostname === 'music.youtube.com' ? youtube() ?? json({ contents: [row()] }) : null) });
   await play();
   await play();
-  assert.deepEqual(hosts(calls), ['itunes.apple.com', 'music.youtube.com']);
-  await play({ ...SONG, key: 'k2', title: 'Second' });
-  assert.deepEqual(hosts(calls).slice(2), ['itunes.apple.com']);
+  assert.deepEqual(hosts(calls), ['music.youtube.com', 'itunes.apple.com', 'is1-ssl.mzstatic.com']);
+  await play({ ...SONG, key: 'k2', duration: 181 });
+  assert.equal(hosts(calls).filter((h) => h === 'music.youtube.com').length, 1, 'still resting');
   status = 200;
   clock.t += 3600_000;
-  await play();
-  await play();
-  assert.equal(covers.current().source, 'youtube');
+  await play({ ...SONG, key: 'k3', duration: 182 });
+  assert.equal(hosts(calls).filter((h) => h === 'music.youtube.com').length, 2);
 });

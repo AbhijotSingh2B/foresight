@@ -7,6 +7,7 @@ import { sniffImage } from '../songs/art.js';
 const MAX_ENTRIES = 3000;
 const MISS_MS = 7 * 24 * 3600_000;
 const HASH = /^[0-9a-f]{16}$/;
+const MISS_RULE = 2; // raise it when the lookup finds more, so earlier misses are asked again
 
 export class CoverStore {
   #dir;
@@ -38,7 +39,7 @@ export class CoverStore {
   /** { hash, link } for a saved cover, {} for a remembered miss, null when it should be asked. */
   get(id) {
     const entry = this.#entries.get(id);
-    if (!entry || (!entry.hash && this.#now() - entry.at > MISS_MS)) return null;
+    if (!entry || (!entry.hash && (entry.rule !== MISS_RULE || this.#now() - entry.at > MISS_MS))) return null;
     return entry;
   }
 
@@ -60,7 +61,7 @@ export class CoverStore {
     if (found) {
       Object.assign(entry, { hash: createHash('sha256').update(found.image).digest('hex').slice(0, 16), size: found.image.length, link: found.link });
       fs.writeFileSync(this.#file(entry.hash), found.image);
-    }
+    } else entry.rule = MISS_RULE;
     this.#remove(id);
     this.#entries.set(id, entry);
     let bytes = [...this.#entries.values()].reduce((sum, e) => sum + (e.size ?? 0), 0);

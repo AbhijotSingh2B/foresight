@@ -14,7 +14,7 @@ const SCRIPTS = [
 ];
 
 const COVERS = [
-  { value: 'itunes', label: 'iTunes + YouTube' },
+  { value: 'youtube', label: 'YouTube + iTunes' },
   { value: 'itunesonly', label: 'iTunes' },
   { value: 'coverart', label: 'Art Archive' },
   { value: 'player', label: "Player's own" },
@@ -34,7 +34,7 @@ export default {
     const lyrics = serverSwitch($('lyrics-switch'), { sync, send: (on) => send({ type: 'lyricsLookup', on }) });
     const script = segmented($('lyric-script'), { name: 'lyricScript', label: 'Lyrics letters', options: SCRIPTS, onChange: (value) => send({ type: 'lyricsScript', script: value }) });
     const lrcmux = serverSwitch($('lrcmux-switch'), { sync, send: (on) => send({ type: 'lyricsFallback', on }) });
-    let source = 'itunes';
+    let source = 'youtube';
     const useCovers = (value) => send({ type: 'coverSource', source: value });
     const covers = segmented($('cover-source'), { name: 'coverSource', label: 'Cover pictures from', options: COVERS, onChange: useCovers });
     const parts = [createDelay(ctx), createPower(ctx), createPhone(ctx)];
@@ -43,7 +43,7 @@ export default {
     resets.add({ id: 'lyricsFallback', name: 'lrcmux', host: $('rh-lyricsFallback'), differs: () => !lrcmux.on, reset: () => lrcmux.set(true) });
     resets.add({ id: 'lyricsLookup', name: 'lyrics', host: $('rh-lyricsLookup'), differs: () => !lyrics.on, reset: () => lyrics.set(true) });
 
-    resets.add({ id: 'coverSource', name: 'cover pictures', host: $('rh-coverSource'), differs: () => source !== 'itunes', reset: () => useCovers('itunes') });
+    resets.add({ id: 'coverSource', name: 'cover pictures', host: $('rh-coverSource'), differs: () => source !== 'youtube', reset: () => useCovers('youtube') });
 
     return {
       hello(message) {
