@@ -14,7 +14,6 @@ Commands in (stdin): one JSON object per line, {"type": "delay", "on": bool, "se
 Audio is never stored or printed; it only lives in the delay line's memory.
 """
 import array
-import json
 import msvcrt
 import os
 import queue
@@ -48,6 +47,7 @@ from helper_parts.devices import (
     is_cable,
     same_device,
     wasapi_devices)
+from helper_parts.settings import MAX_SPEAKERS, MAX_SPEAKER_MS, Settings, clean_speakers, handle_command
 
 EXIT_MISSING_PACKAGE = 3
 CHUNK_SECONDS = 0.01
@@ -67,105 +67,11 @@ NO_CABLE_SPEAKERS = 'Needs VB-CABLE to play to chosen speakers'
 NOT_AHEAD = "Nothing is playing into CABLE Input, so lights aren't ahead of the music"
 OUTPUT_CHUNK_SECONDS = 0.03   # the speakers' buffer: bigger than the capture's, since the sound is late anyway
 HEALTH_EVERY = 10.0
-MAX_SPEAKERS = 4
-MAX_SPEAKER_MS = 500
 IDLE_SLEEP = 0.01       # the capture delivers a chunk every 10 ms, so waking more often finds nothing
 DEVICE_CHECK_EVERY = 2.0
 MUTE_CHECK_EVERY = 5.0   # while the cable is silent: how often to ask Windows whether it is muted
 CABLE_MUTED = 'Windows has CABLE Output muted, so the show and your speakers get silence. Unmute it in Windows sound settings, Recording.'
 PA_INPUT_OVERFLOW, PA_OUTPUT_UNDERFLOW = 2, 4
-
-
-class Settings:
-    """What the show asked for. Changed from the stdin thread, read by the main loop."""
-
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.on = False
-        self.seconds = 1.0
-        self.listeners = []
-        self.speakers = []   # [{'name', 'delayMs'}]; empty means the Windows default speakers
-        self.gain = 1.0      # how loud the cable's sound is played; what the show hears is untouched
-        self.speaker_listeners = []
-
-    def via_cable(self):
-        """True when the show should listen to the cable: Delayed mode, or chosen speakers."""
-        with self.lock:
-            return self.on or bool(self.speakers)
-
-    def delay_ms(self, name):
-        with self.lock:
-            for item in self.speakers:
-                if item['name'].lower() == name.lower():
-                    return item['delayMs']
-        return 0
-
-    def set_speakers(self, raw):
-        clean = clean_speakers(raw)
-        with self.lock:
-            changed = clean != self.speakers
-            self.speakers = clean
-        if changed:
-            for listener in list(self.speaker_listeners):
-                listener()
-
-    def set_volume(self, level):
-        """0 to 100. Squared, so the slider's middle sounds about half as loud. Never above what came in."""
-        if isinstance(level, (int, float)) and 0 <= level <= 100:
-            self.gain = (level / 100.0) ** 2
-
-    def target(self):
-        with self.lock:
-            return self.seconds if self.on else PASSTHROUGH_SECONDS
-
-    def apply(self, on, seconds):
-        try:
-            seconds = float(seconds)
-        except (TypeError, ValueError):
-            seconds = self.seconds
-        if seconds != seconds:  # NaN
-            seconds = self.seconds
-        seconds = min(MAX_SECONDS, max(MIN_SECONDS, seconds))
-        with self.lock:
-            self.on = bool(on)
-            self.seconds = seconds
-            target = self.seconds if self.on else PASSTHROUGH_SECONDS
-        for listener in list(self.listeners):
-            listener(target)
-
-
-def clean_speakers(raw):
-    """[{'name', 'delayMs'}] from whatever came in: up to MAX_SPEAKERS, no repeats, delay 0 to MAX_SPEAKER_MS."""
-    result = []
-    if not isinstance(raw, list):
-        return result
-    for item in raw:
-        if not isinstance(item, dict) or not isinstance(item.get('name'), str):
-            continue
-        name = item['name'].strip()[:200]
-        if not name or is_cable(name) or any(r['name'].lower() == name.lower() for r in result):
-            continue
-        ms = item.get('delayMs', 0)
-        ms = int(min(MAX_SPEAKER_MS, max(0, ms))) if isinstance(ms, (int, float)) and ms == ms else 0
-        result.append({'name': name, 'delayMs': ms})
-        if len(result) >= MAX_SPEAKERS:
-            break
-    return result
-
-
-def handle_command(line, settings):
-    try:
-        command = json.loads(line)
-    except ValueError:
-        return
-    if not isinstance(command, dict):
-        return
-    if command.get('type') == 'delay':
-        settings.apply(command.get('on'), command.get('seconds'))
-    elif command.get('type') == 'speakers':
-        settings.set_speakers(command.get('list'))
-    elif command.get('type') == 'volume':
-        settings.set_volume(command.get('level'))
 
 
 def watch_parent(settings=None):
