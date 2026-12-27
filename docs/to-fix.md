@@ -31,6 +31,10 @@ Also not started, hold-off for the fallback in `Session.choose`: today it leaves
 
 AirPlay with no sound at all (same evening): the signal reached Realtek at full volume, unmuted, with no Bluetooth speaker connected. It came back without a code change; cause unknown.
 
+### Small sound gaps when the PC is overloaded (27 Dec 2026)
+- With Delayed mode off the cushion is 80 ms (was 40). It ended the constant gaps: 145 in 250 s before, 0 in two 4-minute counts after. The log still had 2 at 12:26 (a full `npm test` was running) and 8 at 12:29 (cause unknown, around a show restart).
+- If they come back in normal use: note the time, look for "underruns" in the event log and what else was running. A longer cushion (`PASSTHROUGH_SECONDS` in `modules/audio/helper_parts/delay_line.py`) makes the sound later by the same amount.
+
 ## To check
 
 ### Switching to headphones while music plays
@@ -82,5 +86,7 @@ Ideas only: LedFx is GPL, so none of its code may be copied. "Read" means its so
 - Later: match screen colours (needs a screen capture helper on the PC).
 
 ## Reference songs (owner's verdicts)
+- Very good: house music with DDP streaming (owner, 2026-12-23).
+- Very good: Harkirat Sangha, "Milky Way": a really good song for the LED strip (owner, 2026-12-24).
 - Good: Drake, "Trust Issues", on Drums (Auto picked it, sunset, full strobe, energy 0.8): the beat-matched white pixels look really good. Keep this look. But: BPM never locked (wandered 127 to 135; the song is slow half-time, about 68), no strobes or drops in 3 minutes, a repeated accent read as a hit every 4 to 5 s, build-ups missed.
 - Bad: The Weeknd, "The Party & The After Party": wrong system (Legacy, then Drums), effects not matching, a repeated accent read as a hit every 4 s, false drops in slow repetitive parts.
