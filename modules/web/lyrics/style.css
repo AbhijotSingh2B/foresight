@@ -4,7 +4,7 @@
 .lyric-track { position: relative; display: grid; gap: 1.0625rem; transition: transform 600ms var(--ease); }
 .lyrics li { max-width: calc(100% / var(--grow)); opacity: 0; transition: opacity var(--fade); }
 .lyrics li[data-near="true"] { opacity: 1; }
-.lyric { display: block; color: var(--quiet); font: 700 1.6875rem/1.16 var(--font-large); letter-spacing: -0.015em; text-align: start; overflow-wrap: anywhere; transform-origin: 0 50%; transition: transform var(--fade) var(--ease), color var(--fade); }
+.lyric { display: block; color: var(--quiet); font: 700 1.6875rem/1.16 var(--font-song-large); letter-spacing: -0.015em; text-align: start; overflow-wrap: anywhere; transform-origin: 0 50%; transition: transform var(--fade) var(--ease), color var(--fade); }
 .on > .lyric { color: var(--ink); transform: scale(var(--grow)); }
 .lyrics li[data-near="false"] .lyric { visibility: hidden; }
 /* Words without times: read and scroll by hand. */
