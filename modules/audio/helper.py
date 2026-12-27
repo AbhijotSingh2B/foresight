@@ -18,10 +18,12 @@ import json
 import msvcrt
 import os
 import queue
-import struct
 import sys
 import threading
 import time
+
+from helper_parts import wire
+from helper_parts.wire import out, stop
 
 EXIT_MISSING_PACKAGE = 3
 CHUNK_SECONDS = 0.01
@@ -61,18 +63,6 @@ DEVICE_CHECK_EVERY = 2.0
 MUTE_CHECK_EVERY = 5.0   # while the cable is silent: how often to ask Windows whether it is muted
 CABLE_MUTED = 'Windows has CABLE Output muted, so the show and your speakers get silence. Unmute it in Windows sound settings, Recording.'
 PA_INPUT_OVERFLOW, PA_OUTPUT_UNDERFLOW = 2, 4
-
-stop = threading.Event()
-out = sys.stdout.buffer
-
-
-def send(kind, payload):
-    out.write(struct.pack('<BI', kind, len(payload)) + payload)
-    out.flush()
-
-
-def send_json(**fields):
-    send(1, json.dumps(fields).encode('utf-8'))
 
 
 class Settings:
@@ -822,7 +812,7 @@ class Session:
         self.sent = 0
 
     def emit_samples(self, samples):
-        send(2, samples.tobytes())
+        wire.send(2, samples.tobytes())
         self.sent += len(samples)
 
     def report(self):
@@ -833,7 +823,7 @@ class Session:
         state = (cable is not None, shown.device if shown else '', cable.output if cable else '', problem)
         if state != self.reported:
             self.reported = state
-            send_json(type='delay', ready=state[0], input=state[1], output=state[2], problem=state[3])
+            wire.send_json(type='delay', ready=state[0], input=state[1], output=state[2], problem=state[3])
         self.report_outputs()
 
     def speaker_names(self):
@@ -861,7 +851,7 @@ class Session:
                  'speakers': speakers, 'usingDefault': True if cable is None else cable.using_default}
         if state != self.outputs_reported:
             self.outputs_reported = state
-            send_json(type='outputs', **state)
+            wire.send_json(type='outputs', **state)
 
     def relevant_ids(self, found):
         """Ids of the present outputs that match a chosen speaker; None if the list could not be read."""
@@ -898,7 +888,7 @@ class Session:
         self.health_seen = total
         delta = [max(0, a - b) for a, b in zip(total, before)]
         if any(delta):
-            send_json(type='glitches', seconds=HEALTH_EVERY, underruns=delta[0], dropped=delta[1],
+            wire.send_json(type='glitches', seconds=HEALTH_EVERY, underruns=delta[0], dropped=delta[1],
                       deviceUnderflows=delta[2], inputOverflows=delta[3])
 
     def check_muted(self, now):
@@ -955,7 +945,7 @@ class Session:
             message = f'Cannot open the speakers for capture: {error}'
             if message != self.last_error:
                 self.last_error = message
-                send_json(type='error', message=message)
+                wire.send_json(type='error', message=message)
             self.report()
             return
         self.failed = False
@@ -973,8 +963,8 @@ class Session:
             if before is None or before[1] != source.rate:
                 self.reset_clock(now)
             self.announced = identity
-            send_json(type='format', rate=source.rate, device=source.device)
-        send_json(type='status', state='capturing')
+            wire.send_json(type='format', rate=source.rate, device=source.device)
+        wire.send_json(type='status', state='capturing')
         self.report()
 
     # -- choosing what the show hears
@@ -1006,7 +996,7 @@ class Session:
         if self.announced is not None and source.rate != self.announced[1]:
             self.reset_clock(now)
             self.announced = (source.device, source.rate)
-            send_json(type='format', rate=source.rate, device=source.device)
+            wire.send_json(type='format', rate=source.rate, device=source.device)
 
     # -- data
     def drain(self, now):
@@ -1026,7 +1016,7 @@ class Session:
                         self.last_audible = now
                         if self.reported_silent:
                             self.reported_silent = False
-                            send_json(type='status', state='audible')
+                            wire.send_json(type='status', state='audible')
                 self.choose(now)
                 if name == self.active:
                     self.emit_samples(to_mono(raw, source.channels))
@@ -1061,7 +1051,7 @@ class Session:
             silent = now - self.last_audible >= SILENCE_BEFORE_RECHECK
             if silent and not self.reported_silent:
                 self.reported_silent = True
-                send_json(type='status', state='silent')
+                wire.send_json(type='status', state='silent')
             if self.cable is None or self.loop is None:
                 # One side is missing: look again in silence (a new cable or speakers), as before.
                 due = due or (silent and now >= self.next_retry)
@@ -1092,7 +1082,7 @@ def main():
     try:
         import pyaudiowpatch as pyaudio
     except ImportError:
-        send_json(type='error', message='PyAudioWPatch is not installed. Run: pip install PyAudioWPatch')
+        wire.send_json(type='error', message='PyAudioWPatch is not installed. Run: pip install PyAudioWPatch')
         return EXIT_MISSING_PACKAGE
     settings = Settings()
     threading.Thread(target=watch_parent, args=(settings,), daemon=True).start()

@@ -94,8 +94,8 @@ def logic():
     import queue
     import time
     sent = []
-    helper.send_json = lambda **f: sent.append(f)
-    helper.send = lambda kind, payload: sent.append({'type': 'samples', 'n': len(payload) // 4})
+    helper.wire.send_json = lambda **f: sent.append(f)
+    helper.wire.send = lambda kind, payload: sent.append({'type': 'samples', 'n': len(payload) // 4})
 
     class Src:
         def __init__(self, device, output='', fail=None, missing=False, rate=48000):
@@ -533,7 +533,7 @@ def stalls():
 def speakers():
     import queue as _q
     sent = []
-    helper.send_json = lambda **f: sent.append(f)
+    helper.wire.send_json = lambda **f: sent.append(f)
 
     class Stream:
         def __init__(self, kind, index, cb):
