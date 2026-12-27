@@ -121,7 +121,7 @@ export function parseMessage(data, ledTypes) {
         const { seconds } = msg;
         return typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0 && seconds <= 86400 ? { type: 'media', action: 'seek', seconds } : null;
       }
-      return ['toggle', 'back', 'next'].includes(msg.action) ? { type: 'media', action: msg.action } : null;
+      return ['toggle', 'back', 'next', 'cover'].includes(msg.action) ? { type: 'media', action: msg.action } : null;
     }
     case 'speakers':
       return validSpeakerList(msg.list) ? { type: 'speakers', list: cleanSpeakers(msg.list) } : null;
@@ -148,6 +148,7 @@ export function parseMessage(data, ledTypes) {
     case 'remember':
     case 'genreLookup':
     case 'lyricsLookup':
+    case 'lyricsFallback':
     case 'lyricsTiming':
     case 'teachSongs':
     case 'output':

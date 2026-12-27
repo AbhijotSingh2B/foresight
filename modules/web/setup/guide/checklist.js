@@ -9,7 +9,7 @@ const STATUS_WORDS = { ok: 'Done', todo: 'To do', problem: 'Fix this' };
  * The guided setup (Setup, Start here). The server sends a checklist; each item is one card: a status word,
  * one line saying what is wrong, and the buttons that fix it. `onOpen` jumps to the full settings of a group.
  */
-export function createSetup({ send, isPhone = () => false, context = () => ({}), openGroup = () => {} }) {
+export function createSetup({ send, isPhone = () => false, context = () => ({}), openGroup = () => {}, onNotice = () => {} }) {
   const list = $('setup-items');
   const progress = $('setup-progress');
   const scanBox = $('setup-scan');
@@ -100,6 +100,7 @@ export function createSetup({ send, isPhone = () => false, context = () => ({}),
     notice = { id: 'setup', text: [text, ...(setup?.items ?? []).filter((item) => item.status === 'problem').map((item) => item.id)].join('|') };
     nudge.hidden = !setup || dismissed.open(text ? [notice] : []).length === 0;
     setText($('setup-nudge-text'), text);
+    onNotice();
   }
 
   $('setup-done').addEventListener('click', () => send({ type: 'setupDone', on: !setup?.done }));

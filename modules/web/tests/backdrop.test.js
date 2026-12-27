@@ -63,7 +63,7 @@ test('each stretch of the strip gives its own colour, and a dark one gives none'
 
 test('a strobe on the strip never flashes the page', () => {
   const levels = [];
-  const ctx = { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: (image) => levels.push(image.data[3] / 255) };
+  const ctx = { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: (image) => levels.push(image.data.at(-1) / 255) };
   const before = globalThis.document;
   globalThis.document = { body: { prepend() {} }, createElement: () => ({ setAttribute() {}, getContext: () => ctx }) };
   try {

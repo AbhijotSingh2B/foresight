@@ -14,6 +14,7 @@ export default {
       isPhone: ctx.isPhone,
       context: () => ({ count: state?.wled?.count, seconds: state?.delay?.seconds }),
       openGroup: () => ctx.stage.openSetup('guide'),
+      onNotice: () => ctx.onSetupNotice?.(),
     });
     return {
       hello: (message) => checklist.apply(message.setup),

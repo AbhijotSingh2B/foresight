@@ -87,7 +87,7 @@ export class NowPlaying extends EventEmitter {
 
   /**
    * Sends a playback command to the player through the watcher process.
-   * action: 'toggle' | 'next' | 'back' | 'seek' (seconds). Returns the line sent, or null when nothing was sent.
+   * action: 'toggle' | 'next' | 'back' | 'cover' (read the cover again) | 'seek' (seconds). Returns the line sent, or null when nothing was sent.
    */
   control(action, seconds) {
     const song = this.current;
@@ -96,6 +96,7 @@ export class NowPlaying extends EventEmitter {
     let line = null;
     if (action === 'toggle') line = 'toggle';
     else if (action === 'next') line = 'next';
+    else if (action === 'cover') line = 'cover';
     else if (action === 'back') {
       const position = this.positionAt(this.#now());
       line = position !== null && position > BACK_RESTART_SECONDS && song.seekable ? 'seek 0' : 'prev';

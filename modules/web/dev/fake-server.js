@@ -81,7 +81,7 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
   const delay = { on: false, seconds: 1.5 };
   // The real strip's count while the (pretend) ESP32 is connected, else the preview strip chosen on the page.
   const preview = { perMetre: 30, metres: 1 };
-  const world = { teachSongs: false, lyrics: true, useUnconfirmed: false, lyricsScript: 'any', lyricsShift: 0, songShift: 0, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, segments: [], timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
+  const world = { teachSongs: false, lyrics: true, useUnconfirmed: false, lyricsScript: 'any', lyricsShift: 0, songShift: 0, lyricsFallback: true, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, segments: [], timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
   const started = Date.now();
   let count = realCount;
   const segmentsInfo = (ledCount) => ({ list: world.segments, ledCount, showCount: world.segments.length ? world.segments.reduce((sum, s) => sum + s.length, 0) : ledCount, fits: true, read: world.segmentsRead ?? { busy: false, at: 0, source: '', skipped: [], error: '' } });
@@ -282,7 +282,7 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
       power: { limit: world.powerLimit ?? 0, device: 850 },
       system: systemState(),
       genre: { on: world.genre },
-      lyrics: { on: world.lyrics, script: world.lyricsScript, shift: world.lyricsShift },
+      lyrics: { on: world.lyrics, fallback: world.lyricsFallback, script: world.lyricsScript, shift: world.lyricsShift },
       teachSongs: world.teachSongs,
       delay: delayState(), volume: { level: world.volume ?? 100, ready: true },
       timing: { ...world.timing, mode: delay.on ? 'delayed' : 'live' },
@@ -376,6 +376,7 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
           else { world.songShift = message.ms; sendLyrics(); }
           break;
         case 'lyricsTiming': world.useUnconfirmed = Boolean(message.on); sendLyrics(); break;
+        case 'lyricsFallback': world.lyricsFallback = Boolean(message.on); break;
         case 'lyricsScript': world.lyricsScript = message.script; break;
         case 'lyricsLookup': world.lyrics = Boolean(message.on); sendLyrics(); break;
         case 'genreLookup': world.genre = Boolean(message.on); break;

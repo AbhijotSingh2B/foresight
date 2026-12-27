@@ -7,7 +7,7 @@ import { test } from 'node:test';
 
 const picture = join(import.meta.dirname, '..', '..', '..', 'docs', 'foresight-logo.png');
 const script = readFileSync(join(import.meta.dirname, '..', 'watch.ps1'), 'utf8');
-const functions = script.slice(script.indexOf('Add-Type'), script.indexOf('# One command per stdin line'));
+const functions = script.slice(script.indexOf('Add-Type'), script.indexOf('$manager = $null'));
 
 test('a cover Windows hands over arrives whole', { skip: process.platform !== 'win32' }, () => {
   const run = spawnSync('powershell.exe', ['-NoProfile', '-Command', '-'], {
@@ -43,9 +43,10 @@ test('a picture the player swaps after the song changed is sent too, and the sam
         if ($script:artTask) { [void]$script:artTask.Wait(20000) }
         Step-Art
       }
-      Look $old 0; Look $old 1; Look $new 3; Look $new 5; Look $new 8\n}\n\n`,
+      Look $old 0; Look $old 1; Look $new 3; Look $new 5; Look $new 8
+      Send-Control $null 'cover'; Look $new 9\n}\n\n`,
   });
   const covers = run.stdout.split('\n').filter((l) => l.includes('"art"')).map((l) => Buffer.from(JSON.parse(l).art, 'base64'));
-  assert.equal(covers.length, 2, `${covers.length} covers. ${run.stderr}`);
-  assert.ok(covers[0].equals(readFileSync(picture)) && covers[1].equals(readFileSync(second)));
+  assert.equal(covers.length, 3, `${covers.length} covers. ${run.stderr}`);
+  assert.ok(covers[0].equals(readFileSync(picture)) && covers[1].equals(readFileSync(second)) && covers[2].equals(covers[1]), 'the third was asked for by the page');
 });

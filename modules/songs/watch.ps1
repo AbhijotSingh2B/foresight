@@ -118,12 +118,13 @@ function Step-Art {
     } catch { }
 }
 
-# One command per stdin line: toggle | next | prev | seek <100 ns ticks>.
+# One command per stdin line: toggle | next | prev | cover | seek <100 ns ticks>.
 function Send-Control($session, $line) {
     $parts = $line.Trim().Split(' ')
     switch ($parts[0]) {
         'toggle' { $null = Wait-WinRT ($session.TryTogglePlayPauseAsync()) $boolType }
         'next' { $null = Wait-WinRT ($session.TrySkipNextAsync()) $boolType }
+        'cover' { $script:lastArtKey = $null } # as for a new song: read now, and a few times after
         'prev' { $null = Wait-WinRT ($session.TrySkipPreviousAsync()) $boolType }
         'seek' { $null = Wait-WinRT ($session.TryChangePlaybackPositionAsync([long]$parts[1])) $boolType }
     }

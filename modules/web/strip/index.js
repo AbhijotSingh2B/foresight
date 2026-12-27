@@ -10,7 +10,7 @@ import view from './view.js';
 export const LOOKS = [{ value: 'dots', label: 'Dots' }, { value: 'diffused', label: 'Diffused' }, { value: 'simple', label: 'Simple' }, { value: 'realistic', label: 'Realistic' }, { value: 'compare', label: 'Both' }];
 export const DIFFUSERS = [{ value: 'leds', label: 'LEDs per metre' }, { value: 'cob', label: 'Perfect (COB)' }];
 export const SOURCES = [{ value: VIEW.simulated, label: 'On the strip' }, { value: VIEW.planned, label: 'Planned' }, { value: VIEW.esp32, label: 'Real ESP32' }, { value: VIEW.ledfx, label: 'LedFx' }, { value: COMPARE, label: 'Compare' }];
-const RATE = { full: 40, light: 10, off: 0 };
+const RATE = { full: 30, light: 10, off: 0 };
 const known = (list, value) => (list.some((item) => item.value === value) ? value : list[0].value);
 
 export function mount(ctx) {

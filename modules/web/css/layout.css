@@ -6,7 +6,6 @@
 .app > *, .stage > *, .player > *, .dock > *, .pads > * { grid-column: 1 / -1; min-width: 0; }
 .stage, .player, .dock, .pads { display: contents; }
 .top { order: 1; }
-.notes { order: 2; }
 .art, .pad-notes { order: 3; }
 .meta { order: 4; }
 .lyrics { order: 5; }
@@ -17,7 +16,7 @@
 
 @media (max-width: 63.99rem) {
   .panels { position: absolute; }
-  body:not([data-side="panel"]) .app { height: 100dvh; min-height: 30rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); grid-template-rows: auto auto minmax(0, 1fr); }
+  body:not([data-side="panel"]) .app { height: 100dvh; min-height: 30rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); grid-template-rows: auto minmax(0, 1fr); }
 }
 
 /* Phone, with lyrics or a pop-up open: the artwork shrinks to the top line and the pads make room. */
@@ -29,12 +28,11 @@
 }
 
 @media (min-width: 64rem) {
-  .app { grid-template: "brand nav end" 4.75rem "notes notes notes" auto "middle middle middle" minmax(0, 1fr) "strip strip strip" auto "scrub scrub scrub" auto "meta play pads" auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 1.5rem; position: relative; width: 100%; height: 100dvh; min-height: 26rem; padding: 0 2.5rem 1.25rem; }
+  .app { grid-template: "brand nav end" 4.75rem "middle middle middle" minmax(0, 1fr) "strip strip strip" auto "scrub scrub scrub" auto "meta play pads" auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 1.5rem; position: relative; width: 100%; height: 100dvh; min-height: 26rem; padding: 0 2.5rem 1.25rem; }
   .app .top { display: contents; }
   .app .brand { grid-area: brand; }
   .app .top-end { grid-area: end; justify-self: end; }
   .app .buttons { grid-area: nav; }
-  .app .notes { grid-area: notes; }
   .app .art { grid-area: middle; }
   .app .lyrics { grid-area: middle; align-self: stretch; margin: 0 0 0 calc(50% + 2.5rem); }
   .app .strip { grid-area: strip; margin: 1.5rem 0 1rem; }
@@ -44,4 +42,10 @@
   .app .pads { grid-area: pads; display: block; position: relative; justify-self: end; }
   .app .panels { position: absolute; inset: 0; pointer-events: none; }
   body[data-side="lyrics"] .app .art { justify-self: end; margin-inline-end: calc(50% + 2.5rem); }
+}
+
+/* A narrow PC window: words only, so the controls and the pads never lie over their neighbours. */
+@media (min-width: 64rem) and (max-width: 76rem) {
+  .app .buttons .icon, .app .pad .icon { display: none; }
+  .app .buttons button, .app .pad { padding-inline: 0.875rem; }
 }

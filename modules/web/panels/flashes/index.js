@@ -5,7 +5,7 @@ import { segmented } from '../../ui/segmented.js';
 export default {
   id: 'flashes',
   name: 'Flashes',
-  icon: 'bolt',
+  icon: 'flashes',
   places: ['pc', 'phone'],
   view: `
     <div class="seg-group groove" id="strobe-mode"></div>

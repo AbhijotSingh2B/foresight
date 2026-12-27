@@ -81,7 +81,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   const genres = modules.GenreLookup && tryCreate(log, 'Genre lookup', () => new modules.GenreLookup({ file: join(dataDir, 'genres.json'), enabled: store.data.genreLookup }));
   genres?.on('problem', (message) => log(`Genre lookup: ${message}`));
 
-  const lyrics = modules.LyricsLookup && tryCreate(log, 'Lyrics', () => new modules.LyricsLookup({ file: join(dataDir, 'lyrics.json'), enabled: store.data.lyricsLookup, script: store.data.lyricsScript, version }));
+  const lyrics = modules.LyricsLookup && tryCreate(log, 'Lyrics', () => new modules.LyricsLookup({ file: join(dataDir, 'lyrics.json'), enabled: store.data.lyricsLookup, fallback: store.data.lyricsFallback, script: store.data.lyricsScript, version }));
   lyrics?.on('problem', (message) => log(`Lyrics: ${message}`));
 
   const loop = new ShowLoop({

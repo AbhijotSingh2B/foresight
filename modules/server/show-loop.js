@@ -174,7 +174,7 @@ export class ShowLoop extends EventEmitter {
     this.emit('seek', seek);
   }
 
-  /** Page controls: 'toggle' | 'back' | 'next' | 'seek' (with seconds). Returns the command sent, or null. */
+  /** Page controls: 'toggle' | 'back' | 'next' | 'cover' | 'seek' (with seconds). Returns the command sent, or null. */
   media(action, seconds) {
     return this.nowPlaying?.control?.(action, seconds) ?? null;
   }

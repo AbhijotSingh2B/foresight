@@ -4,7 +4,7 @@ import { fitBehindText, soften } from '../core/blur.js';
 const SIZE = 48; // tiny, because it is blurred anyway; the browser stretches it over the page
 const RADIUS = 4;
 
-/** The cover as the page's background: a soft, slowly drifting copy, drawn once per song. */
+/** The cover as the page's background: a soft copy, drawn once per song. */
 export function createCoverBackdrop() {
   const box = make('div', 'cover-back');
   box.setAttribute('aria-hidden', 'true');
@@ -34,7 +34,7 @@ export function createCoverBackdrop() {
   }
 
   return {
-    /** The next cover, or null. The page's colours follow the cover too, and that change is what draws it. */
+    /** The next cover, or null. */
     set(next) { image = next; },
     draw,
   };

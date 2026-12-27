@@ -3,13 +3,13 @@ const FULLEST = 0.82; // of the space one LED has
 const EDGE = 12;
 const LIFT = 0.6; // small dots on black look duller than the strip does, so dim ones are lifted; Realistic stays exact
 const HALO = [2.8, 2.3, 1.85, 1.45]; // circles on top of each other, in dot sizes: soft, and far cheaper than a blur
-const HALO_STRENGTH = 0.075;
+const HALO_STRENGTH = 0.04;
 
 /** How many LEDs one dot stands for, so that a long strip still shows separate dots. */
 export const ledsPerDot = (count, width) => Math.max(1, Math.ceil((count * 4) / Math.max(1, width - EDGE * 2)));
 
-/** A dot's colour: the LED's hue at full strength, as solid as the LED is bright (lifted a little on a dark card). */
-export function dotColour(rgb, from, leds, dark = false) {
+/** A dot's colour: the LED's hue at full strength, as solid as the LED is bright (lifted a little). */
+export function dotColour(rgb, from, leds) {
   let [r, g, b] = [0, 0, 0];
   for (let i = from; i < from + leds; i++) {
     r += rgb[i * 3];
@@ -19,12 +19,11 @@ export function dotColour(rgb, from, leds, dark = false) {
   const top = Math.max(r, g, b);
   if (!top) return null;
   const light = Math.min(1, top / leds / 255);
-  const strength = dark ? light ** LIFT : light;
-  return { r: Math.round((r / top) * 255), g: Math.round((g / top) * 255), b: Math.round((b / top) * 255), a: Math.round(strength * 100) / 100 };
+  return { r: Math.round((r / top) * 255), g: Math.round((g / top) * 255), b: Math.round((b / top) * 255), a: Math.round(light ** LIFT * 100) / 100 };
 }
 
-/** The Dots look: a row of dots per strip on the card, nothing else. `unlit` is the colour of a dark LED. On a `dark` card each dot also has a soft halo. */
-export function drawDots(ctx, { rgb, counts, width, height, ratio, unlit, dark = false }) {
+/** The Dots look: a row of dots per strip on a dark bar, each with a soft halo. `unlit` is the colour of a dark LED. */
+export function drawDots(ctx, { rgb, counts, width, height, ratio, unlit }) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
@@ -41,8 +40,8 @@ export function drawDots(ctx, { rgb, counts, width, height, ratio, unlit, dark =
     for (let i = 0; i < dots; i++) {
       const from = first + i * leds;
       const x = EDGE + pitch * (i + 0.5);
-      const colour = rgb && dotColour(rgb, from, Math.min(leds, first + count - from), dark);
-      if (colour && dark) {
+      const colour = rgb && dotColour(rgb, from, Math.min(leds, first + count - from));
+      if (colour) {
         ctx.fillStyle = `rgba(${colour.r},${colour.g},${colour.b},${colour.a * HALO_STRENGTH})`;
         for (const size of HALO) {
           ctx.beginPath();

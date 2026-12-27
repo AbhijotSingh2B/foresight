@@ -1,7 +1,15 @@
 /* A square as large as its row (css/layout.css) and the window's width allow. */
 .art { position: relative; justify-self: center; align-self: center; height: min(100% - 1rem, 100vw - 2.5rem, 27.5rem); aspect-ratio: 1; border-radius: var(--radius-art); overflow: hidden; background: var(--cover); box-shadow: var(--shadow-art); }
-.art > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04); transition: opacity var(--fade), transform calc(var(--fade) * 2) var(--ease); }
+.art > :not(button) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04); transition: opacity var(--fade), transform calc(var(--fade) * 2) var(--ease); }
 .art > .on { opacity: 1; transform: none; }
+/* Get the cover again: shows while the mouse is on the artwork, by keyboard, or after a tap on it. */
+.art-again { position: absolute; z-index: 1; top: 0.75rem; right: 0.75rem; display: grid; place-items: center; width: var(--touch); height: var(--touch); border-radius: 50%; background: var(--strip); color: var(--paper); opacity: 0; pointer-events: none; transition: opacity var(--quick), transform var(--quick) var(--ease); }
+.art[data-show] .art-again, .art-again:focus-visible { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { .art:hover .art-again { opacity: 1; pointer-events: auto; } }
+.art-again:active { transform: scale(var(--press)); }
+.art-again .icon { transition: rotate 600ms var(--ease); }
+.art-again[data-turned] .icon { rotate: 360deg; }
+@media (prefers-reduced-motion: reduce) { .art-again .icon { transition: none; } }
 .art-note { fill: var(--cover-note); }
 .art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--image-edge); }
 .meta h1 { font: 700 1.75rem/1.15 var(--font-large); letter-spacing: -0.01em; padding-bottom: 0.1em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
@@ -28,6 +36,7 @@
 
 @media (max-width: 63.99rem) {
   body:not([data-side="none"]) .art { width: 3.875rem; height: 3.875rem; margin-bottom: 0; border-radius: 0.625rem; box-shadow: none; }
+  body:not([data-side="none"]) .art-again { display: none; }
   body:not([data-side="none"]) .meta h1 { font-size: 1.1875rem; }
   body:not([data-side="none"]) .meta p { font-size: 0.9375rem; margin-bottom: 0; }
 }
