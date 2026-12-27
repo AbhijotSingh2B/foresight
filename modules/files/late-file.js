@@ -41,7 +41,7 @@ export class LateFile {
     fs.rmSync(this.#temp, { force: true }); // so a save under way cannot put older text back afterwards
     const temp = `${this.#file}.last.tmp`;
     fs.writeFileSync(temp, this.#text());
-    fs.renameSync(temp, this.#file);
+    replaceNow(temp, this.#file);
     this.#dirty = false;
   }
 
@@ -60,9 +60,21 @@ export class LateFile {
       await fs.promises.writeFile(this.#temp, text);
       if (this.#writing === mine) await fs.promises.rename(this.#temp, this.#file);
     } catch {
-      if (this.#writing === mine) this.changed(); // a full disk, or OneDrive holding the file: try again later
+      if (this.#writing === mine) this.changed(SAVE_SOON_MS); // a full disk, or something reading the file (OneDrive, a virus scan)
     } finally {
       if (this.#writing === mine) this.#writing = null;
+    }
+  }
+}
+
+// Windows refuses to replace a file while something reads it, usually for a few ms.
+function replaceNow(from, to) {
+  for (let tries = 5; ; tries--) {
+    try {
+      return fs.renameSync(from, to);
+    } catch (error) {
+      if (tries <= 1) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30);
     }
   }
 }

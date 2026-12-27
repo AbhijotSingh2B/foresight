@@ -15,6 +15,7 @@ Everything is plain JavaScript (ES modules, Node 22 or newer), with no build ste
 | `wled` | Talk to the real ESP32 | PC |
 | `audio` | Capture PC sound | PC |
 | `songs` | Now playing and song memory | PC |
+| `files` | `LateFile`: saves a file now and then without holding up the 40 fps loop (event log, song memory). A crash loses at most about 30 s; the owner's own choices are saved within 2 s | PC |
 | `refine` | Studies a whole song after it plays and makes its song map | PC + Safari |
 | `server` | Joins modules, control API, page hosting, PIN | PC |
 | `lyrics` | Finds the words of a song at LRCLIB | Node |

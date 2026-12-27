@@ -14,7 +14,8 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 const read = () => fs.readFileSync(file, 'utf8');
 async function until(done) {
-  for (let i = 0; i < 400 && !done(); i++) await new Promise((r) => setImmediate(() => setTimeout(r, 5)));
+  // Windows refuses to replace a file while anything reads it, and the save is then tried again after 2 s.
+  for (const end = Date.now() + 10_000; Date.now() < end && !done();) await new Promise((r) => setTimeout(r, 20));
   assert.ok(done());
 }
 
@@ -71,8 +72,22 @@ test('a save that fails leaves the old file whole and is tried again', async (t)
   await until(() => rename.mock.callCount() === 1);
   assert.equal(read(), 'before');
   rename.mock.restore();
-  await new Promise((r) => setTimeout(r, 10));
-  late.changed(1);
   await until(() => read() === 'after');
+});
+
+test('the last save, when the show stops, does not give up at the first refusal', (t) => {
+  const late = new LateFile(file, () => 'last');
+  const real = fs.renameSync;
+  let refusals = 2;
+  t.mock.method(fs, 'renameSync', (...args) => {
+    if (refusals-- > 0) throw Object.assign(new Error('in use'), { code: 'EPERM' });
+    return real(...args);
+  });
+  late.changed();
   late.flush();
+  assert.equal(read(), 'last');
+  t.mock.method(fs, 'renameSync', () => { throw Object.assign(new Error('in use'), { code: 'EPERM' }); });
+  late.changed();
+  assert.throws(() => late.flush(), /in use/, 'but it does not wait for ever');
+
 });
