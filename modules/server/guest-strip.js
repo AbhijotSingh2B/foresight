@@ -1,6 +1,6 @@
 import { createSocket } from 'node:dgram';
 import { EventEmitter } from 'node:events';
-import { withWhite } from './show-loop.js';
+import { withWhite } from './loop/output.js';
 
 const QUIET_AFTER_MS = 2000;
 const SHARED_SETTINGS = ['count', 'typeId', 'brightness', 'maxMilliamps', 'milliampsPerLed'];

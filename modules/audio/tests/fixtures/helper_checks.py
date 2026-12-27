@@ -1,4 +1,5 @@
 """Checks for helper.py using fakes only: no sound device is opened. Prints one JSON line."""
+import array
 import json
 import os
 import random
@@ -6,6 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 import helper  # noqa: E402
+from helper_parts import delay_line, devices, samples, session, settings, streams, windows_sound, wire  # noqa: E402
 
 passed = 0
 failed = []
@@ -57,23 +59,23 @@ REAL = [
 
 def logic():
     pa = FakePyAudio(REAL, 0)
-    host, devices = helper.wasapi_devices(pa, pa)
-    check('loopback and other host apis are not listed', all(not d['isLoopbackDevice'] and d['hostApi'] == 2 for d in devices))
-    check('finds CABLE Output', helper.find_cable_capture(devices)['index'] == 3)
-    check('no cable', helper.find_cable_capture([d for d in devices if 'CABLE' not in d['name']]) is None)
-    check('speakers are the default output', helper.find_speakers(host, devices)['index'] == 0)
+    host, found = devices.wasapi_devices(pa, pa)
+    check('loopback and other host apis are not listed', all(not d['isLoopbackDevice'] and d['hostApi'] == 2 for d in found))
+    check('finds CABLE Output', devices.find_cable_capture(found)['index'] == 3)
+    check('no cable', devices.find_cable_capture([d for d in found if 'CABLE' not in d['name']]) is None)
+    check('speakers are the default output', devices.find_speakers(host, found)['index'] == 0)
     host_cable_default = {'index': 2, 'defaultOutputDevice': 1}
-    check('default = cable still picks real speakers', helper.find_speakers(host_cable_default, devices)['index'] == 0)
-    check('never returns a cable', all(not helper.is_cable(helper.find_speakers(host_cable_default, devices)['name']) for _ in [0]))
-    only_cable = [d for d in devices if helper.is_cable(d['name'])]
-    check('only cables -> none', helper.find_speakers(host_cable_default, only_cable) is None)
-    headphones = devices + [dev(9, 'Headphones (USB Audio)', 0, 2)]
-    check('preferred name wins', helper.find_speakers(host, headphones, 'headphones')['index'] == 9)
+    check('default = cable still picks real speakers', devices.find_speakers(host_cable_default, found)['index'] == 0)
+    check('never returns a cable', all(not devices.is_cable(devices.find_speakers(host_cable_default, found)['name']) for _ in [0]))
+    only_cable = [d for d in found if devices.is_cable(d['name'])]
+    check('only cables -> none', devices.find_speakers(host_cable_default, only_cable) is None)
+    headphones = found + [dev(9, 'Headphones (USB Audio)', 0, 2)]
+    check('preferred name wins', devices.find_speakers(host, headphones, 'headphones')['index'] == 9)
     host_hp = {'index': 2, 'defaultOutputDevice': 9}
-    check('follows a changed default', helper.find_speakers(host_hp, headphones)['index'] == 9)
+    check('follows a changed default', devices.find_speakers(host_hp, headphones)['index'] == 9)
 
     # settings
-    s = helper.Settings()
+    s = settings.Settings()
     seen = []
     s.listeners.append(seen.append)
     s.apply(True, 99)
@@ -82,11 +84,11 @@ def logic():
     s.apply(True, 'abc')
     check('seconds clamp high', seen[0] == 3.0, seen)
     check('seconds clamp low', seen[1] == 0.5, seen)
-    check('off means passthrough', seen[2] == helper.PASSTHROUGH_SECONDS, seen)
+    check('off means passthrough', seen[2] == delay_line.PASSTHROUGH_SECONDS, seen)
     check('bad number keeps the old one', seen[3] == 2.0 and s.seconds == 2.0, seen)
-    helper.handle_command(b'{"type":"delay","on":true,"seconds":1.5}\n', s)
-    helper.handle_command(b'not json\n', s)
-    helper.handle_command(b'{"type":"other"}\n', s)
+    settings.handle_command(b'{"type":"delay","on":true,"seconds":1.5}\n', s)
+    settings.handle_command(b'not json\n', s)
+    settings.handle_command(b'{"type":"other"}\n', s)
     check('command applies', s.on and s.seconds == 1.5 and s.target() == 1.5)
 
     # Session with fakes
@@ -94,8 +96,8 @@ def logic():
     import queue
     import time
     sent = []
-    helper.send_json = lambda **f: sent.append(f)
-    helper.send = lambda kind, payload: sent.append({'type': 'samples', 'n': len(payload) // 4})
+    wire.send_json = lambda **f: sent.append(f)
+    wire.send = lambda kind, payload: sent.append({'type': 'samples', 'n': len(payload) // 4})
 
     class Src:
         def __init__(self, device, output='', fail=None, missing=False, rate=48000):
@@ -107,7 +109,7 @@ def logic():
 
         def open(self):
             if self.missing:
-                raise helper.CableMissing()
+                raise devices.CableMissing()
             if self.fail:
                 raise RuntimeError(self.fail)
 
@@ -130,12 +132,12 @@ def logic():
         return of('delay')
 
     def make(cable_kw=None, loop_kw=None, ids=None, on=False, seconds=1.0):
-        st = helper.Settings()
+        st = settings.Settings()
         st.apply(on, seconds)
         cable = Src('CABLE Output', 'Speakers', **(cable_kw or {}))
         loop = Src('Speakers [Loopback]', **(loop_kw or {}))
         ident = ids if ids is not None else ['A']
-        sess = helper.Session(lambda _s: cable, lambda: loop, st, default_id=lambda: ident[0])
+        sess = session.Session(lambda _s: cable, lambda: loop, st, default_id=lambda: ident[0])
         sent.clear()
         sess.reopen(0.0)
         return sess, cable, loop, st, ident
@@ -152,6 +154,28 @@ def logic():
     cable.sound(); loop.sound(0.25)
     sess.drain(time.monotonic())
     check('only loopback samples go out when off (one 480-frame chunk)', samples_sent() == 480, samples_sent())
+
+    # delay off with chosen speakers: the show hears the cable, held back by what the cushion grew by, so the lights
+    # keep their old place (40 ms before the sound); not one sample more or fewer
+    sess, cable, loop, st, ident = make()
+    st.set_speakers([{'name': 'Kitchen'}])
+    sess.choose(time.monotonic())
+    heard = array.array('f')
+    wire.send = lambda kind, payload: heard.frombytes(payload)
+    level = 0.0
+    for _ in range(20):
+        level += 0.01
+        cable.sound(level)
+        sess.drain(time.monotonic())
+    ahead = delay_line.PASSTHROUGH_SECONDS - next(i for i, v in enumerate(heard) if v > 0) / 48000
+    check('chosen speakers: the lights stay 40 ms before the sound', abs(ahead - 0.04) < 1e-6, ahead)
+    check('chosen speakers: every sample arrives, in order', len(heard) == 20 * 480 and list(heard) == sorted(heard), len(heard))
+    st.apply(True, 1.0)
+    cable.sound(0.9)
+    sess.drain(time.monotonic())
+    check('delay on: nothing is held back', abs(heard[-480] - 0.9) < 1e-6 and len(heard) == 21 * 480, heard[-480])
+    wire.send = lambda kind, payload: sent.append({'type': 'samples', 'n': len(payload) // 4})
+    sess, cable, loop, st, ident = make()
 
     # a user who plays straight to the speakers is never deaf with the delay off
     sent.clear()
@@ -178,7 +202,7 @@ def logic():
     sess.check_muted(now)
     sess.check_muted(now + 1.0)
     sess.report()
-    check('muted: asked once and reported', len(asked) == 1 and delays()[-1]['problem'] == helper.CABLE_MUTED, delays()[-1])
+    check('muted: asked once and reported', len(asked) == 1 and delays()[-1]['problem'] == session.CABLE_MUTED, delays()[-1])
     sess.audible['cable'] = now + 2.0
     sess.check_muted(now + 2.0)
     sess.report()
@@ -273,20 +297,20 @@ def logic():
     check('and recovers', not sess.failed)
 
     sent.clear()
-    sess = helper.Session(lambda st_: Src('x', missing=True), lambda: Src('Loop'), helper.Settings(), default_id=lambda: '')
+    sess = session.Session(lambda st_: Src('x', missing=True), lambda: Src('Loop'), settings.Settings(), default_id=lambda: '')
     sess.reopen(0.0)
     d = delays()[-1]
     check('missing cable: loopback as before', not d['ready'] and d['problem'] == "VB-CABLE isn't installed" and d['input'] == 'Loop', d)
     check('and still captures', any(m.get('state') == 'capturing' for m in sent))
 
     sent.clear()
-    sess = helper.Session(lambda st_: Src('x', fail='stream died'), lambda: Src('Loop'), helper.Settings(), default_id=lambda: '')
+    sess = session.Session(lambda st_: Src('x', fail='stream died'), lambda: Src('Loop'), settings.Settings(), default_id=lambda: '')
     sess.reopen(0.0)
     d = delays()[-1]
     check('playback failure falls back and says so', not d['ready'] and 'stream died' in d['problem'] and 'speakers' in d['problem'] and d['input'] == 'Loop', d)
 
     sent.clear()
-    sess = helper.Session(lambda st_: Src('x', missing=True), lambda: Src('Loop', fail='no device'), helper.Settings(), default_id=lambda: '')
+    sess = session.Session(lambda st_: Src('x', missing=True), lambda: Src('Loop', fail='no device'), settings.Settings(), default_id=lambda: '')
     sess.reopen(0.0)
     check('both failing is an error, not a crash', any(m.get('type') == 'error' for m in sent))
     check('and not ready', not delays()[-1]['ready'])
@@ -300,7 +324,7 @@ def logic():
     before = len(delays())
     sess.report()
     check('no repeat report when nothing changed', len(delays()) == before)
-    check('default_render_id returns text', isinstance(helper.default_render_id(), str))
+    check('default_render_id returns text', isinstance(windows_sound.default_render_id(), str))
 
     # the speakers' own sound is heard when Windows' default output is the cable
     sess, cable, loop, st, ident = make()
@@ -338,7 +362,7 @@ def logic():
 
     def opened(default_loopback, play_on, devices=both):
         pa_ = LoopPa(devices, default_loopback)
-        loop_ = helper.Loopback(pa_)
+        loop_ = streams.Loopback(pa_)
         loop_.play_on = play_on
         loop_.open()
         return pa_.opened, loop_.device
@@ -365,7 +389,7 @@ def mark_byte(v):
 def line():
     rate = 48000
     # exact delay: a marked frame comes out target frames later
-    dl = helper.DelayLine(rate, FB, 1.0)
+    dl = delay_line.DelayLine(rate, FB, 1.0)
     chunk = 480
     out = []
     marked_at = 200 * chunk  # frame index of the marker
@@ -386,7 +410,7 @@ def line():
     check('no underruns once running', dl.underruns == 0, dl.underruns)
 
     # nothing leaves before the line has filled
-    dl = helper.DelayLine(rate, FB, 2.0)
+    dl = delay_line.DelayLine(rate, FB, 2.0)
     first = b''
     for _ in range(150):
         dl.write(b'\x01' * (chunk * FB))
@@ -398,7 +422,7 @@ def line():
     check('then plays', any(first))
 
     # passthrough delay is small and never silent after priming
-    dl = helper.DelayLine(rate, FB, helper.PASSTHROUGH_SECONDS)
+    dl = delay_line.DelayLine(rate, FB, delay_line.PASSTHROUGH_SECONDS)
     got = []
     for _ in range(100):
         dl.write(b'\x01' * (chunk * FB))
@@ -407,7 +431,7 @@ def line():
     check('passthrough never drops out after', all(got[got.index(True):]))
 
     # lowering the delay skips ahead at once, raising it re-fills
-    dl = helper.DelayLine(rate, FB, 3.0)
+    dl = delay_line.DelayLine(rate, FB, 3.0)
     for _ in range(400):
         dl.write(b'\x01' * (chunk * FB))
         dl.read(chunk)
@@ -425,7 +449,7 @@ def line():
     check('raised delay waits then resumes', 100 <= silent <= 170 and dl.fill() >= 1.9 * rate, (silent, dl.fill()))
 
     # capture stops (nothing playing): output is silence, not stale audio, then the delay is restored
-    dl = helper.DelayLine(rate, FB, 1.0)
+    dl = delay_line.DelayLine(rate, FB, 1.0)
     for _ in range(300):
         dl.write(b'\x01' * (chunk * FB))
         dl.read(chunk)
@@ -435,7 +459,7 @@ def line():
             stale += 1
     check('line drains to silence after its delay', 90 <= stale <= 110, stale)
     # memory is bounded
-    dl = helper.DelayLine(rate, FB, 1.0)
+    dl = delay_line.DelayLine(rate, FB, 1.0)
     for _ in range(2000):
         dl.write(b'\x01' * (chunk * FB))
     check('capacity is bounded', dl.fill() <= 4.0 * rate + chunk)
@@ -450,8 +474,8 @@ def drift(seconds):
     results = {}
     for name, cap_ppm, out_ppm, target in [('cable fast', 400, 0, 1.5), ('speakers fast', 0, 400, 1.5),
                                           ('opposed', -250, 250, 3.0), ('short delay', 300, -100, 0.5),
-                                          ('passthrough', 200, -200, helper.PASSTHROUGH_SECONDS)]:
-        dl = helper.DelayLine(rate, 1, target)  # 1-byte frames: the timing logic is the same, the sim is faster
+                                          ('passthrough', 200, -200, delay_line.PASSTHROUGH_SECONDS)]:
+        dl = delay_line.DelayLine(rate, 1, target)  # 1-byte frames: the timing logic is the same, the sim is faster
         cap_rate = rate * (1 + cap_ppm * 1e-6)
         out_rate = rate * (1 + out_ppm * 1e-6)
         cap_dt, out_dt = chunk / cap_rate, chunk / out_rate
@@ -490,6 +514,33 @@ def drift(seconds):
     return worst, results
 
 
+def uneven():
+    """Delay off on a busy PC, with the callback times measured on 27 Dec 2026: the speakers ask for 30 ms of sound
+    after 15 to 47 ms, and capture is held up for 40 ms now and then and then comes in a burst (nothing is lost)."""
+    rate, rnd = 48000, random.Random(3)
+    events, t, hold = [], 0.0, 0.0
+    for k in range(6000):
+        t = k * 0.01 + rnd.uniform(0, 0.003)
+        if rnd.random() < 0.004:
+            hold = t + 0.04
+        events.append((max(t, hold), 0))
+    t = 0.0
+    while t < 59:
+        for gap in (0.015, 0.028, 0.047):
+            t += gap
+            events.append((t, 1))
+    line = delay_line.DelayLine(rate, 1, delay_line.PASSTHROUGH_SECONDS)
+    missing = 0
+    for t, reading in sorted(events):
+        if not reading:
+            line.write(b'\x01' * 480)
+        else:
+            chunk = line.read(1440)
+            missing += chunk.count(0) if t > 1 else 0
+    check('uneven callbacks: no gaps in the sound', missing == 0 and line.underruns == 0, (missing / 48, line.underruns))
+    return {'missingMs': missing / 48, 'underruns': line.underruns}
+
+
 def stalls():
     """The capture side hiccups (a busy PC): for a while no chunks arrive and the sound in that time is lost,
     then capture carries on in real time. The output clock keeps running. Counts silent stretches (breaks)
@@ -497,10 +548,10 @@ def stalls():
     rate, chunk = 48000, 480
     cases = [('delayed 1 s, 80 ms hiccups', 1.0, 0.08), ('delayed 0.5 s, 120 ms hiccups', 0.5, 0.12),
              ('delayed 2 s, 60 ms hiccups', 2.0, 0.06), ('delayed 1 s, 150 ms hiccups', 1.0, 0.15),
-             ('passthrough, 30 ms hiccups', helper.PASSTHROUGH_SECONDS, 0.03)]
+             ('passthrough, 30 ms hiccups', delay_line.PASSTHROUGH_SECONDS, 0.03)]
     report = {}
     for name, target, hiccup in cases:
-        dl = helper.DelayLine(rate, 1, target)
+        dl = delay_line.DelayLine(rate, 1, target)
         steps = int(60 / 0.01)
         every = 1000  # one hiccup every 10 s
         lost = int(hiccup / 0.01)
@@ -533,7 +584,7 @@ def stalls():
 def speakers():
     import queue as _q
     sent = []
-    helper.send_json = lambda **f: sent.append(f)
+    wire.send_json = lambda **f: sent.append(f)
 
     class Stream:
         def __init__(self, kind, index, cb):
@@ -580,21 +631,21 @@ def speakers():
     def open_cable(chosen, devices):
         FakePA.devices = devices
         FakePA.opened = []
-        st = helper.Settings()
+        st = settings.Settings()
         st.set_speakers(chosen)
-        cable = helper.Cable(FakeLib, st)
+        cable = streams.Cable(FakeLib, st)
         cable.open()
         return cable, st
 
     # sanitising
-    got = helper.clean_speakers([{'name': 'A', 'delayMs': 900}, {'name': 'a'}, {'name': 'CABLE Input'}, {'name': 'B', 'delayMs': -5},
+    got = settings.clean_speakers([{'name': 'A', 'delayMs': 900}, {'name': 'a'}, {'name': 'CABLE Input'}, {'name': 'B', 'delayMs': -5},
                                  {'name': 'C', 'delayMs': 'x'}, 5, {'name': 'D'}, {'name': 'E'}])
     check('speaker list: clamped, unique, no cable, max 4', [(g['name'], g['delayMs']) for g in got] == [('A', 500), ('B', 0), ('C', 0), ('D', 0)], got)
-    st = helper.Settings()
+    st = settings.Settings()
     heard = []
     st.speaker_listeners.append(lambda: heard.append(1))
-    helper.handle_command(b'{"type":"speakers","list":[{"name":"X","delayMs":40}]}\n', st)
-    helper.handle_command(b'{"type":"speakers","list":[{"name":"X","delayMs":40}]}\n', st)
+    settings.handle_command(b'{"type":"speakers","list":[{"name":"X","delayMs":40}]}\n', st)
+    settings.handle_command(b'{"type":"speakers","list":[{"name":"X","delayMs":40}]}\n', st)
     check('speakers command applies once', st.speakers == [{'name': 'X', 'delayMs': 40}] and len(heard) == 1)
     check('speakers make the show listen to the cable', st.via_cable() and not st.on)
     st.set_speakers([])
@@ -616,7 +667,7 @@ def speakers():
     cable.feed(bytes(960 * 8))
     check('sound is fed to every line once', all(l.written == 960 for l in lines.values()))
     st.set_speakers([{'name': 'Speakers (Realtek(R) Audio)', 'delayMs': 0}, {'name': 'Bluetooth Speaker (Hands-Free)', 'delayMs': 300}])
-    check('alignment changes live', lines['Bluetooth Speaker (Hands-Free)'].target == int((0.04 + 0.3) * rate) or abs(lines['Bluetooth Speaker (Hands-Free)'].target - (0.04 + 0.3) * rate) < 2, lines['Bluetooth Speaker (Hands-Free)'].target)
+    check('alignment changes live', lines['Bluetooth Speaker (Hands-Free)'].target == int((delay_line.PASSTHROUGH_SECONDS + 0.3) * rate) or abs(lines['Bluetooth Speaker (Hands-Free)'].target - (delay_line.PASSTHROUGH_SECONDS + 0.3) * rate) < 2, lines['Bluetooth Speaker (Hands-Free)'].target)
     st.apply(True, 1.5)
     check('delayed mode adds to every line', abs(lines['Speakers (Realtek(R) Audio)'].target - 1.5 * rate) < 2 and abs(lines['Bluetooth Speaker (Hands-Free)'].target - 1.8 * rate) < 2)
     check('statuses', [s['state'] for s in cable.states] == ['playing', 'playing'])
@@ -644,7 +695,7 @@ def speakers():
     # session: reopen when a chosen speaker comes back, report outputs
     found = [('id-main', 'Speakers (Realtek(R) Audio)'), ('id-cable', 'CABLE Input (VB-Audio Virtual Cable)')]
     sent.clear()
-    st = helper.Settings()
+    st = settings.Settings()
     st.set_speakers([{'name': 'USB Headset', 'delayMs': 20}])
 
     class FakeCable:
@@ -662,17 +713,17 @@ def speakers():
             self.device, self.rate, self.channels, self.chunks = 'Loop', 48000, 2, _q.Queue()
 
     state = {'found': list(found)}
-    quiet = helper.Settings()
+    quiet = settings.Settings()
     check('volume: full by default', quiet.gain == 1.0)
-    helper.handle_command('{"type": "volume", "level": 50}', quiet)
+    settings.handle_command('{"type": "volume", "level": 50}', quiet)
     check('volume: half the slider is a quarter of the signal', quiet.gain == 0.25, quiet.gain)
-    helper.handle_command('{"type": "volume", "level": 900}', quiet)
+    settings.handle_command('{"type": "volume", "level": 900}', quiet)
     check('volume: never louder than what came in', quiet.gain == 0.25, quiet.gain)
-    sample = helper.array.array('f', [0.8, -0.4]).tobytes()
-    check('volume: samples are scaled', list(helper.array.array('f', helper.louder(sample, 0.5))) == list(helper.array.array('f', [0.4, -0.2])))
-    check('volume: full leaves them alone', helper.louder(sample, 1.0) is sample)
+    sample = array.array('f', [0.8, -0.4]).tobytes()
+    check('volume: samples are scaled', list(array.array('f', samples.louder(sample, 0.5))) == list(array.array('f', [0.4, -0.2])))
+    check('volume: full leaves them alone', samples.louder(sample, 1.0) is sample)
     lookups = []
-    sess = helper.Session(lambda s: FakeCable(s), FakeLoop, st, default_id=lambda: lookups.append(1) or 'id-main', endpoints=lambda: list(state['found']))
+    sess = session.Session(lambda s: FakeCable(s), FakeLoop, st, default_id=lambda: lookups.append(1) or 'id-main', endpoints=lambda: list(state['found']))
     sess.reopen(0.0)
     out = [m for m in sent if m.get('type') == 'outputs'][-1]
     before = len(lookups)
@@ -718,7 +769,7 @@ def clean_exit():
         def close(self):
             closed.append(self.name)
 
-    class EndingSession(helper.Session):
+    class EndingSession(session.Session):
         def run(self):
             self.cable, self.loop = Source('cable'), Source('loop')
 
@@ -744,6 +795,8 @@ if __name__ == '__main__':
         clean_exit()
     elif mode == 'line':
         line()
+    elif mode == 'uneven':
+        extra = {'detail': uneven()}
     elif mode == 'stalls':
         extra = {'detail': stalls()}
     elif mode == 'drift':
