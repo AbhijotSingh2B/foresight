@@ -56,20 +56,37 @@ describe('persistence', () => {
     assert.deepEqual(fs.readdirSync(path.dirname(file)), ['songs.json']);
   });
 
-  test('saves at most every 2 seconds', (t) => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+  test('what the show learnt waits 30 seconds; what the owner chose is saved within 2', (t) => {
+    const waits = [];
+    t.mock.method(globalThis, 'setTimeout', (fn, ms) => { waits.push(ms); return {}; });
     const memory = open(file);
     memory.addPlay(KEY);
-    t.mock.timers.tick(1999);
-    assert.equal(fs.existsSync(file), false);
-    t.mock.timers.tick(1);
-    assert.equal(readSaved()[KEY].plays, 1);
-
+    memory.recordTempo(KEY, 128);
+    memory.recordDrop(KEY, 30);
+    assert.deepEqual(waits, [30_000]);
+    memory.setSystem(KEY, 'club');
+    assert.deepEqual(waits, [30_000, 2000]);
     memory.addPlay(KEY);
-    t.mock.timers.tick(1999);
-    assert.equal(readSaved()[KEY].plays, 1);
-    t.mock.timers.tick(1);
-    assert.equal(readSaved()[KEY].plays, 2);
+    assert.deepEqual(waits, [30_000, 2000]);
+    for (const choose of [(m) => m.recordDrop(KEY, 60, { manual: true }), (m) => m.removeDropNear(KEY, 60)]) {
+      choose(open(file));
+      assert.equal(waits.pop(), 2000);
+    }
+  });
+
+  test('every kind of change reaches the file, also in a song that was saved before', () => {
+    const memory = open(file);
+    const other = 'q"uote|title|100';
+    const after = (change) => { change(); memory.flush(); return readSaved(); };
+    after(() => { memory.addPlay(other); memory.addPlay(KEY); });
+    assert.equal(after(() => memory.recordTempo(KEY, 128))[KEY].bpm, 128);
+    assert.equal(after(() => memory.recordDrop(KEY, 30))[KEY].drops.length, 1);
+    assert.deepEqual(after(() => memory.removeDropNear(KEY, 30))[KEY].rejected, [30]);
+    assert.equal(after(() => memory.saveMap(KEY, { drops: [], coverage: 1 }))[KEY].map.coverage, 1);
+    assert.equal(after(() => memory.setSystem(KEY, 'club'))[KEY].system, 'club');
+    const saved = after(() => memory.setSystem(KEY, null));
+    assert.equal(saved[KEY].system, null);
+    assert.equal(saved[other].plays, 1);
   });
 
   test('flush writes pending changes immediately', () => {

@@ -1,8 +1,7 @@
 import fs from 'node:fs';
-import path from 'node:path';
+import { LateFile, SAVE_SOON_MS } from '../files/late-file.js';
 
 const MAX_SONGS = 2000;
-const SAVE_DELAY_MS = 2000;
 const MERGE_SECONDS = 0.75;
 const REJECT_BLOCK_SECONDS = 1;
 const REJECT_REMOVE_SECONDS = 3;
@@ -16,12 +15,13 @@ export class SongMemory {
   #file;
   #now;
   #songs = new Map();
-  #dirty = false;
-  #timer = null;
+  #texts = new Map(); // each song as saved, so that a save only has to write out the songs that changed
+  #saved;
 
   constructor(file, { now = Date.now } = {}) {
     this.#file = file;
     this.#now = now;
+    this.#saved = new LateFile(file, () => this.#text());
     this.#load();
   }
 
@@ -40,7 +40,7 @@ export class SongMemory {
       near.at = (near.at * near.seen + position) / (near.seen + 1);
       near.seen += 1;
     }
-    this.#markDirty();
+    this.#changed(manual);
   }
 
   removeDropNear(key, position) {
@@ -48,7 +48,7 @@ export class SongMemory {
     const song = this.#touch(key);
     song.drops = song.drops.filter((drop) => Math.abs(drop.at - position) > REJECT_REMOVE_SECONDS);
     song.rejected = [...song.rejected, position].slice(-MAX_REJECTS);
-    this.#markDirty();
+    this.#changed(true);
   }
 
   saveMap(key, map) {
@@ -56,7 +56,7 @@ export class SongMemory {
     const song = this.#touch(key);
     if (song.map && map.coverage < MAP_REPLACE_RATIO * song.map.coverage) return;
     song.map = map;
-    this.#markDirty();
+    this.#changed();
   }
 
   setSystem(key, id) {
@@ -64,23 +64,24 @@ export class SongMemory {
       const song = this.#songs.get(key);
       if (!song || !song.system) return;
       song.system = null;
-      this.#markDirty();
+      this.#texts.delete(key);
+      this.#changed(true);
       return;
     }
     if (!isSystemId(id)) return;
     this.#touch(key).system = id;
-    this.#markDirty();
+    this.#changed(true);
   }
 
   recordTempo(key, bpm) {
     if (!Number.isFinite(bpm) || bpm <= 0) return;
     this.#touch(key).bpm = bpm;
-    this.#markDirty();
+    this.#changed();
   }
 
   addPlay(key) {
     this.#touch(key).plays += 1;
-    this.#markDirty();
+    this.#changed();
   }
 
   get(key) {
@@ -108,11 +109,7 @@ export class SongMemory {
   }
 
   flush() {
-    clearTimeout(this.#timer);
-    this.#timer = null;
-    if (!this.#dirty) return;
-    this.#write();
-    this.#dirty = false;
+    this.#saved.flush();
   }
 
   #load() {
@@ -131,17 +128,18 @@ export class SongMemory {
     fs.renameSync(this.#file, `${this.#file}.corrupt-${this.#now()}`);
   }
 
-  #write() {
-    fs.mkdirSync(path.dirname(this.#file), { recursive: true });
-    const temp = `${this.#file}.tmp`;
-    fs.writeFileSync(temp, JSON.stringify({ songs: Object.fromEntries(this.#songs) }));
-    fs.renameSync(temp, this.#file);
+  #text() {
+    for (const [key, song] of this.#songs) {
+      if (!this.#texts.has(key)) this.#texts.set(key, `${JSON.stringify(key)}:${JSON.stringify(song)}`);
+    }
+    return `{"songs":{${[...this.#songs.keys()].map((key) => this.#texts.get(key)).join(',')}}}`;
   }
 
   #touch(key) {
     const song = this.#songs.get(key) ?? { bpm: null, plays: 0, drops: [], rejected: [], map: null, lastUsed: 0 };
     song.lastUsed = this.#now();
     this.#songs.set(key, song);
+    this.#texts.delete(key);
     this.#evict(key);
     return song;
   }
@@ -154,19 +152,16 @@ export class SongMemory {
       .filter(([key]) => key !== keep)
       .sort((a, b) => Boolean(a[1].system) - Boolean(b[1].system) || a[1].lastUsed - b[1].lastUsed)
       .slice(0, excess);
-    for (const [key] of oldest) this.#songs.delete(key);
+    for (const [key] of oldest) {
+      this.#songs.delete(key);
+      this.#texts.delete(key);
+    }
   }
 
-  #markDirty() {
-    this.#dirty = true;
-    this.#timer ??= setTimeout(() => {
-      this.#timer = null;
-      try {
-        this.flush();
-      } catch {
-        this.#markDirty();
-      }
-    }, SAVE_DELAY_MS);
+  /** What the owner chose is saved soon; what the show learnt by itself can wait. */
+  #changed(chosen = false) {
+    if (chosen) this.#saved.changed(SAVE_SOON_MS);
+    else this.#saved.changed();
   }
 }
 

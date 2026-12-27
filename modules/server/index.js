@@ -48,6 +48,11 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
   const root = join(here, '..', '..');
   const version = readVersion(root);
   let removeMarker = () => {};
+  const saveAll = () => {
+    eventLog.flush();
+    store.flush();
+    memory?.flush?.();
+  };
   const store = loadStore(join(dataDir, 'settings.json'), { log });
   const listenPort = () => port ?? store.data.port;
   let boundPort = null;
@@ -169,7 +174,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
       return boundPort;
     },
     async start() {
-      removeMarker = writeShowMarker({ root, log });
+      removeMarker = writeShowMarker({ root, log, save: saveAll });
       try {
         await new Promise((resolve, reject) => {
           server.once('error', reject);
@@ -199,8 +204,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
       lyrics?.close();
       loop.stop();
       eventLog.stop();
-      memory?.flush?.();
-      store.flush();
+      saveAll();
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
       removeMarker();
