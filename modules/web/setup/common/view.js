@@ -31,6 +31,9 @@ export default `
     <p class="hint" id="lyrics-hint">Sends the title, artist, album and length to LRCLIB while this page is open.</p>
     <div class="with-reset"><label class="switch"><span class="switch-text">Also try lrcmux for lyrics</span><input type="checkbox" role="switch" id="lrcmux-switch" aria-describedby="lrcmux-hint"><span class="switch-track" aria-hidden="true"></span></label><span class="rhost" id="rh-lyricsFallback"></span></div>
     <p class="hint" id="lrcmux-hint">On by default. When LRCLIB has no timed words or is down, sends the song title and artist to lrcmux.</p>
+    <div class="with-reset"><p class="switch-text">Cover pictures from</p><span class="rhost" id="rh-coverSource"></span></div>
+    <div class="seg-group groove" id="cover-source" aria-describedby="cover-hint"></div>
+    <p class="hint" id="cover-hint">iTunes sends the song title and artist to Apple. Art Archive sends them to MusicBrainz. Player's own sends nothing.</p>
     <p class="switch-text" id="lyric-script-label">Lyrics letters</p>
     <div class="seg-group groove" id="lyric-script"></div>
     <p class="hint">Used when a song has both.</p>

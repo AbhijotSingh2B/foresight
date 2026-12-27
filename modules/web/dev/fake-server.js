@@ -81,7 +81,7 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
   const delay = { on: false, seconds: 1.5 };
   // The real strip's count while the (pretend) ESP32 is connected, else the preview strip chosen on the page.
   const preview = { perMetre: 30, metres: 1 };
-  const world = { teachSongs: false, lyrics: true, useUnconfirmed: false, lyricsScript: 'any', lyricsShift: 0, songShift: 0, lyricsFallback: true, systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, segments: [], timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
+  const world = { teachSongs: false, lyrics: true, useUnconfirmed: false, lyricsScript: 'any', lyricsShift: 0, songShift: 0, lyricsFallback: true, coverSource: 'itunes', systemSliders: {}, system: 'auto', remembered: false, genre: true, powerLimit: 0, segments: [], timing: { live: 0, delayed: 0 }, sync: { on: false, id: 0, start: 0, periodMs: 500, flashMs: 60, durationMs: 20_000 }, output: true, ledType: null, phone: false, strobe: false, blackout: false, burstUntil: 0, dropUntil: 0, forcedDrop: false, tapUntil: 0, tapBpm: null };
   const started = Date.now();
   let count = realCount;
   const segmentsInfo = (ledCount) => ({ list: world.segments, ledCount, showCount: world.segments.length ? world.segments.reduce((sum, s) => sum + s.length, 0) : ledCount, fits: true, read: world.segmentsRead ?? { busy: false, at: 0, source: '', skipped: [], error: '' } });
@@ -273,7 +273,8 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
       levels: { bass: Math.random(), low: Math.random(), mid: Math.random(), high: Math.random(), air: Math.random() },
       effect: moment === 'drop' ? 'strobe' : settings.effect === 'auto' ? 'pulse' : settings.effect,
       strobing,
-      song: { ...song, playing: player.playing, position: songAge, elapsed: songAge, duration: 90, seekable: player.seekable, canNext: true, canPrev: true },
+      covers: { source: world.coverSource },
+      song: { ...song, ...(song.art && world.coverSource !== 'player' && { cover: { source: world.coverSource, link: world.coverSource === 'itunes' ? 'https://music.apple.com/' : 'https://musicbrainz.org/' } }), playing: player.playing, position: songAge, elapsed: songAge, duration: 90, seekable: player.seekable, canNext: true, canPrev: true },
       refining: songAge < 4 && t > 90,
       previewStrip: { ...preview, count, real: esp },
       segments: segmentsInfo(count),
@@ -376,6 +377,7 @@ export function startFakeServer({ port = Number(process.env.PORT) || 4190, count
           else { world.songShift = message.ms; sendLyrics(); }
           break;
         case 'lyricsTiming': world.useUnconfirmed = Boolean(message.on); sendLyrics(); break;
+        case 'coverSource': world.coverSource = message.source; break;
         case 'lyricsFallback': world.lyricsFallback = Boolean(message.on); break;
         case 'lyricsScript': world.lyricsScript = message.script; break;
         case 'lyricsLookup': world.lyrics = Boolean(message.on); sendLyrics(); break;
