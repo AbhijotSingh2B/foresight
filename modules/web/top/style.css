@@ -35,3 +35,9 @@
   .brand { --logo: 3rem; }
   .notes { top: 4.5rem; right: 2.5rem; }
 }
+/* Room beside the controls: with a notice the strip's state goes, and with Delayed mode the notice is just its dot and number. */
+@media (min-width: 64rem) and (max-width: 90rem) {
+  .conn:has(~ .alert:not([hidden])) #conn-text { display: none; }
+  .conn:has(#delay-ind:not([hidden])) ~ .alert #notes-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 64rem) and (max-width: 76rem) { .top-end { gap: 0.625rem; } }

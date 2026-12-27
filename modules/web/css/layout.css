@@ -43,3 +43,9 @@
   .app .panels { position: absolute; inset: 0; pointer-events: none; }
   body[data-side="lyrics"] .app .art { justify-self: end; margin-inline-end: calc(50% + 2.5rem); }
 }
+
+/* A narrow PC window: words only, so the controls and the pads never lie over their neighbours. */
+@media (min-width: 64rem) and (max-width: 76rem) {
+  .app .buttons .icon, .app .pad .icon { display: none; }
+  .app .buttons button, .app .pad { padding-inline: 0.875rem; }
+}
