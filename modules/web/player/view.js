@@ -7,7 +7,7 @@ export default `
     <svg class="art-note on" aria-hidden="true" id="art-note" viewBox="0 0 100 100" focusable="false"><ellipse cx="37" cy="68" rx="9" ry="7.5"/><ellipse cx="65" cy="62" rx="9" ry="7.5"/><path d="M41 32 74 25v37h-5V38l-23 5v25h-5z"/></svg>
     <img class="art-img" id="art-a" alt="" decoding="async"><img class="art-img" id="art-b" alt="" decoding="async">
     <button type="button" class="art-again" id="art-again" aria-label="Get the cover again" title="Get the cover again">${icon('refresh')}</button>
-    <a class="art-mark" id="art-mark" target="_blank" rel="noopener noreferrer" aria-label="Cover from iTunes. Listen on Apple Music" title="Cover from iTunes. Listen on Apple Music" hidden><img src="badges/apple-music-icon.png" alt="" width="28" height="28"></a>
+    <a class="art-mark" id="art-mark" target="_blank" rel="noopener noreferrer" aria-label="Cover from iTunes. Listen on Apple Music" title="Cover from iTunes. Listen on Apple Music" hidden><img src="badges/apple-logo.png" alt="" width="18" height="22"></a>
   </div>
   <div class="credit" id="art-credit" hidden>
     <a class="credit-note" id="credit-note" target="_blank" rel="noopener noreferrer"></a>

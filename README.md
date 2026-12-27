@@ -155,7 +155,7 @@ Sound is never recorded or saved. Settings and song memory stay in the `data/` f
 Two things do go online, and each has its own switch in Setup:
 
 - **Genre:** the song's title and artist go to [MusicBrainz](https://musicbrainz.org/). Without it, Auto goes by sound alone.
-- **Covers:** for a sharper picture, the title and artist go to YouTube Music (the default, unofficially: Google gets them) and, when it has no match, to Apple's iTunes Search; a cover from iTunes carries the Apple Music icon linking to the song. **iTunes** alone in Setup leaves Google out. In Setup, **Cover pictures from** can instead use the Cover Art Archive (title and artist to MusicBrainz) or your player's own cover, which sends nothing.
+- **Covers:** for a sharper picture, the title and artist go to YouTube Music (the default, unofficially: Google gets them) and, when it has no match, to Apple's iTunes Search; a cover from iTunes carries a small Apple mark linking to the song. **iTunes** alone in Setup leaves Google out. In Setup, **Cover pictures from** can instead use the Cover Art Archive (title and artist to MusicBrainz) or your player's own cover, which sends nothing.
 - **Lyrics:** the title, artist, album and length go to [LRCLIB](https://lrclib.net/), and only while the page is open. If LRCLIB has no timed words or is down, the title and artist also go to [lrcmux](https://lrcmux.dev/). This is on by default and has its own switch, **Also try lrcmux for lyrics**.
 
 Phone control is off until you turn it on, and stays on through a restart of the show (not a stop). After that, anyone on your Wi-Fi can open the page unless you set a PIN.
