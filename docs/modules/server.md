@@ -28,6 +28,8 @@ Messages from page, all JSON:
 
 `state.delay` is `{ on, seconds, ready, active, input, output, problem }`; `active` is the delay in force (0 when off, not ready, or the helper died). The setting is saved in `settings.json` (`delay`, default off, 1.5 s) and sent to the audio at start. `hello` is unchanged.
 
+**Show loop.** `show-loop.js` runs the 40 frames a second and joins the parts in `loop/`: `controls.js` (what the page reads and sets; `ShowLoop` extends it), `heard.js` (Delayed mode: the lag, and events waiting to be heard), `song-hints.js` (coming drops, what song memory learns), `output.js` (which strip, power limit, bytes out), `guard.js` (a part that fails is logged, the show carries on).
+
 ### Delayed mode (show side)
 
 The analyser hears the music `d` seconds before the listener does. `ShowLoop` feeds it at once but draws each frame for the moment being heard, `now - d`, so the show knows what is coming (`server/lookahead.js`):
