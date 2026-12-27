@@ -149,9 +149,9 @@ def icon_rows(size, samples):
     return solid_rows(size, samples) if size < 56 else rasterise(mark_dots(), size, size, samples)
 
 
-def photo_rows(size):
+def photo_rows(size, samples=3):
     """Rows of '#rrggbb' for tkinter's PhotoImage.put, the mark on the window's dark background."""
-    rows = icon_rows(size, 3)
+    rows = icon_rows(size, samples)
     out = []
     for row in rows:
         line = []
