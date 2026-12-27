@@ -54,7 +54,7 @@ test('lyrics: sent on joining and on change, looked up only with a page open, sw
     assert.equal(pc.json.at(-1).type, 'lyrics');
     hub.broadcastState();
     assert.equal(lyrics.asked, 1);
-    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, fallback: undefined, script: 'any', shift: 0 });
+    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, script: 'any', shift: 0 });
     lyrics.emit('change', { key: 'a', status: 'none', lines: [], plain: [] });
     assert.deepEqual(phone.json.at(-1), { type: 'lyrics', key: 'a', status: 'none', lines: [], plain: [] });
     phone.say({ type: 'lyricsLookup', on: false });
@@ -83,7 +83,7 @@ test('lyrics letters and unconfirmed timing: any page may set them, the letters 
     phone.say({ type: 'lyricsScript', script: 'roman' });
     assert.deepEqual([timing, lyrics.script, store.data.lyricsScript, store.saved], [[true], 'roman', 'roman', 1]);
     hub.broadcastState();
-    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, fallback: undefined, script: 'roman', shift: 0 });
+    assert.deepEqual(phone.json.at(-1).lyrics, { on: true, script: 'roman', shift: 0 });
   } finally {
     hub.close();
     loop.stop();
