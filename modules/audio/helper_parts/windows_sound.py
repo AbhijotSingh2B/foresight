@@ -1,4 +1,5 @@
 """Asks Windows about its sound devices. Read-only: nothing here changes a setting."""
+from .devices import CABLE_CAPTURE_NAME
 
 
 def mm_devices():
