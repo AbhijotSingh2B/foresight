@@ -141,7 +141,7 @@ export function createApp({ modules, dataDir, roots = moduleRoots(join(here, '..
     log,
   });
   const guest = guestPort === null ? null : new GuestStrip({ Simulator: modules.leds.Simulator, settings: () => loop.stripSettings, port: guestPort, log });
-  const services = new Services({ loop, audio, airplay, phone, store, log });
+  const services = new Services({ loop, audio, airplay, phone, covers, store, log });
   const setup = new Setup({ store, loop, device, speakers, airplay, phone, services, log });
   hub = new LiveHub({ loop, phone, guest, airplay, speakers, setup, services, ledTypes: modules.leds.LED_TYPES, eventLog, log, version, lyrics, covers, store });
   const server = makeServer('loopback', loopbackHosts);

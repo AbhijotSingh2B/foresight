@@ -1,7 +1,7 @@
 """Foresight: one small window to start, stop and watch the whole show.
 
 It starts the show for you when it is not running, has Start / Stop / Restart / Open page for the show itself, and
-below that the connected services (AirPlay, audio helper, ESP32 stream, phone remote, genre lookup), each with its own
+below that the connected services (AirPlay, audio helper, ESP32 stream, phone remote, genre lookup, sharper covers), each with its own
 Start / Stop / Restart.
 
 Plain tkinter and the standard library only (no packages): run it with the same Python the audio helper uses.

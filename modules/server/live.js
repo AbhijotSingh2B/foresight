@@ -2,6 +2,7 @@ import { WebSocketServer } from 'ws';
 import { TIMING_RANGE } from './lookahead.js';
 import { clientAddress, hostAllowed, originMatchesHost } from './access.js';
 import { MAX_MESSAGE_BYTES, parseMessage } from './messages.js';
+import { setCoverSource } from './cover-setting.js';
 
 const OPEN = 1;
 const MAX_MESSAGES_PER_SECOND = 100;
@@ -235,11 +236,7 @@ export class LiveHub {
 
   #setCoverSource(source) {
     if (!this.covers) return;
-    this.covers.source = source;
-    if (this.store) {
-      this.store.data.coverSource = source;
-      this.store.save();
-    }
+    setCoverSource(this.covers, this.store, source);
     this.broadcastState();
   }
 
