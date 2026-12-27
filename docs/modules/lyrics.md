@@ -8,5 +8,5 @@ Finds a song's words at LRCLIB (free, no account), sending title, artist, album 
 - `status`: `timed`, `plain`, `instrumental`, `none`, `loading`, `off`, `error`.
 - `shiftSong(ms)` saves this song's delay; `current().shift` gives it.
 - `unconfirmed` is that other timing, sent beside plain words.
-- `lrc.js` reads timed text, `match.js` decides whether a result is the same song, `answer.js` picks what to show, `script.js` tells the letters.
+- `lrc.js` reads timed text, `match.js` decides whether a result is the same song, `answer.js` picks what to show, `script.js` tells the letters and spots garbled text (passed over).
 - Tests: `node --test modules/lyrics/tests/lyrics.test.js`.
