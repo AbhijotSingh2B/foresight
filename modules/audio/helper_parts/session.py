@@ -6,6 +6,7 @@ import time
 from . import wire
 from .wire import stop
 from .samples import to_mono
+from .delay_line import PASSTHROUGH_SECONDS
 from .windows_sound import default_render_id
 from .devices import CableMissing, cable_endpoint_id, clean_endpoints, same_device
 
@@ -26,6 +27,11 @@ IDLE_SLEEP = 0.01       # the capture delivers a chunk every 10 ms, so waking mo
 DEVICE_CHECK_EVERY = 2.0
 MUTE_CHECK_EVERY = 5.0   # while the cable is silent: how often to ask Windows whether it is muted
 CABLE_MUTED = 'Windows has CABLE Output muted, so the show and your speakers get silence. Unmute it in Windows sound settings, Recording.'
+
+
+# With the delay off and speakers chosen, the show hears the cable, before the cushion. The lights are timed for a
+# cushion of 40 ms, so the show's samples wait for the rest of it.
+SHOW_HOLD_SECONDS = PASSTHROUGH_SECONDS - 0.04
 
 
 class Session:
@@ -58,6 +64,7 @@ class Session:
         self.announced = None
         self.clock_start = 0.0
         self.sent = 0
+        self.held = None   # samples waiting for the show (see hold_back)
         self.last_data = 0.0
         self.audible = {'cable': 0.0, 'loop': 0.0}
         self.last_audible = time.monotonic()
@@ -81,6 +88,17 @@ class Session:
     def emit_samples(self, samples):
         wire.send(2, samples.tobytes())
         self.sent += len(samples)
+
+    def hold_back(self, samples, rate):
+        """As many samples as came in, but from SHOW_HOLD_SECONDS ago. Straight through with the delay on."""
+        if self.active != 'cable' or self.settings.on:
+            self.held = None
+            return samples
+        if self.held is None:
+            self.held = array.array('f', bytes(4 * int(SHOW_HOLD_SECONDS * rate)))
+        waiting = self.held + samples
+        self.held = waiting[len(samples):]
+        return waiting[:len(samples)]
 
     def report(self):
         """Tell node what the delay is doing; only when something changed."""
@@ -286,7 +304,7 @@ class Session:
                             wire.send_json(type='status', state='audible')
                 self.choose(now)
                 if name == self.active:
-                    self.emit_samples(to_mono(raw, source.channels))
+                    self.emit_samples(self.hold_back(to_mono(raw, source.channels), source.rate))
                     self.last_data = now
         return got
 

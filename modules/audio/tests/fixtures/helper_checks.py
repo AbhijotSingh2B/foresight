@@ -155,6 +155,28 @@ def logic():
     sess.drain(time.monotonic())
     check('only loopback samples go out when off (one 480-frame chunk)', samples_sent() == 480, samples_sent())
 
+    # delay off with chosen speakers: the show hears the cable, held back by what the cushion grew by, so the lights
+    # keep their old place (40 ms before the sound); not one sample more or fewer
+    sess, cable, loop, st, ident = make()
+    st.set_speakers([{'name': 'Kitchen'}])
+    sess.choose(time.monotonic())
+    heard = array.array('f')
+    wire.send = lambda kind, payload: heard.frombytes(payload)
+    level = 0.0
+    for _ in range(20):
+        level += 0.01
+        cable.sound(level)
+        sess.drain(time.monotonic())
+    ahead = delay_line.PASSTHROUGH_SECONDS - next(i for i, v in enumerate(heard) if v > 0) / 48000
+    check('chosen speakers: the lights stay 40 ms before the sound', abs(ahead - 0.04) < 1e-6, ahead)
+    check('chosen speakers: every sample arrives, in order', len(heard) == 20 * 480 and list(heard) == sorted(heard), len(heard))
+    st.apply(True, 1.0)
+    cable.sound(0.9)
+    sess.drain(time.monotonic())
+    check('delay on: nothing is held back', abs(heard[-480] - 0.9) < 1e-6 and len(heard) == 21 * 480, heard[-480])
+    wire.send = lambda kind, payload: sent.append({'type': 'samples', 'n': len(payload) // 4})
+    sess, cable, loop, st, ident = make()
+
     # a user who plays straight to the speakers is never deaf with the delay off
     sent.clear()
     loop.sound()
@@ -492,6 +514,33 @@ def drift(seconds):
     return worst, results
 
 
+def uneven():
+    """Delay off on a busy PC, with the callback times measured on 27 Dec 2026: the speakers ask for 30 ms of sound
+    after 15 to 47 ms, and capture is held up for 40 ms now and then and then comes in a burst (nothing is lost)."""
+    rate, rnd = 48000, random.Random(3)
+    events, t, hold = [], 0.0, 0.0
+    for k in range(6000):
+        t = k * 0.01 + rnd.uniform(0, 0.003)
+        if rnd.random() < 0.004:
+            hold = t + 0.04
+        events.append((max(t, hold), 0))
+    t = 0.0
+    while t < 59:
+        for gap in (0.015, 0.028, 0.047):
+            t += gap
+            events.append((t, 1))
+    line = delay_line.DelayLine(rate, 1, delay_line.PASSTHROUGH_SECONDS)
+    missing = 0
+    for t, reading in sorted(events):
+        if not reading:
+            line.write(b'\x01' * 480)
+        else:
+            chunk = line.read(1440)
+            missing += chunk.count(0) if t > 1 else 0
+    check('uneven callbacks: no gaps in the sound', missing == 0 and line.underruns == 0, (missing / 48, line.underruns))
+    return {'missingMs': missing / 48, 'underruns': line.underruns}
+
+
 def stalls():
     """The capture side hiccups (a busy PC): for a while no chunks arrive and the sound in that time is lost,
     then capture carries on in real time. The output clock keeps running. Counts silent stretches (breaks)
@@ -618,7 +667,7 @@ def speakers():
     cable.feed(bytes(960 * 8))
     check('sound is fed to every line once', all(l.written == 960 for l in lines.values()))
     st.set_speakers([{'name': 'Speakers (Realtek(R) Audio)', 'delayMs': 0}, {'name': 'Bluetooth Speaker (Hands-Free)', 'delayMs': 300}])
-    check('alignment changes live', lines['Bluetooth Speaker (Hands-Free)'].target == int((0.04 + 0.3) * rate) or abs(lines['Bluetooth Speaker (Hands-Free)'].target - (0.04 + 0.3) * rate) < 2, lines['Bluetooth Speaker (Hands-Free)'].target)
+    check('alignment changes live', lines['Bluetooth Speaker (Hands-Free)'].target == int((delay_line.PASSTHROUGH_SECONDS + 0.3) * rate) or abs(lines['Bluetooth Speaker (Hands-Free)'].target - (delay_line.PASSTHROUGH_SECONDS + 0.3) * rate) < 2, lines['Bluetooth Speaker (Hands-Free)'].target)
     st.apply(True, 1.5)
     check('delayed mode adds to every line', abs(lines['Speakers (Realtek(R) Audio)'].target - 1.5 * rate) < 2 and abs(lines['Bluetooth Speaker (Hands-Free)'].target - 1.8 * rate) < 2)
     check('statuses', [s['state'] for s in cable.states] == ['playing', 'playing'])
@@ -746,6 +795,8 @@ if __name__ == '__main__':
         clean_exit()
     elif mode == 'line':
         line()
+    elif mode == 'uneven':
+        extra = {'detail': uneven()}
     elif mode == 'stalls':
         extra = {'detail': stalls()}
     elif mode == 'drift':

@@ -3,7 +3,9 @@ import threading
 
 from .samples import reshape
 
-PASSTHROUGH_SECONDS = 0.04
+# With the delay off. The speakers ask for 30 ms of sound after anything from 15 to 47 ms, and a busy PC holds capture
+# up for a moment too: 40 ms ran dry up to 14 times in 10 s, 80 ms does not.
+PASSTHROUGH_SECONDS = 0.08
 MIN_SECONDS, MAX_SECONDS = 0.5, 3.0
 # Drift control (see DelayLine): act on a smoothed fill, one frame at a time.
 TOLERANCE_SECONDS = 0.003
