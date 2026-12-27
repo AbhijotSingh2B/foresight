@@ -30,6 +30,7 @@ import esp32_check  # noqa: E402
 import logo  # noqa: E402
 import scroll_view  # noqa: E402
 import services_view  # noqa: E402
+import refresh_view  # noqa: E402
 import widgets  # noqa: E402
 from live_socket import WebSocket, window_title  # noqa: E402
 from theme import ACCENT, BAD, BG, EDGE, MUTED, PANEL, TEXT  # noqa: E402
@@ -137,6 +138,8 @@ class ScanSchedule:
 
     def __init__(self):
         self.connected = None
+        self.looked = True  # False from look_now() until a look that began after it is done
+        self._asked = self._fresh = False
         self._wake = threading.Event()
 
     def link(self, connected):
@@ -147,8 +150,41 @@ class ScanSchedule:
     def ask(self):
         self._wake.set()
 
+    def look_now(self):
+        self.looked, self._asked = False, True
+        self.ask()
+
+    def begin(self):
+        self._fresh, self._asked = self._asked, False
+
+    def end(self):
+        if self._fresh:
+            self.looked = True
+
     def wait(self):
         self._wake.wait(self.CONNECTED_S if self.connected else self.WAITING_S)
+        self._wake.clear()
+
+
+class Link:
+    """What Refresh and the listener share about the connection to the show."""
+
+    def __init__(self):
+        self.answered = True
+        self._renew = False
+        self._wake = threading.Event()
+
+    def renew(self):
+        self.answered, self._renew = False, True
+        self._wake.set()
+
+    def renewing(self):
+        """True once after renew(): the connection ended because Refresh wants a new one."""
+        renew, self._renew = self._renew, False
+        return renew
+
+    def pause(self, seconds):
+        self._wake.wait(seconds)
         self._wake.clear()
 
 
@@ -281,10 +317,12 @@ def run_window(host, port, autostart=True):
     mark = tk.Label(header, bd=0, bg=BG)
     mark.pack(side='left', padx=(0, 10))
     draw_logo(mark)
+    refresh_at = ttk.Frame(header)
+    refresh_at.pack(side='right', anchor='n')
     heading = ttk.Frame(header)
     heading.pack(side='left', fill='x', expand=True)
     ttk.Label(heading, text='Foresight', font=('Segoe UI', 14, 'bold')).pack(anchor='w')
-    top = ttk.Label(heading, text='Looking for the show...', wraplength=470)
+    top = ttk.Label(heading, text='Looking for the show...', wraplength=400)
     top.pack(anchor='w')
     playing = ttk.Label(heading, text='', style='Muted.TLabel')
     playing.pack(anchor='w')
@@ -375,7 +413,7 @@ def run_window(host, port, autostart=True):
 
     service_rows = services_view.ServicesView(inner, lambda id_, verb: send(id_, verb), {'esp32': ('Troubleshoot', troubleshoot)})
     inbox = queue.Queue()
-    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'seen': False, 'since': time.time(), 'stopped_by_user': False, 'pending': None, 'shows': [], 'scanned': False, 'needs': None, 'problem': None, 'wled': {}}
+    state = {'ws': None, 'services': None, 'alive': True, 'started': False, 'seen': False, 'version': '', 'since': time.time(), 'stopped_by_user': False, 'pending': None, 'shows': [], 'scanned': False, 'needs': None, 'problem': None, 'wled': {}}
 
     def send(service_id, action):
         ws = state['ws']
@@ -420,7 +458,7 @@ def run_window(host, port, autostart=True):
         state['stopped_by_user'] = False
         state['problem'] = None
         settle()
-        top.config(text='The show is running.', foreground=TEXT)
+        top.config(text='The show is running.' + (f" Version {state['version']}." if state['version'] else ''), foreground=TEXT)
         refresh_buttons()
 
     def lost(message):
@@ -446,6 +484,20 @@ def run_window(host, port, autostart=True):
             loading_on()
             background(lambda: start_show(port))
 
+    link = Link()
+
+    def look_again():
+        """Asks the show for everything anew by connecting again; or, without a connection, tries one at once."""
+        link.renew()
+        if state['ws']:
+            state['ws'].close()
+
+    refresh = refresh_view.Refresh(refresh_at, [
+        (look_again, lambda: link.answered),
+        (scans.look_now, lambda: scans.looked),
+        (needs.check, lambda: not needs.busy),
+    ])
+
     def listen():
         while state['alive']:
             try:
@@ -468,19 +520,25 @@ def run_window(host, port, autostart=True):
                             inbox.put(('now', line))
                     if message.get('type') in ('hello', 'setup') and message.get('setup') is not None:
                         state['services'] = message['setup'].get('services', [])
+                        state['version'] = str(message.get('version') or state['version']).split('+')[0]
+                        link.answered = True
                         inbox.put(('paint', None))
             except Exception as err:  # never let the listener die: the show may restart at any moment
                 if not isinstance(err, (OSError, ConnectionError, ValueError)):
                     log('listener: ' + traceback.format_exc())
             state['ws'] = None
+            if link.renewing():
+                continue  # closed by Refresh: connect again at once, without calling the show lost
             scans.link(False)
             if state['alive']:
                 inbox.put(('lost', 'The show is not running (or is restarting). Waiting for it.'))
-                time.sleep(2)
+                link.answered = True  # no show is an answer too
+                link.pause(2)
 
     def drain():
         try:
             needs.pump()
+            refresh.tick()
             while True:
                 kind, value = inbox.get_nowait()
                 if kind == 'paint':
@@ -506,11 +564,13 @@ def run_window(host, port, autostart=True):
 
     def scan_shows():
         while state['alive']:
+            scans.begin()
             shows = find_shows()
             state['scanned'] = True
             if json.dumps(shows, sort_keys=True) != json.dumps(state['shows'], sort_keys=True):
                 state['shows'] = shows
                 inbox.put(('shows', None))
+            scans.end()
             scans.wait()
 
     root.bind('<FocusIn>', lambda e: scans.ask() if e.widget is root else None, add='+')

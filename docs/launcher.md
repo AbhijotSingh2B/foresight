@@ -13,6 +13,10 @@ The checklist's "Make shortcuts" button sends `setupShortcuts` (PC page only); t
 - Foresight writes problems and open/close lines to %TEMP%\light-show-controller.log (pythonw has no console).
 - Foresight starts the show with no console window (output in %TEMP%\light-show.log) and detached, so closing Foresight leaves it running; use Light show.bat to see the console. The Desktop shortcut targets pythonw.exe directly (no cmd window). Dark theme, dark title bar on Windows 10/11.
 
+**Refresh** (top right, `launcher/refresh_view.py`) checks everything again now: it connects to the show anew (running or not, version, what is playing, services), looks for other shows, and runs the "What the show needs" check. It says "Checking..." while it works and "Checked 14:02:10" after. It only looks: it never starts, stops or restarts anything. After an update, close Foresight and open it again to get its new version; Refresh does not do that.
+
+Foresight starts the show by itself only when it found none since it was opened. A show that was running and got stopped (here, on the page or from the tray icon) stays stopped.
+
 Foresight asks before Stop show and Restart show (they cut the lights and the phone's AirPlay). A pressed show button says "Working...", every show button is locked, and the status line says what is happening ("Stopping the show...", "Starting the show...") until the show answers; the window then reads "The show is stopped. Press Start show." after a stop you asked for. It also shows what is playing, and clearer hover and pressed colours.
 
 The window scrolls: mouse wheel (it glides), the bar on the right, or the arrow and page keys. The bar only shows when it is needed.
