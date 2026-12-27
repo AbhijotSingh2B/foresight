@@ -18,7 +18,7 @@ import webbrowser
 from ctypes import wintypes
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from live_socket import WebSocket  # noqa: E402
+from live_socket import WebSocket, window_title  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOST = '127.0.0.1'
@@ -302,7 +302,7 @@ class Tray:
         webbrowser.open(f'http://{HOST}:{self.port}/')
 
     def open_foresight(self):
-        window = user32.FindWindowW('TkTopLevel', 'Foresight')
+        window = user32.FindWindowW('TkTopLevel', window_title(self.port))
         if window:
             user32.ShowWindow(window, 9)
             user32.SetForegroundWindow(window)

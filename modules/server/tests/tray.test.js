@@ -77,11 +77,12 @@ test('a visit reads the state and passes a choice on', { skip }, async () => {
   }
 });
 
-test('the tray does not count as an open page, so no lyrics are looked up for it', () => {
+test('the tray does not count as an open page, so no lyrics or covers are looked up for it', () => {
   const ctx = makeLoop();
   const asked = [];
   const lyrics = { on() {}, song: (song) => asked.push(song), current: () => ({}) };
-  const hub = new LiveHub({ loop: ctx.loop, phone: { info: () => ({}) }, ledTypes: {}, lyrics, stateEveryMs: 1e6 });
+  const covers = { source: 'itunes', on() {}, song: (song) => asked.push(song), current: () => null };
+  const hub = new LiveHub({ loop: ctx.loop, phone: { info: () => ({}) }, ledTypes: {}, lyrics, covers, stateEveryMs: 1e6 });
   const join = (page) => hub.attach({ readyState: 1, on() {}, send() {}, ping() {}, terminate() {}, close() {} }, { kind: 'loopback', address: 'here', page });
   try {
     join(false);
@@ -89,7 +90,7 @@ test('the tray does not count as an open page, so no lyrics are looked up for it
     assert.equal(asked.length, 0);
     join(true);
     hub.broadcastState();
-    assert.equal(asked.length, 1);
+    assert.equal(asked.length, 2);
   } finally {
     hub.close();
     ctx.loop.stop();

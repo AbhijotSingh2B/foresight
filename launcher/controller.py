@@ -31,7 +31,7 @@ import logo  # noqa: E402
 import scroll_view  # noqa: E402
 import services_view  # noqa: E402
 import widgets  # noqa: E402
-from live_socket import WebSocket  # noqa: E402
+from live_socket import WebSocket, window_title  # noqa: E402
 from theme import ACCENT, BAD, BG, EDGE, MUTED, PANEL, TEXT  # noqa: E402
 
 
@@ -259,7 +259,7 @@ def run_window(host, port, autostart=True):
     except Exception as err:
         log(f'taskbar identity not set: {err}')
     root = tk.Tk()
-    root.title('Foresight')
+    root.title(window_title(port))
     root.geometry('630x600')
     root.minsize(560, 320)
     apply_dark(root, ttk)

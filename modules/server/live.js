@@ -108,7 +108,7 @@ export class LiveHub {
     this.eventLog?.state(state);
     if (this.lyrics) {
       state.lyrics = { on: this.lyrics.enabled, fallback: this.lyrics.fallback, script: this.lyrics.script, shift: this.store?.data.lyricsShift ?? 0 };
-      if ([...this.clients].some((client) => client.page)) this.lyrics.song(state.song); // looked up only while a page is open to show them
+      if (this.pageOpen) this.lyrics.song(state.song); // looked up only while a page is open to show them
     }
     if (this.covers) this.#addCover(state);
     const forLocal = JSON.stringify({ ...state, phone: this.phone.info(true), airplay: this.airplay?.info() ?? null, speakers: this.speakers?.info() ?? null });
@@ -117,9 +117,14 @@ export class LiveHub {
   }
 
   /** Puts the sharper cover in place of the player's, once there is one; until then the player's shows. */
+  /** Whether a page is open; the tray icon's short visits do not count. */
+  get pageOpen() {
+    return [...this.clients].some((client) => client.page);
+  }
+
   #addCover(state) {
     state.covers = { source: this.covers.source };
-    if (this.clients.size > 0) this.covers.song(state.song);
+    if (this.pageOpen) this.covers.song(state.song);
     const cover = this.covers.current();
     if (cover && cover.key === state.song?.key) state.song = { ...state.song, art: cover.art, cover: { source: cover.source, link: cover.link } };
   }

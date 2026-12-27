@@ -5,6 +5,11 @@ import socket
 import struct
 
 
+def window_title(port):
+    """The title of the Foresight window, which the tray icon finds it by. The usual port is left out."""
+    return 'Foresight' if port == 4100 else f'Foresight (port {port})'
+
+
 class WebSocket:
     """The least web socket client needed: text frames in and out, binary frames skipped, pings answered."""
 
