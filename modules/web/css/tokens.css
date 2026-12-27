@@ -47,8 +47,12 @@
   --quiet: color-mix(in srgb, var(--ink) var(--quiet-share), transparent);
   --quiet-share: 54%;
 
-  --font: "Noto Gurmukhi Web", "Noto Devanagari Web", -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-large: "Noto Gurmukhi Web", "Noto Devanagari Web", -apple-system, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  /* The system font comes first: older Safari places every line by the first font, even one without these letters,
+     and the Noto fonts would lift the text in buttons. Only song text (titles, artists, lyrics) starts with Noto. */
+  --font: -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "Noto Gurmukhi Web", "Noto Devanagari Web", system-ui, sans-serif;
+  --font-large: -apple-system, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Noto Gurmukhi Web", "Noto Devanagari Web", system-ui, sans-serif;
+  --font-song: "Noto Gurmukhi Web", "Noto Devanagari Web", var(--font);
+  --font-song-large: "Noto Gurmukhi Web", "Noto Devanagari Web", var(--font-large);
   --font-code: ui-monospace, "SF Mono", Consolas, monospace;
 
   --radius-art: 0.875rem;

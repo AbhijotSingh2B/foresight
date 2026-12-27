@@ -29,6 +29,7 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 - Colours: black and white. `--main` (black or white) fills what is chosen or pressed; `--accent` (pink) is only for live or switched-on things: switches, ticks, the beat, the countdown, pressed pads, focus, and the logo. Setup can change the accent (`core/cover-colours.js` keeps it at 4.5:1, tested); the cover never colours a control.
 - A button on the artwork (hover, keyboard, or a tap) gets the cover again.
 - Background (Setup, Page): **Cover and strip** or **Black and white** (also what shows without a cover). Cover and strip is a softened, still copy of the cover (`player/backdrop.js`, drawn once per song at 48 by 48) under the strip's colours rising from below (`strip/light.js`, 24 cells, 10 times a second, faint, smoothed so a strobe never flashes the page, clear where the strip is dark). `core/blur.js` makes both dark or pale enough for text (`LIMIT`, tested). Nothing in the background moves by itself.
+- On a PC the cover takes the left half while the lyrics or a menu use the right (`css/layout.css`, `panels/style.css`), so neither covers the other.
 - The main page never scrolls: the artwork's row takes what the rest leaves over (`css/layout.css`).
 - Motion goes through `core/motion.js`: transform and opacity only.
 - Performance (`core/performance.js`), per device: Full (strip 40 times a second), Light (10, no animations), Auto (drops to Light after two bad 5 s checks in a row). A hidden page asks for no pictures.

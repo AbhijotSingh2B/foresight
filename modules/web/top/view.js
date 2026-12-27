@@ -1,7 +1,7 @@
 import { icon } from '../core/icons.js';
 
 export const bar = `
-  <h2 class="brand" role="img" aria-label="Foresight light show"></h2>
+  <h2 class="brand" role="img" aria-label="Foresight light show"><span class="brand-word"></span></h2>
   <div class="top-end">
     <p class="conn" role="status"><span id="conn-text">Connecting</span><span id="delay-ind" hidden></span></p>
     <button type="button" class="alert" id="notes-open" aria-expanded="false" aria-controls="notes" hidden><span id="notes-label"></span><span class="alert-count" id="notes-count" hidden></span></button>

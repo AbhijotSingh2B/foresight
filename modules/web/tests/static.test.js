@@ -80,3 +80,13 @@ test('fake server follows the contract and strobes at most 4 times a second', as
   ws.close();
   server.close();
 });
+
+test('page text starts with a system font: older Safari lifts every line when a font without these letters is first', () => {
+  const bundled = [...readFileSync(new URL('css/base.css', root), 'utf8').matchAll(/@font-face \{ font-family: "([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(bundled.length);
+  const tokens = readFileSync(new URL('css/tokens.css', root), 'utf8');
+  for (const token of ['--font', '--font-large']) {
+    const first = new RegExp(`${token}: ([^,;]+)`).exec(tokens)[1].replaceAll('"', '');
+    assert.ok(!bundled.includes(first), `${token} starts with ${first}`);
+  }
+});

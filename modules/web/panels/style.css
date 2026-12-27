@@ -27,7 +27,7 @@ body[data-side="panel"] .buttons { background: var(--track); box-shadow: none; }
   .buttons .icon { width: 1.125rem; height: 1.125rem; }
   @media (hover: hover) { .buttons button:hover:not([aria-pressed="true"]) { background: var(--hover); } }
   .buttons button[aria-pressed="true"] .icon { color: inherit; }
-  .pop { pointer-events: auto; position: absolute; left: calc(50% - 13.4375rem); right: auto; bottom: auto; top: 4.5rem; width: 26.875rem; margin: 0; max-height: calc(100% - 14rem); padding: 0 1.125rem 1rem; border-radius: var(--radius-pop); transform-origin: 50% 0; }
+  .pop { pointer-events: auto; position: absolute; left: calc(50% + 2.5rem); right: auto; bottom: auto; top: 4.5rem; width: min(26.875rem, 50% - 5rem); margin: 0; max-height: calc(100% - 13.25rem - var(--strip-height)); padding: 0 1.125rem 1rem; border-radius: var(--radius-pop); transform-origin: 0 0; }
   .pop-head { margin: 0 -1.125rem; padding: 1rem 1.125rem 0.75rem; touch-action: auto; }
   .pop::after { display: none; }
   .pop-head::before { display: none; }
