@@ -26,6 +26,18 @@ Ideas for the show, big and small. Nothing here is promised, and the order doesn
 - **Music played by the PC itself,** so the show knows the song exactly.
 - **Import a playlist** from YouTube or Spotify to learn songs before they're played. Check each service's terms first.
 
+## Updates from GitHub
+
+Foresight checks GitHub for a new version, says what changed, and installs it only after a yes. The owner's idea; not started.
+
+- Only real releases count: a version tag and a GitHub release with short notes, not every push.
+- Check when Foresight opens and at most once a day, plus a "Check now" button. It asks GitHub for the latest release and sends nothing about the user or their songs. A Setup switch turns it off.
+- Install: save first, keep the old version, put the new one in, restart while nothing is playing. If the show does not come up, go back to the old version by itself and say so. A "Go back" button does the same by hand.
+- `data/` (settings, songs, lyrics) is never touched. A new version that changes the settings format needs a way back.
+- Safety: only this project's own releases over https, with a checksum checked before anything is replaced. New packages go through the dependency card and its own yes.
+- Two cases: a git clone (fast-forward to the tag, refuse when files were changed) and a downloaded zip (swap folders).
+- Needs first: a release routine (version number, tag, notes) and one fixed install folder; today's live folder is a git worktree.
+
 ## Phone and page
 
 - Test the iPhone remote fully in Safari.
