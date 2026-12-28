@@ -8,9 +8,9 @@ const IDLE_COUNT = 30;
 const UNLIT = '#17181c';
 const WALL = '#0a0b0d';
 // How strong the near, middle and far glow are.
-const GLOW = { simple: [0.8, 0.7, 0.85], realistic: [0.9, 0.5, 0.5] };
+const GLOW = { simple: [0.8, 0.7, 0.85], realistic: [0.8, 0.3, 0.2] };
 // The Realistic bloom: circles on top of each other, [size for the LED's side, strength], that blur into one round halo.
-const HALO = [[2.1, 0.1], [1.6, 0.12], [1.15, 0.18], [0.8, 0.25]];
+const HALO = [[1.7, 0.06], [1.3, 0.08], [0.95, 0.12], [0.7, 0.16]];
 
 function makeCanvas() {
   return document.createElement('canvas');
