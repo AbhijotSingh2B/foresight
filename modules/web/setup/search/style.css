@@ -1,0 +1,25 @@
+/* The search box is as tall as Setup's Done button and as wide as the list below it. */
+.find { position: relative; display: flex; align-items: center; height: 2.25rem; }
+.find > .icon { position: absolute; left: 0.75rem; width: 1rem; height: 1rem; color: var(--dim); pointer-events: none; }
+.find > .find-box { width: 100%; height: 100%; min-height: 0; padding: 0 2.5rem 0 2.25rem; border-radius: var(--round); background: var(--soft); appearance: none; }
+.find-box::placeholder { color: var(--dim); opacity: 1; }
+.find-box::-webkit-search-cancel-button { display: none; }
+.find-key { position: absolute; right: 0.875rem; pointer-events: none; }
+.find-box:focus ~ .find-key, .find-key:has(+ .find-clear:not([hidden])) { display: none; }
+.find-clear { position: absolute; right: 0; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--dim); }
+.find-clear .icon { width: 0.875rem; height: 0.875rem; }
+#find-count { margin-bottom: 0.875rem; }
+.find-none { color: var(--dim); }
+.setup-area { grid-area: find; padding: 0.25rem 1.25rem 0.5rem; }
+.found { border-radius: var(--radius-small); animation: found 1800ms var(--ease); }
+@keyframes found { 0%, 70% { outline: 0.125rem solid var(--accent); outline-offset: var(--found-gap, 0.375rem); } 100% { outline: 0.125rem solid transparent; outline-offset: var(--found-gap, 0.375rem); } }
+.lyric-delay-menu.found { --found-gap: -0.125rem; border-radius: var(--radius-card); }
+@media (max-width: 63.99rem) { .setup-area .find { height: 2.75rem; } .find-key { display: none; } .find-clear { width: 2.75rem; height: 2.75rem; } }
+@media (min-width: 64rem) {
+  .setup-area { padding: 0.75rem 0.75rem 0.5rem; background: var(--side); }
+  .find-list.setup-rows { border-radius: var(--radius-card); background: var(--card); }
+  .find-list .setup-row { padding: 0.5rem 1rem; border-radius: 0; }
+  .find-list li + li { border-top: 0.0625rem solid var(--line); }
+  .find-list .setup-row > .icon { display: block; }
+}
+@media (hover: hover) { .find-list .setup-row:hover { background: var(--hover); } }

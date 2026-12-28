@@ -279,6 +279,16 @@ test('page against the fake server', async (t) => {
     assert.equal(sent.at(-1).action, 'seek');
     await until(() => rows.some((row) => row.classes.has('on')));
     assert.ok(rows.some((row) => row.classes.has('on')), 'one line is lit');
+    // Scrolling by hand stops the following and offers the way back.
+    const scroller = el('lyric-scroll');
+    scroller.dispatch('scroll');
+    assert.equal(el('lyric-back').hidden, true, 'the song moved it');
+    scroller.scrollTop += 300;
+    scroller.dispatch('scroll');
+    assert.deepEqual([el('lyric-back').hidden, el('lyrics').dataset.browse], [false, 'true']);
+    el('lyric-back').dispatch('click');
+    await until(() => el('lyric-back').hidden);
+    assert.deepEqual([el('lyric-back').hidden, el('lyrics').dataset.browse], [true, 'false']);
     el('buttons').children.find((b) => b.id === 'open-lyrics').dispatch('click');
     assert.equal(document.body.dataset.side, 'none');
   });

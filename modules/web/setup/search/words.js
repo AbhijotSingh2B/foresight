@@ -1,0 +1,23 @@
+// Words that mean about the same here: searching for one also finds the others. Add a line, or a word to one.
+export const SIMILAR = [
+  ['lyrics', 'words', 'text', 'karaoke', 'lrclib', 'lrcmux'],
+  ['flash', 'flashes', 'flashing', 'strobe', 'blink'],
+  ['brightness', 'bright', 'dim', 'dimmer'],
+  ['volume', 'loud', 'quiet'],
+  ['colour', 'colours', 'color', 'colors', 'theme', 'palette'],
+  ['style', 'effect', 'effects', 'system', 'pattern'],
+  ['dark', 'night', 'black', 'mode', 'appearance'],
+  ['delay', 'delayed', 'sync', 'timing', 'late', 'early', 'latency', 'offset', 'lag'],
+  ['phone', 'iphone', 'mobile', 'remote', 'qr'],
+  ['pin', 'password', 'code', 'security'],
+  ['speakers', 'speaker', 'output', 'bluetooth', 'headphones'],
+  ['tempo', 'bpm'],
+  ['power', 'current', 'amps', 'watts', 'milliamps'],
+  ['cover', 'artwork', 'picture', 'album', 'wallpaper'],
+  ['strip', 'led', 'leds', 'esp32', 'wled', 'ddp'],
+  ['segments', 'segment', 'parts', 'zones'],
+  ['microphone', 'mic'],
+  ['log', 'history', 'events', 'errors'],
+  ['performance', 'slow', 'fast', 'animations', 'battery'],
+  ['reset', 'default', 'defaults'],
+];

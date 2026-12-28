@@ -7,10 +7,10 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 | `css/` | `tokens.css` (every colour, size, duration), `base.css` (buttons, switches, sliders), `layout.css` (where pieces sit), `backdrop.css` (what lies behind the page) |
 | `core/` | Shared logic: socket, settings, theme, stage (what is open), motion, performance, icons, store |
 | `ui/` | Shared controls: segmented choice, sheet, slider, switch, toast |
-| `top/` `player/` `lyrics/` `strip/` `pads/` | One piece each. `lyrics/`: `follow.js` (which line, gaps), `dots.js`, `delay.js` (the delay menu) |
+| `top/` `player/` `lyrics/` `strip/` `pads/` | One piece each. `lyrics/`: `follow.js` (which line, gaps), `dots.js`, `scroll.js` (scrolling by hand and back to the song), `delay.js` (the delay menu) |
 | `waiting/` | In Delayed mode, counts down to when a pause, skip or jump is heard and lit |
 | `panels/` | The pop-ups, one folder each, and the button row |
-| `setup/` | Setup, one folder per group |
+| `setup/` | Setup, one folder per group; `setup/search/` is the search box |
 
 ## A piece
 `view.js` (fixed HTML), `index.js` (logic), `style.css` (look). `mount(ctx)` returns any of these hooks: `hello(m)`, `state(s)`, `message(m)`, `picture(buffer)`, `tick(now)`, `online(status)`, `stage(now, before)`, `width()`, `visible(on)`, `theme()`, `performance(light)`.
@@ -20,6 +20,8 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 - Colours, sizes, speeds: `css/tokens.css` only (a test refuses raw colours elsewhere).
 - Add a pop-up: copy `panels/_template`, add it to `PANELS` in `panels/index.js`. Button, sheet, motion, focus and closing come with it.
 - Add a Setup group: a folder in `setup/`, listed in `GROUPS` in `setup/index.js`.
+- In a group: `<section>` with an `h3`, then a `.box` holding one `.setting` per setting (its control, then its `.hint`).
+- Search reads the names on the page (`setup/search/catalogue.js`), so new settings and choices are found by themselves. Words with the same meaning: `setup/search/words.js`. Ctrl+K or / opens it.
 - A setting: `ctx.settings.bind(key, paint)`, `.edit(key, value)`, `.resettable(key, name, host)`.
 - Server text goes in with `setText`, never as HTML.
 - Notices: a small button in the top line says what is wrong and opens a card (`top/index.js`); nothing on the page moves for it. A lost connection opens the card by itself.
@@ -34,6 +36,7 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 - Motion goes through `core/motion.js`: transform and opacity only.
 - Performance (`core/performance.js`), per device: Full (strip 40 times a second), Light (10, no animations), Auto (drops to Light after two bad 5 s checks in a row). A hidden page asks for no pictures.
 - Strip looks: Dots draws on a dark bar in both modes (dim LEDs are lifted a little; Realistic is exact: dark boards across the whole bar (`strip/strip-art.js`), each LED lit as a whole); the older looks add light and keep a dark background.
+- Lyrics follow the song by setting the scroll position and playing the move as a transform. A scroll that the song didn't make pauses that for 5 s after the last one.
 - Lyrics position is the player's position minus `state.delay.active`.
 
 ## Try and test

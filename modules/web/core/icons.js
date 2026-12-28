@@ -18,6 +18,7 @@ const DRAWINGS = {
   drop: ['<path d="M12 4v14M5.500 12 12 18.500 18.500 12"/>'],
   check: ['<path d="m5 12.500 4.500 4.500L19 7"/>'],
   close: ['<path d="M6 6l12 12M18 6 6 18"/>'],
+  search: ['<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/>'],
   back: ['<path d="m15 5-7 7 7 7"/>'],
   next: ['<path d="m9 5 7 7-7 7"/>'],
   guide: ['<path d="M5 21V4M5 4h12l-2.500 4L17 12H5"/>'],

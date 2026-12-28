@@ -6,7 +6,7 @@ const LIMIT_MS = 10_000;
 
 export const delayText = (ms) => (ms ? `${Math.abs(ms / 1000).toFixed(2)} s ${ms > 0 ? 'later' : 'earlier'}` : 'On time');
 
-export function createLyricsDelay({ send }, box) {
+export function createLyricsDelay({ send }) {
   const toggle = $('lyric-delay');
   const menu = $('lyric-delay-menu');
   const values = { song: 0, all: 0 };
@@ -25,7 +25,6 @@ export function createLyricsDelay({ send }, box) {
   function open(on) {
     menu.hidden = !on;
     toggle.setAttribute('aria-expanded', String(on));
-    box.dataset.open = String(on);
   }
 
   toggle.addEventListener('click', () => open(menu.hidden));

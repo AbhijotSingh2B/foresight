@@ -5,6 +5,8 @@ import { createStage } from '../core/stage.js';
 import { FrameJudge, createPerformance } from '../core/performance.js';
 import { heardAt, lineAt, scriptLang, shown, whyNoLyrics, withGaps } from '../lyrics/follow.js';
 import { moved, orderOf } from '../panels/buttons.js';
+import { glideTime } from '../lyrics/scroll.js';
+import { search, typos } from '../setup/search/match.js';
 import { slices } from '../panels/colours/index.js';
 import { createDismissed } from '../core/dismissed.js';
 import { dotColour, ledsPerDot } from '../strip/dots.js';
@@ -133,4 +135,42 @@ test('long gaps get dots: the intro and a break, never a short pause or the end'
   assert.deepEqual(got.map((l) => [l.at, l.text, l.until]), [[0, '', 8], [8, 'a', undefined], [10, '', undefined], [12, 'b', undefined], [14, '', 30], [16, '', undefined], [30, 'c', undefined], [33, '', undefined]]);
   assert.equal(lines[0].at, 8, 'the lines given are left alone');
   assert.deepEqual(withGaps([{ at: 0, text: '' }, { at: 6, text: 'a' }])[0], { at: 0, text: '', until: 6 });
+});
+
+test('search forgives typos, unfinished words and other words for the same thing', () => {
+  const entries = [
+    { name: 'Find lyrics online', place: 'Common, Song info', about: 'Sends the title to LRCLIB' },
+    { name: 'Strobe pattern', place: 'Light details', about: 'Power, rhythm' },
+    { name: 'Power limit', place: 'Common, Power', about: '' },
+    { name: 'Speakers', place: 'Music sources', about: 'Plays on every ticked speaker' },
+    { name: 'Accent colour', place: 'Appearance', about: '' },
+    { name: 'Dark', place: 'Appearance', about: '', choice: true },
+    { name: 'Light', place: 'Appearance', about: '', choice: true },
+    { name: 'Light timing', place: 'Sound', about: '' },
+    { name: 'Delayed mode', place: 'Start here', about: 'Lines the lights up with the sound' },
+    { name: 'Tempo', place: 'Menu', about: '' },
+    { name: 'Every beat', place: 'Light details, Strobe pattern', about: '' },
+    { name: 'Ask for a PIN', place: 'Common, Phone remote', about: '' },
+  ];
+  const first = (query) => search(entries, query)[0]?.name;
+  assert.equal(first('lirics'), 'Find lyrics online');
+  assert.equal(first('words'), 'Find lyrics online', 'a similar word');
+  assert.equal(first('strobe patern'), 'Strobe pattern');
+  assert.equal(first('blutooth'), 'Speakers', 'a mistyped similar word');
+  assert.equal(first('color'), 'Accent colour');
+  assert.equal(first('power'), 'Power limit', 'the name counts more than the explanation');
+  assert.equal(first('dark mode'), 'Dark');
+  assert.equal(first('light mode'), 'Light');
+  assert.equal(first('bpm'), 'Tempo');
+  assert.equal(first('pi'), 'Ask for a PIN');
+  assert.deepEqual(search(entries, 'lyrics zebra'), [], 'every word has to fit');
+  assert.deepEqual([search(entries, '  '), search(entries, 'xqzw')], [[], []]);
+  assert.deepEqual([typos('strobe', 'strobe'), typos('stobre', 'strobe'), typos('', 'ab')], [0, 2, 2]);
+  assert.equal(typos('delya', 'delay'), 1, 'two letters swapped');
+});
+
+test('a far way back to the song takes longer, within reason', () => {
+  assert.equal(glideTime(0), 600);
+  assert.equal(glideTime(-400), 700);
+  assert.equal(glideTime(9000), 1100);
 });

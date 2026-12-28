@@ -6,7 +6,7 @@ const SHORTCUTS = {
   t: { tap: true },
 };
 
-const TEXT_INPUTS = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number']);
+export const TEXT_INPUTS = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number']);
 const SPACE_ACTIVATES = new Set(['BUTTON', 'A', 'SUMMARY']);
 const SPACE_ACTIVATING_INPUTS = new Set(['checkbox', 'radio', 'button', 'submit', 'reset']);
 

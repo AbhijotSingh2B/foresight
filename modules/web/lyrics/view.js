@@ -17,4 +17,5 @@ export default `
       <button type="button" class="b" id="lyric-delay-reset">Reset</button>
     </div>
   </div>
-  <ol class="lyric-track" id="lyric-track"></ol>`;
+  <div class="lyric-scroll" id="lyric-scroll" tabindex="0" role="group" aria-label="Words of the song"><ol class="lyric-track" id="lyric-track"></ol></div>
+  <button type="button" class="b primary lyric-back" id="lyric-back" hidden>Back to the song</button>`;

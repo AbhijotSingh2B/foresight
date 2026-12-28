@@ -1,10 +1,12 @@
-// The words beside the artwork (on a phone, in its place). The line being sung glides to the middle.
+// The words beside the artwork (on a phone, in its place). The line being sung glides to the middle, until someone
+// scrolls to look around (scroll.js).
 import { $, make, setText } from '../core/dom.js';
 import { loadView } from '../core/markup.js';
 import { enter, leave } from '../core/motion.js';
 import { createLyricsDelay } from './delay.js';
 import { dotsRow, fillDots } from './dots.js';
 import { heardAt, lineAt, scriptLang, shown, whyNoLyrics, withGaps } from './follow.js';
+import { createLyricScroll } from './scroll.js';
 import view from './view.js';
 
 const NEAR = 2; // lines shown before and after the current one
@@ -24,16 +26,26 @@ export function mount(ctx) {
   const box = $('lyrics');
   loadView(view, box);
   const track = $('lyric-track');
+  const scroller = $('lyric-scroll');
   const timing = $('lyric-timing');
   const tip = $('lyric-tip');
-  const shift = createLyricsDelay(ctx, box);
+  const shift = createLyricsDelay(ctx);
   let tipTimer = null;
   let lyrics = { key: null, status: 'none', lines: [], plain: [] };
   let songKey = null;
   let words = { status: 'none', lines: [], plain: [] }; // what is drawn
   let rows = []; // one element per line; null for a gap in the singing
   let current = null;
+  let middle = null; // the line in the middle
   let delay = null;
+
+  const scroll = createLyricScroll({
+    scroller,
+    track,
+    back: $('lyric-back'),
+    target: () => (middle ? middle.offsetTop + middle.offsetHeight / 2 - scroller.clientHeight / 2 : 0),
+    onBrowse: (on) => { box.dataset.browse = String(on); },
+  });
 
   const ready = () => lyrics.key === songKey && ['timed', 'plain'].includes(lyrics.status);
 
@@ -59,7 +71,10 @@ export function mount(ctx) {
     const button = make('button', 'lyric', text);
     button.type = 'button';
     button.addEventListener('click', () => {
-      if (ctx.playback.canSeek) ctx.playback.seekTo(at + (Number(delay?.active) || 0) + shift.total / 1000);
+      if (!ctx.playback.canSeek) return;
+      ctx.playback.seekTo(at + (Number(delay?.active) || 0) + shift.total / 1000);
+      follow();
+      scroll.resume();
     });
     row.append(button);
     return inItsLanguage(row, text);
@@ -75,15 +90,15 @@ export function mount(ctx) {
     rows = !ready() ? [] : timed ? words.lines.map((line) => (line.until ? dotsRow() : timedRow(line))) : words.plain.map(plainRow);
     offerTiming();
     track.replaceChildren(...rows.filter(Boolean));
-    track.style.transform = '';
     box.dataset.kind = words.status;
-    box.scrollTop = 0;
+    scroll.reset(timed);
     current = null;
+    middle = null;
     ctx.stage.setLyricsAvailable(rows.some(Boolean));
-    follow();
+    follow({ glide: false });
   }
 
-  function follow() {
+  function follow({ glide = true } = {}) {
     if (box.hidden || words.status !== 'timed' || !rows.length) return;
     const position = ctx.playback.position;
     const heard = position === null ? null : heardAt(position, delay, shift.total);
@@ -92,23 +107,22 @@ export function mount(ctx) {
     if (at === current) return;
     current = at;
     // In a gap nothing is lit, and the line before it stays in the middle.
-    let middle = Math.max(0, at);
-    while (middle > 0 && !rows[middle]) middle--;
-    if (!rows[middle]) middle = rows.findIndex(Boolean);
+    let line = Math.max(0, at);
+    while (line > 0 && !rows[line]) line--;
+    middle = rows[line] ?? rows.find(Boolean);
     const shown = rows.filter(Boolean);
-    const centre = shown.indexOf(rows[middle]);
+    const centre = shown.indexOf(middle);
     shown.forEach((row, i) => {
       row.dataset.near = String(Math.abs(i - centre) <= NEAR);
       row.classList.toggle('on', row === rows[at]);
     });
-    const line = rows[middle];
-    track.style.transform = `translateY(${Math.round(box.clientHeight / 2 - line.offsetTop - line.offsetHeight / 2)}px)`;
+    scroll.follow({ glide });
   }
 
   /** Lays the lines out again after the box changed size or came back on screen. */
   function recentre() {
     current = null;
-    follow();
+    follow({ glide: false });
   }
   new ResizeObserver(recentre).observe(box);
 
@@ -131,6 +145,7 @@ export function mount(ctx) {
     },
     stage(now, before) {
       if (now.lyrics === before.lyrics) return;
+      if (!now.lyrics) scroll.resume();
       if (now.lyrics) {
         box.hidden = false;
         recentre();
@@ -138,6 +153,6 @@ export function mount(ctx) {
       } else if (now.panel || !ctx.isWide()) box.hidden = true; // its place is needed at once
       else leave(box, 'translateY(0.5rem)');
     },
-    tick: follow,
+    tick: () => follow(),
   };
 }

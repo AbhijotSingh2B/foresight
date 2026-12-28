@@ -4,7 +4,7 @@
 .buttons button[aria-pressed="true"] { background: var(--main); color: var(--on-main); }
 body[data-side="panel"] .buttons { background: var(--track); box-shadow: none; }
 
-.pop { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; width: min(100%, 30rem); margin: 0 auto; max-height: calc(100dvh - 17rem); padding: 0 1.25rem; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--card); box-shadow: var(--shadow-pop); overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.pop { --scroll-inset: 1.375rem; position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; width: min(100%, 30rem); margin: 0 auto; max-height: calc(100dvh - 17rem); padding: 0 1.25rem; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--card); box-shadow: var(--shadow-pop); overflow-y: auto; overscroll-behavior: contain; outline: none; }
 .pop-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 0.75rem; margin: 0 -1.25rem; padding: 1.8125rem 1.25rem 0.75rem; background: var(--card); touch-action: none; }
 .pop-head::before { content: ""; position: absolute; top: 0.625rem; left: 50%; width: 2.375rem; height: 0.3125rem; margin-left: -1.1875rem; border-radius: var(--round); background: var(--track); }
 .pop-head h2 { font: 700 1.25rem/1.2 var(--font-large); }

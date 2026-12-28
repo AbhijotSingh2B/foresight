@@ -8,6 +8,8 @@ import { icon } from '../core/icons.js';
 import { loadView } from '../core/markup.js';
 import { animate, enter, leave } from '../core/motion.js';
 import { load, save } from '../core/store.js';
+import { PANELS } from '../panels/index.js';
+import * as finder from './search/index.js';
 import guide from './guide/index.js';
 import common from './common/index.js';
 import page from './page/index.js';
@@ -28,8 +30,10 @@ const shell = `
       <h2 id="setup-name">Setup</h2>
       <button type="button" class="b primary" id="setup-close">Done</button>
     </header>
+    <div class="setup-area" id="setup-area">${finder.view}</div>
     <nav class="setup-list" id="setup-list" aria-label="Setup groups"><div class="setup-rows">${GROUPS.map(row).join('')}</div></nav>
     <div class="setup-body" id="setup-body">${GROUPS.map(body).join('')}</div>
+    ${finder.results}
   </div>`;
 
 export function mount(ctx) {
@@ -47,11 +51,13 @@ export function mount(ctx) {
     const id = shown();
     for (const group of GROUPS) {
       $(`sg-${group.id}`).hidden = group.id !== id;
-      if (group.id === id) $(`sgtab-${group.id}`).setAttribute('aria-current', 'true');
+      if (group.id === id && !find.searching) $(`sgtab-${group.id}`).setAttribute('aria-current', 'true');
       else $(`sgtab-${group.id}`).removeAttribute('aria-current');
     }
-    $('setup-list').hidden = !ctx.isWide() && id !== '';
-    $('setup-body').hidden = id === '';
+    const searching = find.searching;
+    $('setup-area').hidden = !ctx.isWide() && id !== '';
+    $('setup-list').hidden = !ctx.isWide() && (id !== '' || searching);
+    $('setup-body').hidden = id === '' || searching;
     $('setup-back').hidden = ctx.isWide() || id === '';
     setText($('setup-name'), ctx.isWide() || id === '' ? 'Setup' : '');
     $('setup-body').scrollTop = 0;
@@ -59,8 +65,13 @@ export function mount(ctx) {
     if (focus) (id ? $(`sgh-${id}`) : $(`sgtab-${last}`)).focus?.({ preventScroll: true });
   }
 
+  const find = finder.mountSearch({ ctx, groups: GROUPS, panels: PANELS, onChange: () => paint() });
+
   const back = () => stage.openSetup('');
-  for (const { id } of GROUPS) $(`sgtab-${id}`).addEventListener('click', () => stage.openSetup(id));
+  for (const { id } of GROUPS) $(`sgtab-${id}`).addEventListener('click', () => {
+    find.clear();
+    stage.openSetup(id);
+  });
   $('setup-back').addEventListener('click', back);
   $('setup-close').addEventListener('click', stage.closeSetup);
   box.addEventListener('pointerdown', (event) => {
@@ -82,6 +93,7 @@ export function mount(ctx) {
       ctx.hash.set(now.setup === null ? '' : 'setup');
       if (now.setup === null) {
         $('app').inert = false;
+        find.clear();
         leave(box, away());
         opener?.focus?.({ preventScroll: true });
         return;

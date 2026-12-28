@@ -3,11 +3,11 @@ export default `
   <div class="sg-cols">
     <section aria-labelledby="h-looks">
       <h3 class="h" id="h-looks">Quick looks</h3>
-      <div class="seg-group" id="looks"></div>
+      <div class="box"><div class="setting"><div class="seg-group" id="looks"></div></div></div>
     </section>
     <section id="sec-effect" aria-labelledby="h-effect">
       <div class="hrow"><h3 class="h" id="h-effect">Effect</h3><span class="rhost" id="rh-effect"></span></div>
-      <div class="seg-group effects" id="effects"></div>
+      <div class="box"><div class="setting"><div class="seg-group effects" id="effects"></div></div></div>
     </section>
   </div>
   <details class="fold" id="segments-box" hidden>
