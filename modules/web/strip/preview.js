@@ -7,8 +7,10 @@ const MAX_PIXEL_RATIO = 2;
 const IDLE_COUNT = 30;
 const UNLIT = '#17181c';
 const WALL = '#0a0b0d';
-// How strong the near, middle and far glow are. Realistic LEDs are large: more glow would outshine them.
-const GLOW = { simple: [0.8, 0.7, 0.85], realistic: [0.3, 0.3, 0.15] };
+// How strong the near, middle and far glow are.
+const GLOW = { simple: [0.8, 0.7, 0.85], realistic: [0.9, 0.5, 0.5] };
+// The Realistic bloom: circles on top of each other, [size for the LED's side, strength], that blur into one round halo.
+const HALO = [[2.1, 0.1], [1.6, 0.12], [1.15, 0.18], [0.8, 0.25]];
 
 function makeCanvas() {
   return document.createElement('canvas');
@@ -136,6 +138,7 @@ export class StripView {
     nearCtx.fillStyle = '#000';
     nearCtx.fillRect(0, 0, near.width, near.height);
     nearCtx.globalCompositeOperation = 'lighter';
+    const halo = this.look === 'realistic' && !isSimple(radius) ? (packageSide(radius) * scale) / 4 : 0;
     const haze = Math.max(1, (radius * (this.look === 'realistic' ? 1.5 : 3) * scale) / 4);
     for (let i = 0; i < count; i++) {
       const o = i * 3;
@@ -144,8 +147,20 @@ export class StripView {
       const b = rgb ? rgb[o + 2] : 0;
       if (r + g + b < 12) continue;
       nearCtx.fillStyle = `rgb(${r},${g},${b})`;
-      nearCtx.fillRect((xs[i] * scale) / 4 - haze / 2, (ys[i] * scale) / 4 - haze / 2, haze, haze);
+      const x = (xs[i] * scale) / 4;
+      const y = (ys[i] * scale) / 4;
+      if (!halo) {
+        nearCtx.fillRect(x - haze / 2, y - haze / 2, haze, haze);
+        continue;
+      }
+      for (const [size, strength] of HALO) {
+        nearCtx.globalAlpha = strength;
+        nearCtx.beginPath();
+        nearCtx.arc(x, y, size * halo, 0, 6.2832);
+        nearCtx.fill();
+      }
     }
+    nearCtx.globalAlpha = 1;
     for (const [from, to] of [[near, mid], [mid, far]]) {
       const toCtx = to.getContext('2d');
       toCtx.imageSmoothingEnabled = true;

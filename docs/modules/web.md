@@ -35,7 +35,7 @@ The control page: plain JS ES modules, no build. `index.html` holds only the pla
 - The main page never scrolls: the artwork's row takes what the rest leaves over (`css/layout.css`).
 - Motion goes through `core/motion.js`: transform and opacity only.
 - Performance (`core/performance.js`), per device: Full (strip 40 times a second), Light (10, no animations), Auto (drops to Light after two bad 5 s checks in a row). A hidden page asks for no pictures.
-- Strip looks: Dots draws on a dark bar in both modes (dim LEDs are lifted a little; Realistic is exact: dark boards across the whole bar (`strip/strip-art.js`), each LED lit as a whole); the older looks add light and keep a dark background.
+- Strip looks: Dots draws on a dark bar in both modes (dim LEDs are lifted a little; Realistic is exact: dark boards across the whole bar (`strip/strip-art.js`), each LED lit as a whole with a soft round bloom, `HALO` in `strip/preview.js`); the older looks add light and keep a dark background.
 - Lyrics follow the song by setting the scroll position and playing the move as a transform. A scroll that the song didn't make pauses that for 5 s after the last one.
 - Lyrics position is the player's position minus `state.delay.active`.
 
