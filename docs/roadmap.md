@@ -45,6 +45,13 @@ Foresight checks GitHub for a new version, says what changed, and installs it on
 - Move the page to Preact, but only if plain JavaScript gets hard to grow.
 - A show-around guide: a short tour on the first visit that points at the main controls (the strip preview, the menus, the pads, Setup). Can be skipped, and started again from Setup.
 
+### First-open setup screen
+A screen the first time the app is opened, to set the app up before the show page appears. Asked for by the owner on 27 Dec 2026; not started. It should reuse the checks and choices of Setup's "Start here", not copy them.
+- **A switch of its own for the Apple logo** on iTunes covers ("Show Apple's logo on iTunes covers"). Off: no logo file is loaded and the credit is plain text ("Cover: iTunes"). The same switch also sits in Setup, Common, next to **Cover pictures from**. To decide with the owner: on or off to begin with.
+- **A note beside that switch:** the logo is Apple's trademark and marks covers that come from iTunes.
+- Also there: where covers come from and who is sent the title and artist (Google for YouTube Music, Apple for iTunes), so it is a choice from the start.
+- It can be opened again from Setup.
+
 ## Hardware
 
 - DMX lights alongside the strip.
