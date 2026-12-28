@@ -69,7 +69,8 @@ def menu(hello, state, busy=None):
     volumes = [item(f'{v}%' if v else 'Mute', send(type='volume', level=v), tick=v == level) for v in VOLUMES]
     delay = state.get('delay') or {}
     delayed = bool(delay.get('on'))
-    rows = [item(busy or song_line(state), enabled=False), LINE, item('Open page', ('page',)),
+    rows = [item(busy or song_line(state), enabled=False), LINE, item('Open quick controls', ('panel',)),
+            item('Open page', ('page',)),
             item('Lights on', send(type='output', on=not lights), tick=lights), item('Style', items=styles)]
     if volume.get('ready'):
         rows.append(item('Volume', items=volumes))
@@ -332,6 +333,8 @@ class Tray:
             return
         if kind == 'send':
             visit(self.port, [action[1]])
+        elif kind == 'panel':
+            self.open_panel()
         elif kind == 'page':
             self.open_page()
         elif kind == 'foresight':

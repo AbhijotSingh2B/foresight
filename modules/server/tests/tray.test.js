@@ -39,12 +39,21 @@ test('a tray that cannot open never troubles the show', () => {
 
 test('the menu shows how the show is set, and each row changes one thing', { skip }, async () => {
   const rows = await menu(state);
-  assert.deepEqual(rows.filter((row) => row.label).map((row) => row.label), ['Late - Someone', 'Open page', 'Lights on', 'Style', 'Volume', 'Delayed mode', 'Open Foresight', 'Restart show...', 'Stop show...']);
+  assert.deepEqual(rows.filter((row) => row.label).map((row) => row.label), ['Late - Someone', 'Open quick controls', 'Open page', 'Lights on', 'Style', 'Volume', 'Delayed mode', 'Open Foresight', 'Restart show...', 'Stop show...']);
   assert.equal(find(rows, 'Lights on').tick, true);
   assert.deepEqual(find(rows, 'Lights on').action, ['send', { type: 'output', on: false }]);
   assert.deepEqual(find(rows, 'Style').items.map((row) => [row.label, row.tick]), [['Auto', false], ['Club', true]]);
   assert.deepEqual(find(rows, 'Volume').items.filter((row) => row.tick).map((row) => row.label), ['50%']);
   assert.deepEqual(find(rows, 'Delayed mode').action, ['send', { type: 'delay', on: true, seconds: 2 }]);
+});
+
+test('the right-click menu can open the panel that a left click opens', { skip }, async () => {
+  assert.deepEqual(find(await menu(state), 'Open quick controls').action, ['panel']);
+  const opened = await py(`class Icon:
+    busy = None
+    def open_panel(self): print(json.dumps('panel'))
+tray.Tray.do(Icon(), ('panel',))`);
+  assert.equal(opened, 'panel');
 });
 
 test('the menu leaves out what cannot work now', { skip }, async () => {

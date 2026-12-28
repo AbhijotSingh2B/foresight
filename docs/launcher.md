@@ -26,7 +26,7 @@ The window scrolls: mouse wheel (it glides), the bar on the right, or the arrow 
 If the show ends in its first 20 seconds, the window says why, using the show's own error from %TEMP%\light-show.log.
 
 ### The icon in the system tray
-While the show runs there is a Foresight icon by the clock, however the show was started. Left click opens a panel above it (below); right click has the song, Lights on, Style, Volume (when the show can control it), Delayed mode, Open Foresight, Restart and Stop (both ask first). Windows may put a new icon behind the ^ arrow; drag it out once to keep it in view.
+While the show runs there is a Foresight icon by the clock, however the show was started. Left click opens a panel above it (below); right click has the song, Open quick controls (the same panel), Open page, Lights on, Style, Volume (when the show can control it), Delayed mode, Open Foresight, Restart and Stop (both ask first). Windows may put a new icon behind the ^ arrow; drag it out once to keep it in view.
 - `main.js` opens it through `modules/server/tray.js`; the icon is `launcher/tray.py`, a program of its own (standard library only, about 12 MB, no CPU while idle). If it fails, the show carries on. No Python, no icon.
 - It has no living parent process, so stopping the show does not end it. It leaves 10 s after the show has gone; after a restart the new show's start hands over to the icon that is there (one per port).
 - It connects to `/live?as=tray` only while its menu opens. That does not count as an open page, so it looks up no lyrics.
